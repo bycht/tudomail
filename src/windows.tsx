@@ -7,9 +7,11 @@ import { Compose } from './compose.tsx'
 import { Sidebar } from './sidebar.tsx'
 
 import { Mailbox, MailReader, Lookup } from './mail.tsx'
-import { Application, Subscriptions, Snooze } from './process.tsx'
+import { Snooze } from './snooze.tsx'
+import { Application, Subscriptions } from './process.tsx'
 import { ImportDialog } from './import.tsx'
 import { AISettings } from './aiSettings.tsx'
+import { MailSetupDialog, MailAccounts } from './accounts.tsx'
 import { Accounts, Preferences, Shortcuts } from './personal.tsx'
 export const OtherViews=Mailbox
 
@@ -35,14 +37,15 @@ export function Windows(){
     }
     case 'subscriptions':return <Subscriptions ids={current.ids}/>
     case 'snooze':return <Snooze ids={current.ids}/>
-    case 'account':return <Accounts/>
+    case 'account':return window.breeze?.mail?<MailAccounts/>:<Accounts/>
+    case 'mailSetup':return <MailSetupDialog id={current.id}/>
     case 'settings':return <Preferences/>
     case 'ai':return <AISettings/>
     case 'help':return <Shortcuts/>
     case 'search':return <Lookup initial={current.query} index={current.index}/>
     case 'import':return <ImportDialog files={current.files}/>
     case 'focus':return <FocusView start={current.id} order={current.order}/>
-    case 'compose':return <Compose draft={current.draft} key={current.draft.id}/>
+    case 'compose':return <Compose draft={current.draft} partial={current.partial} key={current.draft.id}/>
     case 'navigation':return <Sheet title={tr('Main menu')} kind="nav-sheet"><Sidebar drawer/></Sheet>
   }
 }

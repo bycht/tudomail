@@ -1,0 +1,88 @@
+import type { ImapFlowOptions } from 'imapflow'
+import { recipients } from '../../src/recipients.ts'
+import type { MailEvent } from '../../src/mailAccounts.ts'
+import {inboxSessions} from './sessions.ts'
+import { createTransport } from 'nodemailer'
+import type { MailTransport } from './service.ts'
+import { fetchFile, fetchPage, sourceLimit } from './receive.ts'
+import { epoch, MailFailure, requireMail, type StoredAccount } from './settings.ts'
+
+const pass=(host:string,value:string)=>host.endsWith('.gmail.com')?value.replaceAll(' ',''):value
+export function imapOptions(a:StoredAccount):ImapFlowOptions{
+  const {imapHost:host,imapPort:port}=a
+  return {host,port,secure:port===993,doSTARTTLS:port===143?true:undefined,
+    auth:{user:a.login,pass:pass(host,a.password)},
+    tls:{minVersion:'TLSv1.2',servername:host,rejectUnauthorized:true},
+    clientInfo:{name:'Breeze Mail',version:'1.4.0',vendor:'Breeze'},
+    disableAutoIdle:true,disableCompression:true,logger:false,logRaw:false,
+    maxLiteralSize:sourceLimit,maxResponseSize:sourceLimit+262144,
+    connectionTimeout:12_000,greetingTimeout:10_000,socketTimeout:25_000}
+}
+export function smtpOptions(a:StoredAccount){
+  const {smtpHost:host,smtpPort:port}=a
+  return {host,port,secure:port===465,requireTLS:port===587,forceAuth:true,
+    auth:{user:a.smtpLogin,pass:pass(host,a.smtpPassword||a.password)},
+    tls:{minVersion:'TLSv1.2' as const,servername:host,rejectUnauthorized:true},
+    name:'[127.0.0.1]',disableFileAccess:true,disableUrlAccess:true,logger:false as const,debug:false,
+    dnsTimeout:10_000,connectionTimeout:12_000,greetingTimeout:12_000,socketTimeout:35_000}
+}
+function smtpFailure(error:unknown,verify=false){
+  const {code,responseCode,command}=(error||{}) as {code?:string,responseCode?:number,command?:string}
+  if(code==='EAUTH'||responseCode===535)return new MailFailure('smtpLogin')
+  if(verify)return new MailFailure('outgoing')
+  if(code==='EENVELOPE'&&command?.startsWith('RCPT'))return new MailFailure('recipient')
+  if(responseCode&&responseCode>=400)return new MailFailure('rejected')
+  if(code==='EDNS'||code==='ETLS'||code==='ECONNECTION'||command==='CONN')return new MailFailure('outgoing')
+  return new MailFailure('uncertain')
+}
+type SaveFile=(name:string,bytes:Uint8Array)=>Promise<boolean>
+export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},notify?:(event:MailEvent)=>void):MailTransport {
+  const {open,release,active}=inboxSessions(notify)
+  async function verifySending(account:StoredAccount,signal:AbortSignal){
+    signal.throwIfAborted()
+    const smtp=createTransport(settings.smtpOptions(account))
+    try{await smtp.verify()}
+    catch(error){signal.throwIfAborted();throw smtpFailure(error,true)}
+    finally{smtp.close()}
+    signal.throwIfAborted()
+  }
+  return {
+    async verify(account,signal){
+      await open(settings.imapOptions(account),signal,async()=>{})
+      await verifySending(account,signal)
+    },
+    verifySending,release,
+    async read(a,cursor,older,signal){
+      const page=await open(settings.imapOptions(a),signal,(client,box,stop)=>fetchPage(client,a.id,box,cursor,older,stop,a.namespace),a.id)
+      return {...page,live:active(a.id)}
+    },
+    async deliver(a,input){
+      const smtp=createTransport(settings.smtpOptions(a))
+      const {subject,text,inReplyTo,files}=input
+      const addresses=recipients(input)
+      requireMail(addresses,'recipient')
+      const all=[...addresses.to,...addresses.cc,...addresses.bcc]
+      const header=(list:string[])=>list.map(address=>({name:'',address}))
+      try{
+        const info=await smtp.sendMail({
+          from:{name:a.name,address:a.email},to:header(addresses.to),cc:header(addresses.cc),subject,text,
+          // Bcc belongs only in the SMTP envelope, never in the serialized headers.
+          envelope:{from:a.email,to:all},inReplyTo,references:inReplyTo,
+          attachments:files?.map(file=>({filename:file.name,content:Buffer.from(file.bytes)})),
+          disableFileAccess:true,disableUrlAccess:true,
+        })
+        requireMail(info.accepted?.length,'rejected')
+        const accepted=new Set(info.accepted)
+        const rejected=all.filter(email=>!accepted.has(email))
+        requireMail(rejected.length<all.length,'uncertain')
+        return {messageId:info.messageId,time:Date.now(),rejected:rejected.length?rejected:undefined}
+      }catch(error){throw error instanceof MailFailure?error:smtpFailure(error)}
+      finally{smtp.close()}
+    },
+    async download(a,input,signal){
+      const {name,bytes}=await open(settings.imapOptions(a),signal,(client,box)=>fetchFile(client,epoch(box.uidValidity,a.namespace),input))
+      signal.throwIfAborted()
+      try{return await save(name,bytes)}catch{throw new MailFailure('file')}
+    },
+  }
+}

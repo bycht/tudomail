@@ -4,6 +4,12 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {readFileSync,writeFileSync} from 'node:fs'
 import { createAssistant } from './ai/service.ts'
+import { writeFile } from 'node:fs/promises'
+import { protectedStore } from './protected.ts'
+import { createMailbox } from './mail/service.ts'
+import { discover } from './mail/discover.ts'
+import { readAccounts } from './mail/settings.ts'
+import { mailTransport } from './mail/transport.ts'
 import { vault } from './ai/vault.ts'
 import {MailError,requestPreview} from '../server/imap.ts'
 import {origin,assetPath,policy,externalUrl,mailto,restoreWindow} from './policy.ts'
@@ -23,6 +29,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'breeze',privileges:{
 
 let main:BrowserWindow|undefined
 let reading:AbortController|undefined
+let mail:Awaited<ReturnType<typeof createMailbox>>
 let ai:Awaited<ReturnType<typeof createAssistant>>
 function foreground(){
   if(!main || main.isDestroyed())return
@@ -53,6 +60,25 @@ function rememberWindow(win:BrowserWindow){
 async function setupBridge(){
   ai=await createAssistant(vault(),url=>shell.openExternal(url))
   const focused=(e:IpcMainInvokeEvent)=>trusted(e)&&main?.isFocused()
+  mail=await createMailbox(protectedStore('mailboxes.bin',readAccounts),mailTransport(async(name,bytes)=>{
+    if(!main||main.isDestroyed())return false
+    const saved=await dialog.showSaveDialog(main,{defaultPath:join(app.getPath('downloads'),name)})
+    if(saved.canceled||!saved.filePath)return false
+    await writeFile(saved.filePath,bytes)
+    return true
+  },undefined,event=>{
+    if(main&&!main.isDestroyed()&&main.webContents.getURL()===origin)main.webContents.send('breeze:mail:changed',event)
+  }))
+  const denied={error:'unavailable'}
+  ipcMain.handle('breeze:mail:discover',(e,domain)=>focused(e)?discover(domain):undefined)
+  ipcMain.handle('breeze:mail:list',e=>trusted(e)?mail.api.list():denied)
+  ipcMain.handle('breeze:mail:saveAlias',(e,input)=>focused(e)?mail.api.saveAlias(input):denied)
+  ipcMain.handle('breeze:mail:save',(e,input)=>focused(e)?mail.api.save(input):denied)
+  ipcMain.handle('breeze:mail:change',(e,id,action)=>focused(e)?mail.api.change(id,action):denied)
+  ipcMain.on('breeze:mail:cancel',e=>{if(trusted(e))mail.api.cancel()})
+  ipcMain.handle('breeze:mail:sync',(e,id,cursor,older)=>trusted(e)?mail.api.sync(id,cursor,older):denied)
+  ipcMain.handle('breeze:mail:send',(e,input)=>focused(e)?mail.api.send(input):denied)
+  ipcMain.handle('breeze:mail:download',(e,input)=>focused(e)?mail.api.download(input):denied)
   ipcMain.handle('breeze:ai:status',e=>trusted(e)?ai.status():{})
   ipcMain.handle('breeze:ai:key',(e,input)=>focused(e)?ai.checkKey(input):{error:'focus'})
   ipcMain.on('breeze:ai:clear',e=>{if(trusted(e))ai.clearKey()})
@@ -149,7 +175,14 @@ function createWindow(){
   win.on('moved',rememberBounds)
   win.on('maximize',rememberBounds)
   win.on('unmaximize',rememberBounds)
-  win.on('close',()=>{reading?.abort();ai.cancel();rememberBounds()})
+  win.on('close',event=>{
+    if(mail.isSending()){
+      event.preventDefault()
+      void dialog.showMessageBox(win,{message:tr('Sending mail. Try closing again in a moment.')})
+      return
+    }
+    reading?.abort();mail.close();ai.cancel();rememberBounds()
+  })
   win.on('closed',()=>{main=undefined})
   return win.loadURL(origin)
 }

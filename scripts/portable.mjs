@@ -16,6 +16,7 @@ for (const [dir,pkg] of Object.entries(lock.packages)) {
 const kubaiLicense=await readFile('node_modules/kubai-icons/LICENSE','utf8')
 const lobehubLicense=kubaiLicense.replace(/Copyright[^\n]+/,'Copyright (c) LobeHub')
 licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude, Figma and OpenAI marks'])
+licenses.set(await readFile('desktop/mail/ISPDB-LICENSE.txt','utf8'), ['Thunderbird ISPDB · Desktop mail server settings'])
 const notices=[
   'Breeze Mail · Third-party notices',
   'Inter · SIL Open Font License 1.1, included below.',

@@ -1,12 +1,12 @@
-import { tr, qty, language } from './i18n.ts'
+import { tr, qty } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import clsx from 'clsx'
 import { Avatar, Button, CopyButton, Sheet, SelectBox } from './ui.tsx'
-import { useDemo, useInbox, useView, dismiss, finishOverlay, updateLetters, snooze, openLetter, finish, archiveSubscriptions } from './store.ts'
-import { clock, dateLabel, timeLabel, minute, day, pad, hour, safeUrl, complete, uniqueSources, sourceKey, getPhase, archiveRule } from './model.ts'
+import { useDemo, useInbox, useView, dismiss, finishOverlay, updateLetters, openLetter, finish, archiveSubscriptions } from './store.ts'
+import { dateLabel, day, safeUrl, complete, uniqueSources, sourceKey, getPhase, archiveRule } from './model.ts'
 import type { Letter } from './model.ts'
-import { Check, ChevronRight, Clock, Calendar, Later, DayIcon, Cal, SafeIcon, Success, ArrowUpRight, Info, Eye, LayersIcon, ShieldCheck, ExternalLink, Archive } from './icons.ts'
+import { Check, ChevronRight, SafeIcon, Success, ArrowUpRight, Info, Eye, LayersIcon, ShieldCheck, ExternalLink, Archive } from './icons.ts'
 
 function useDelay(){
   const [busy,setBusy]=useState(false)
@@ -180,38 +180,5 @@ export function Subscriptions({ids}:{ids:string[]}){
           finish(list.filter(l=>selected.has(sourceKey(l))).map(l=>l.id),'Done',tr('Subscriptions reviewed'));finishOverlay()
         }}>{tr('Mark as done')}</Button></>}
     </footer>
-  </Sheet>
-}
-
-function localDate(t:number) {
-  const d=new Date(t)
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-export function Snooze({ids}:{ids:string[]}) {
-  const [start]=useState(()=>Date.now())
-  const [date,setDate]=useState('')
-  const tomorrow=new Date(start);tomorrow.setDate(tomorrow.getDate()+1);tomorrow.setHours(9,0,0,0)
-  const monday=new Date(tomorrow)
-  monday.setDate(monday.getDate()+(8-monday.getDay())%7)
-  if(+monday===+tomorrow)monday.setHours(14)
-  const options=[
-    [tr('In one hour'),start+hour,Clock],[tr('Tomorrow'),+tomorrow,DayIcon],[tr('Next Monday'),+monday,Cal]
-  ] as const
-  function choose(t:number) {
-    if(!Number.isFinite(t)||t<=Date.now()){toast.error(tr('Choose a time in the future.'));return}
-    snooze(ids,t);finishOverlay()
-  }
-  return <Sheet title={tr('Snooze')} subtitle={tr('Choose when this action should come back.')} headingIcon={<Later color="#efa63e" size={33}/>} className="snooze">
-    <section className="sheet-scroll">
-      {options.map(([name,time,Icon])=><button key={name} className="time-choice" data-kubai-trigger="" onClick={()=>choose(time)}>
-        <Icon size={20} color="#5084e6" trigger="parent"/><b>{name}</b><span>{time===+tomorrow?clock(time):timeLabel(time,start,true)}</span><ChevronRight size={16}/></button>)}
-      <label className="custom-time"><Calendar size={18} strokeWidth={1.7}/>{tr('Custom')}
-        <span className="custom-field">
-          <input aria-label={tr('Custom snooze time')} lang={language()} type="datetime-local" value={date} min={localDate(start+minute)} onChange={event=>setDate(event.target.value)}/>
-          <span aria-hidden>{date?timeLabel(+new Date(date),start,true):tr('Choose date and time')}</span>
-        </span>
-      </label>
-    </section>
-    <footer className="sheet-foot"><i/><Button onClick={dismiss}>{tr('Cancel')}</Button><Button tone="main" disabled={!date} onClick={()=>choose(new Date(date).getTime())}>{tr('Snooze')}</Button></footer>
   </Sheet>
 }

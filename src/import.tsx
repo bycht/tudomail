@@ -1,19 +1,18 @@
 import { tr, known, qty } from './i18n.ts'
 import { useState, useRef, useEffect } from 'react'
 import clsx from 'clsx'
-import { useData, useAI, switchBox, dismiss, importLetters, useView } from './store.ts'
+import { useData, show, switchBox, dismiss, importLetters, useView } from './store.ts'
 import { kinds, isAddress, matchesRule, type Letter } from './model.ts'
 import { senderLabel } from './samples.ts'
 import { mailProvider, recentLimit } from './providers.ts'
 import { Avatar, Sheet, Button, Field, SelectBox } from './ui.tsx'
-import { Tray, ImportIcon, ShieldCheck, Upload, ArrowLeft, FileText, Pencil, Inbox, ArrowRight } from './icons.ts'
+import { Tray, ImportIcon, ArrowLeft, FileText, Pencil, Inbox, ArrowRight } from './icons.ts'
 
 type Mode='file'|'paste'|'remote'
 const remoteAvailable=!!window.breeze || location.protocol==='http:' && location.hostname==='127.0.0.1' &&
   document.documentElement.dataset.localMail==='enabled'
 
 export function ImportDialog({files}:{files?:File[]}) {
-  const ai=useAI(s=>s.account.provider)
   const [mode,setMode]=useState<Mode>('file')
   const [from,setFrom]=useState('')
   const [subject,setSubject]=useState('')
@@ -85,7 +84,7 @@ export function ImportDialog({files}:{files?:File[]}) {
   }
   async function fetchRemote() {
     if (busy || !remoteAvailable || !secret.current) return
-    if (!provider || !isAddress(email)) {setErrors([tr('Enter a Gmail, iCloud, QQ or 163 address.')]);return}
+    if (!provider || !isAddress(email)) {setErrors([tr(window.breeze?.mail&&isAddress(email)?'Add an IMAP account for this address.':'Enter a Gmail, iCloud, QQ or 163 address.')]);return}
     const code=secret.current.value.trim()
     if (!code) {secret.current.focus();setErrors([tr('Enter an app password or authorization code.')]);return}
     secret.current.value=''
@@ -115,8 +114,7 @@ export function ImportDialog({files}:{files?:File[]}) {
   const selected=letters.filter((_,i)=>!duplicates[i]&&!excluded.has(i))
   const count=selected.length
   const closed=()=>{stop();dismiss()}
-  const subtitle=openPreview?available?tr('{0} selected. Confirm to save to your local inbox.',count):tr('These messages are already in your local inbox.'):
-    mode==='remote'?tr('Preview the latest {0} messages without marking them as read.',recentLimit):tr('Preview messages before saving them to your local inbox. Demo mail stays separate.')
+  const subtitle=openPreview&&!available?tr('Already imported'):undefined
   return <Sheet title={openPreview?tr('Review messages'):tr('Import mail')} headingIcon={<ImportIcon size={34} color="#4586ee"/>}
       subtitle={subtitle} className="import-dialog" lock={committing} onClose={closed}>
     <section className="sheet-scroll" key={openPreview?'preview':'form'}>
@@ -139,13 +137,12 @@ export function ImportDialog({files}:{files?:File[]}) {
           if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void fetchRemote()}
         }}>
           <Field label={tr('Email address')}><input value={email} type="email" inputMode="email" autoComplete="off" spellCheck={false} placeholder="you@example.com" maxLength={254} disabled={busy} onChange={ev=>setEmail(ev.target.value)}/></Field>
-          <p className="mail-server">{provider&&isAddress(email)?known(provider.title)+' · '+provider.host:tr('Personal Gmail, iCloud, QQ and 163 accounts')}</p>
-          <Field label={tr('App password')}><input type="password" ref={secret} autoComplete="off" placeholder={tr('App password or authorization code')} maxLength={256} disabled={busy} spellCheck={false}/></Field>
-          <p className="import-hint">{tr('Enable IMAP and create an app password with your provider. Never enter your regular account password.')}</p>
+          {provider&&isAddress(email)&&<span className="mail-server">{known(provider.title)}</span>}
+          <Field label={tr('App password or authorization code')}><input type="password" ref={secret} autoComplete="off" placeholder="••••••••••••" maxLength={256} disabled={busy} spellCheck={false}/></Field>
         </div>:mode==='paste'?<div className="paste-inputs">
           <Field label={tr('From')}><input value={from} placeholder={tr('Name or email address (optional)')} maxLength={240} onChange={ev=>setFrom(ev.target.value)}/></Field>
           <Field label={tr('Subject')}><input value={subject} placeholder={tr('Subject (optional)')} maxLength={320} onChange={ev=>setSubject(ev.target.value)}/></Field>
-          <Field label={tr('Message')}><textarea rows={5} value={text} maxLength={120000} placeholder={tr('Paste a message to preview its action…')} onChange={ev=>setText(ev.target.value)}/></Field>
+          <Field label={tr('Message')}><textarea rows={5} value={text} maxLength={120000} placeholder={tr('Message')} onChange={ev=>setText(ev.target.value)}/></Field>
         </div>:<>
           <input ref={pick} type="file" accept=".eml,.txt" multiple hidden aria-label={tr('Choose mail files')} onChange={ev=>{
             const files=Array.from(ev.target.files||[])
@@ -157,22 +154,18 @@ export function ImportDialog({files}:{files?:File[]}) {
             <b>{busy?tr('Reading…'):tr('Choose files or drop them here')}</b>
             <span>{tr('.eml or .txt · Up to 8 MB per file')}</span>
           </button>
-          <p className="import-hint">{tr('Use Download message or Save as in your mail app to get an .eml file. Import up to 50 files at once.')}</p>
         </>}
       </>}
       {errors.length>0 && <p className="notice danger-text" role="alert">{errors.join('\n')}</p>}
-      <div className="hint-row"><ShieldCheck size={17}/><span>{mode==='remote'&&!openPreview?
-        tr('Breeze Mail connects from this device and uses the app password once without saving it. Your provider controls its permissions.'):
-        ai?tr('AI actions will check imported mail automatically. Attachments and detected sign-in codes stay here.'):
-        tr('Only message text, sender details and attachment names are saved locally. Remote images stay blocked.')}</span></div>
     </section>
-    <footer className="sheet-foot">
+    {(openPreview||mode!=='file')&&<footer className="sheet-foot">
       {openPreview?<><Button tone="quiet" onClick={()=>choose(mode)}><ArrowLeft size={15}/>{tr('Back')}</Button><i/>
         {available>0?<Button tone="main" busy={committing} disabled={!count} onClick={()=>{setCommitting(true);importLetters(selected)}}>{tr('Import {0}',qty(count,'message'))}</Button>:
           <Button tone="main" onClick={()=>switchBox('local')}>{tr('Open local inbox')}</Button>}</>:
-        <><i/><Button onClick={closed}>{tr('Cancel')}</Button>{mode==='remote'?<Button tone="main" onClick={fetchRemote} busy={busy}>{busy?tr('Fetching…'):tr('Fetch preview')}{!busy&&<ArrowRight size={15}/>}</Button>:
-          mode==='paste'?<Button tone="main" onClick={parsePaste} busy={busy} disabled={!text.trim()}>{tr('Preview')}<ArrowRight size={15}/></Button>:
-          <Button tone="main" busy={busy} onClick={()=>pick.current?.click()}><Upload size={16}/>{tr('Choose files')}</Button>}</>}
-    </footer>
+        mode==='remote'?<>
+          {window.breeze?.mail&&<Button tone="quiet" onClick={()=>show({type:'mailSetup'})}>{tr('Add account')}</Button>}<i/>
+          <Button tone="main" onClick={fetchRemote} disabled={!email.trim()} busy={busy}>{busy?tr('Fetching…'):tr('Preview latest {0}',recentLimit)}{!busy&&<ArrowRight size={15}/>}</Button></>:
+          <><i/><Button onClick={closed}>{tr('Cancel')}</Button><Button tone="main" onClick={parsePaste} busy={busy} disabled={!text.trim()}>{tr('Preview')}<ArrowRight size={15}/></Button></>}
+    </footer>}
   </Sheet>
 }

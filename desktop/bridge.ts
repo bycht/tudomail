@@ -1,11 +1,13 @@
 import type { APIInput, APIResult, AccountState, Connection, MailExcerpt, Preparation } from '../src/prepared.ts'
 import type { Language } from '../src/i18n.ts'
+import type { MailClient } from '../src/mailAccounts.ts'
 import type { Letter } from '../src/model.ts'
 
 export type PreviewResult = {letters: Letter[], skipped: number, error?:never} |
   {error:string,letters?:never, skipped?:never}
 export type Outgoing = {to:string,subject:string,text:string}
 export interface DesktopBridge {
+  mail:MailClient
   ai: {
     status():Promise<AccountState>
     checkKey(input:APIInput):Promise<APIResult>

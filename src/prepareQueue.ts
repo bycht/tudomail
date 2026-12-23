@@ -23,7 +23,7 @@ function apply(l:Letter,result:Preparation):Letter {
 export function createPreparationQueue(port:QueuePort) {
   let invalidCount=0
   let since=0
-  const included=(l:Letter,box:Inbox)=>(!since||(l.arrived||0)>=since)&&eligible(l,box)
+  const included=(l:Letter,box:Inbox)=>!l.history&&(!since||(l.arrived||0)>=since)&&eligible(l,box)
   let running=false
   let active:Letter|undefined
   let revision=0

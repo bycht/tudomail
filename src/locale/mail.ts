@@ -96,8 +96,6 @@ export const mail = {
   "Send demo": ["模拟发送","デモ送信"],
   "Open mail app": ["打开邮件应用","メールアプリを開く"],
   "New message": ["新邮件","新規メール"],
-  "Demo inbox · Messages stay on this device": ["示例收件箱 · 邮件只保存在此设备上","デモ用受信トレイ · メールはこの端末にのみ保存されます"],
-  "Local inbox · Finish sending in your default mail app": ["本地收件箱 · 请在默认邮件应用中完成发送","ローカル受信トレイ · 既定のメールアプリで送信します"],
   "Sample inbox restored": ["已恢复示例收件箱","デモ用受信トレイを初期状態に戻しました"],
   "Local messages and drafts removed": ["本地邮件和草稿已删除","ローカルのメールと下書きを削除しました"],
   "Imported {0}": ["已导入 {0}","{0}を取り込みました"],

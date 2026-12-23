@@ -13,6 +13,7 @@ interface Data {
   local: Inbox
   box: Box
   name: string
+  named?:boolean
   theme: 'light'|'dark'|'system'
   lang: Language
   motion: boolean
@@ -37,6 +38,7 @@ function visibleInbox(state:Data){
   return value
 }
 export const useInbox=()=>useData(visibleInbox)
+export const useProfileName=()=>useData(s=>s.box==='local'&&!s.named&&s.name===demoName?'':s.name)
 export const useDemo = () => useData(s=>s.box==='demo')
 const data = useData.getState
 export const inbox = () => data()[data().box]
@@ -57,10 +59,10 @@ export function useFeedLetters(){
   return demo||!preparing.size?letters:letters.filter(l=>!preparing.has(l.id))
 }
 
-export type Overlay = {type:'letter', id:string} | {type:'compose',draft: Draft} |
+export type Overlay = {type:'letter', id:string} | {type:'compose',draft: Draft,partial?:boolean} |
   {type:'offer',id:string} | {type:'subscriptions', ids:string[]} |
   {type:'snooze',ids:string[]} | {type:'focus',id:string,order?:string[]} | {type:'search',query?:string,index?:number} |
-  {type:'import',files?:File[]} | {type:'settings'|'ai'|'help'|'account'|'navigation'}
+  {type:'mailSetup',id?:string} | {type:'import',files?:File[]} | {type:'settings'|'ai'|'help'|'account'|'navigation'}
 interface View {
   section: Section
   phase: Phase
@@ -84,7 +86,8 @@ export function show(overlay: Overlay) {
     const nested=parent && (parent.type==='focus' || parent.type==='search' ||
       (parent.type==='offer' && overlay.type==='letter') ||
       (parent.type==='letter' && ['offer','subscriptions','snooze','compose','letter'].includes(overlay.type)) ||
-      (parent.type==='settings' && (overlay.type==='help'||overlay.type==='ai')))
+      (parent.type==='settings' && ['help','ai','account','import','mailSetup'].includes(overlay.type)) ||
+      (parent.type==='account' && overlay.type==='mailSetup'))
     return {overlay,stack:nested ? stack:[]}
   })
 }
@@ -198,7 +201,7 @@ export function snooze(ids:string[], when:number) {
 export function saveDraft(draft:Draft) {
   const account=inbox()
   const drafts=account.drafts.filter(d=>d.id!==draft.id && (!draft.parent || draft.parent!==d.parent))
-  if (draft.parent ? draft.text.trim() : draft.text.trim() || draft.to.trim() || draft.subject.trim()) {
+  if (draft.files?.length || draft.cc?.trim() || draft.bcc?.trim() || (draft.parent ? draft.text.trim() : draft.text.trim() || draft.to.trim() || draft.subject.trim())) {
     drafts.unshift({...draft,time:Date.now()})
   }
   saveBox({...account,drafts})

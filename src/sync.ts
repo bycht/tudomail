@@ -1,0 +1,167 @@
+import {create} from 'zustand'
+import {toast} from 'sonner'
+import {tr,type Message} from './i18n.ts'
+import {pref,useData,useView} from './store.ts'
+import {mergePage,withoutAccount,type AccountChange,type AliasSetup,type MailAccount,type MailEvent,type MailProblem,type MailSetup} from './mailAccounts.ts'
+
+const problems:Record<MailProblem,Message>={
+  invalid:'Check the address, login and server settings.',
+  duplicate:'This address is already connected.',
+  storage:'Couldn’t save mail settings. Check storage and restart the app.',
+  incoming:'Check the IMAP server, port and connection.',
+  outgoing:'Check the SMTP server, port and connection.',
+  login:'IMAP sign-in failed. Check your login and app password.',
+  smtpLogin:'SMTP sign-in failed. Check your sending credentials.',
+  offline:'Connection failed. Try again when online.',
+  cancelled:'Cancel',busy:'Please try again in a moment.',account:'Select an active sending account.',
+  recipient:'Check the recipient’s email address.',rejected:'The server declined this message. Your draft is saved.',
+  uncertain:'Delivery is uncertain. Check Sent with your provider before retrying.',
+  file:'Couldn’t access the attachment.',unavailable:'Return to Breeze Mail and try again.',
+}
+export const mailProblem=(error:MailProblem)=>tr(problems[error])
+type Status={busy?:boolean, error?:MailProblem, at?:number}
+type MailState={accounts:MailAccount[],status:Record<string,Status>,error?:MailProblem,changing?:boolean,sending?:string}
+export const useMail=create<MailState>(()=>({accounts:[],status:{}}))
+const {setState:update,getState:state}=useMail
+const setStatus=(id:string,patch:Status)=>update(s=>({status:{...s.status,[id]:{...s.status[id],...patch}}}))
+const failures=new Map<string,number>()
+const nextAttempt=new Map<string,number>()
+const wakeTimers=new Map<string,number>()
+const dirty=new Set<string>()
+const dropped=new Map<string,number>()
+function mailChanged({id,type}:MailEvent){
+  if(!available(id))return
+  window.clearTimeout(wakeTimers.get(id))
+  if(type==='new'){
+    dirty.add(id)
+    dropped.delete(id)
+  }else dropped.set(id,(dropped.get(id)||0)+1)
+  const delay=dirty.has(id)?250:Math.min(60_000,1500*2**Math.min(6,dropped.get(id)||0))
+  wakeTimers.set(id,window.setTimeout(()=>{
+    wakeTimers.delete(id)
+    if(!navigator.onLine||!available(id)||state().status[id]?.error==='login')return
+    if(state().status[id]?.busy){dirty.add(id);return}
+    dirty.delete(id)
+    void receive(id)
+  },delay))
+}
+function available(id:string){return state().accounts.some(a=>a.id===id&&!a.paused)}
+function resetStatus(id:string){
+  window.clearTimeout(wakeTimers.get(id))
+  wakeTimers.delete(id);dirty.delete(id);dropped.delete(id)
+  failures.delete(id);nextAttempt.delete(id)
+  update(s=>{const status={...s.status};delete status[id];return {status}})
+}
+
+async function receive(id:string,older=false,automatic=false){
+  const client=window.breeze?.mail
+  if(!client||!useView.getState().saved||!available(id)||state().status[id]?.busy)return
+  if(automatic&&(nextAttempt.get(id)||0)>Date.now())return
+  setStatus(id,{busy:true})
+  let error:MailProblem|undefined
+  let live=false
+  try{
+    // Persist a page and its high-water mark together. Each account advances independently.
+    for(let page=0;page<10;page++){
+      const cursor=useData.getState().local.cursors?.[id]
+      if(older&&!cursor?.before)break
+      const result=await client.sync(id,cursor,older)
+      if(!available(id)||!useView.getState().saved)return
+      if(result.error){error=result.error;break}
+      live=!!result.data.live
+      const {local}=useData.getState()
+      if(local.cursors?.[id]!==cursor)return
+      const next=mergePage(local,id,result.data,Date.now(),older)
+      if(next!==local){
+        pref({local:next})
+        if(result.data.letters.length)useView.setState({now:Date.now()})
+      }
+      if(!result.data.more||older||next===local)break
+      if(page===9)dirty.add(id)
+    }
+  }catch{error='offline'}
+  finally{
+    if(available(id)){
+      if(error&&error!=='cancelled'&&error!=='busy'){
+        const n=(failures.get(id)||0)+1
+        failures.set(id,n)
+        nextAttempt.set(id,Date.now()+(error==='login'?Infinity:Math.min(15,2**(n-1))*60_000))
+        setStatus(id,{busy:false,error})
+      }else if(!error){
+        failures.delete(id);nextAttempt.set(id,Date.now()+(live?4*60_000:45_000))
+        setStatus(id,{busy:false,error:undefined,at:Date.now()})
+      }else setStatus(id,{busy:false})
+      if(error==='busy')mailChanged({id,type:'closed'})
+      else if(!error&&dirty.has(id))mailChanged({id,type:'new'})
+    }
+  }
+}
+
+export async function refreshMail(older=false,automatic=false){
+  const accounts=state().accounts.filter(a=>!a.paused)
+  const worker=async()=>{
+    for(let account=accounts.shift();account;account=accounts.shift())await receive(account.id,older,automatic)
+  }
+  await Promise.all([worker(),worker(),worker()])
+}
+export async function startMail(){
+  const client=window.breeze?.mail
+  if(!client)return
+  try{
+    const result=await client.list()
+    if(result.error){update({error:result.error});return}
+    update({accounts:result.data})
+  }catch{update({error:'unavailable'});return}
+  client.onChange?.(mailChanged)
+  const check=()=>{if(navigator.onLine)void refreshMail(false,true)}
+  check()
+  window.setInterval(check,60_000)
+  window.addEventListener('focus',check)
+  window.addEventListener('online',()=>{for(const [id,when] of nextAttempt)if(Number.isFinite(when))nextAttempt.delete(id);check()})
+}
+
+export async function saveAccount(input:MailSetup):Promise<MailProblem|undefined>{
+  const client=window.breeze?.mail
+  if(!client||!useView.getState().saved)return 'storage'
+  if(state().changing)return 'busy'
+  update({changing:true})
+  try{
+    const result=await client.save(input)
+    if(result.error)return result.error
+    update({accounts:result.data})
+    const id=input.id||result.data.at(-1)!.id
+    resetStatus(id)
+    void receive(id)
+  }catch{return 'offline'}
+  finally{update({changing:false})}
+}
+export async function saveAlias(input:AliasSetup):Promise<MailProblem|undefined>{
+  const client=window.breeze?.mail
+  if(!client||!useView.getState().saved)return 'storage'
+  if(state().changing)return 'busy'
+  update({changing:true})
+  try{
+    const result=await client.saveAlias(input)
+    if(result.error)return result.error
+    update({accounts:result.data})
+  }catch{return 'offline'}
+  finally{update({changing:false})}
+}
+export async function changeAccount(id:string,action:AccountChange){
+  const client=window.breeze?.mail
+  if(!client||state().changing)return false
+  update({changing:true})
+  try{
+    const result=await client.change(id,action)
+    if(result.error){toast.error(mailProblem(result.error));return false}
+    update({accounts:result.data})
+    if(action!=='default'&&action!=='removeAlias')resetStatus(id)
+    if(action==='remove'){
+      pref(s=>({local:withoutAccount(s.local,id)}))
+      toast.success(tr('Account removed'))
+    }
+    if(action==='resume')void receive(id)
+    return true
+  }catch{toast.error(mailProblem('offline'));return false}
+  finally{update({changing:false})}
+}

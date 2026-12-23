@@ -64,7 +64,7 @@ export function connectionOptions(input:unknown):ImapFlowOptions {
     host:provider.host, port:993, secure:true,
     tls:{rejectUnauthorized:true,servername:provider.host,minVersion:'TLSv1.2'},
     auth:{user,pass:provider.host==='imap.gmail.com'?pass.replaceAll(' ',''):pass},
-    clientInfo:{name:'Breeze Mail', version:'1.3.0', vendor:'Breeze'},
+    clientInfo:{name:'Breeze Mail', version:'1.4.0', vendor:'Breeze'},
     disableAutoIdle:true, disableCompression:true,
     logger:false, logRaw:false, maxLiteralSize:maxMail, maxResponseSize:maxMail+65536,
     connectionTimeout:12000, greetingTimeout:10000, socketTimeout:18000

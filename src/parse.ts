@@ -97,7 +97,7 @@ function concise(s:string){
   return s.replace(/^(?:(?:hi|hello|hey)(?: [\p{L}'-]{1,30}){0,2}|你好|您好|大家好|各位好|早上好)[！!，,：:]\s*/iu,'').trim() || s
 }
 const offer=/(?:クレジット|ベータ版|無料体験).{0,25}(?:を申請|に申し込|に応募)|申请.{0,28}(?:额度|试用|资格|试点|内测|名额|福利)|(?:额度|试用|福利|名额|资格|内测|补贴).{0,30}(?:申请|领取|开放)|立即申请|claim (?:your|free)|apply.{0,32}(?:access|credits?|trial|beta)|(?:credits?|trial|beta).{0,30}apply now/i
-const ask=/(?:ご(?:確認|返信|回答|連絡|検討)(?:を)?(?:お願い|いただ|ください|下さい)|お知らせください|いただけますか|お願いします|请(?:问|你|您|在|确认|回复|提供|查看|帮忙|查收后|尽快|于|安排|反馈|审核|告知|把|将|发|审阅)|是否|能否|方便|有空|可否|需要你|麻烦|期待.{0,7}回复|请回信|can you|would you|could you|please (?:reply|confirm|review|send|let me know)|let me know|[?？])/i
+const ask=/(?:ご(?:確認|返信|回答|連絡|検討)(?:を)?(?:お願い|いただ|ください|下さい)|お知らせください|いただけますか|お願いします|请(?:问|你|您|在|确认|回复|提供|查看|帮忙|查收后|尽快|于|安排|反馈|审核|告知|把|将|发|审阅)|请(?:今天|明天|后天|下周|周[一二三四五六日天]).{0,12}(?:回复|确认|提交|答复|发给)|是否|能否|方便|有空|可否|需要你|麻烦|期待.{0,7}回复|请回信|can you|would you|could you|please (?:reply|confirm|review|send|let me know)|let me know|[?？])/i
 export function analyze(raw:Incoming, now=Date.now()):Letter {
   const text=strip(raw.text).slice(0,120_000)
   const subject=tidy(raw.subject||'').slice(0,320)
@@ -137,20 +137,28 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
     kind==='offer' ? safeUrl(raw.external)||safeUrl(url.find(s=>/apply|claim|trial|credit/i.test(s))) : undefined
   return {
     id:fingerprint(raw.messageId ? address+':'+raw.messageId : JSON.stringify([from,address,subject,text,raw.time,raw.listId,raw.unsub,raw.external,raw.files,raw.replyTo])),
+    messageId:raw.messageId&&/^<[^<>\s\x00-\x1f\x7f]{1,250}>$/.test(raw.messageId)?raw.messageId:undefined,
     from,...(!raw.from&&!address?{fallbackSender:true}:{}),address,subject:subject||tidy(text).slice(0,58)||'(No subject)',text,kind,
     action:line?concise(line).slice(0,148):undefined,extra:context?concise(context):undefined,
     code,expires, link,listId:raw.listId?tidy(raw.listId).slice(0,400):undefined,files:raw.files, time:when,
     replyTo:raw.replyTo && isAddress(raw.replyTo)?raw.replyTo:undefined, folder:'inbox',
   }
 }
-export async function parseRaw(raw: ArrayBuffer|string) {
-  const mail=await PostalMime.parse(raw,{maxHeadersSize:196608,maxNestingDepth:24,maxPartCount:120,maxRfc822NestingDepth:2})
+export const parseLimits={maxHeadersSize:196608,maxNestingDepth:24,maxPartCount:120,maxRfc822NestingDepth:2}
+export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,recipients?:string[]) {
+  const mail=await PostalMime.parse(raw,parseLimits)
   const header=(key:string)=>mail.headers.find(h=>h.key===key)?.value?.trim()
   const html=fromHtml(mail.html || '')
   const first=mail.from || mail.sender
   const replyTo=mail.replyTo?.[0]?.address
+  if(recipients){
+    for(const item of [...mail.to||[],...mail.cc||[]]){
+      if(item.address&&item.address.length<=254&&isAddress(item.address))recipients.push(item.address)
+      if(recipients.length===50)break
+    }
+  }
   return analyze({
-    from:first?.name, address:first?.address, replyTo,subject:mail.subject, time:Date.parse(mail.date||'') || undefined,
+    from:first?.name, address:first?.address, replyTo,subject:mail.subject, time:Date.parse(mail.date||'') || fallbackTime,
     text:mail.text?.trim()||html.text, messageId:mail.messageId, listId:header('list-id')?.match(/<([^>]+)>/)?.[1],
     unsub:header('list-unsubscribe')?.match(/<(https:\/\/[^>]+)>/i)?.[1]||html.unsub,
     external:html.external,

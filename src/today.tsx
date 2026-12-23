@@ -1,8 +1,9 @@
 import { tr, qty } from './i18n.ts'
 import { useEffect, useState } from 'react'
+import { useMail } from './sync.ts'
 import { Tabs } from '@base-ui/react/tabs'
 import { ActionList, TaskCard } from './actions.tsx'
-import { useView, useInbox, useAI, useFeedLetters, view, useData, show, go, pref, useDemo, dismiss } from './store.ts'
+import { useProfileName, useView, useInbox, useAI, useFeedLetters, view, useData, show, go, pref, useDemo, dismiss } from './store.ts'
 import { headingDate, greeting, isNight, tasksFor, phases, sorts } from './model.ts'
 import type { Phase, Sort } from './model.ts'
 import { Button, Empty, IconButton, Options, Sheet, Tip } from './ui.tsx'
@@ -21,8 +22,10 @@ export function Today({dark}:{dark:boolean}){
   const inbox=useInbox()
   const letters=useFeedLetters()
   const {now,phase}=useView()
-  const {name,sort,lang}=useData()
+  const {sort,lang}=useData()
+  const name=useProfileName()
   const demo=useDemo()
+  const connected=useMail(s=>s.accounts.length>0)
   const pending=tasksFor(letters,now,'pending',sort)
   const later=tasksFor(letters,now,'later',sort)
   const done=tasksFor(letters,now,'done',sort)
@@ -40,8 +43,8 @@ export function Today({dark}:{dark:boolean}){
       <MobileTop/>
       <div className="core welcome">
         <div className="date-line"><Calendar size={16} color="currentColor" strokeWidth={1.75} trigger="none"/><span>{headingDate(now)}</span></div>
-        <h1>{greeting(now)}{lang==='en'?', ':lang==='ja'?'、':'，'}<span className="greeting-name">{name}{lang==='ja'?'さん':''}</span><Tip text={themeAction} side="right"><button type="button" data-kubai-trigger="" className="weather-button" aria-label={themeAction} onClick={()=>pref({theme:dark?'light':'dark'})}><ThemeIcon size={32} trigger="parent" color={dark?'#a9c8ff':night?'#f9ac2a':'#ffb126'} key={String(night)+dark} className="weather"/></button></Tip></h1>
-        <p>{count ? <>{pending.length ? <ActionSummary actions={pending.length} messages={count}/>:preparing?tr('Checking your inbox…'):tr('You’re all caught up.')}</>:tr('Import your first message to get started.')}</p>
+        <h1>{greeting(now)}{name&&<>{lang==='en'?', ':lang==='ja'?'、':'，'}<span className="greeting-name">{name}{lang==='ja'?'さん':''}</span></>}<Tip text={themeAction} side="right"><button type="button" data-kubai-trigger="" className="weather-button" aria-label={themeAction} onClick={()=>pref({theme:dark?'light':'dark'})}><ThemeIcon size={32} trigger="parent" color={dark?'#a9c8ff':night?'#f9ac2a':'#ffb126'} key={String(night)+dark} className="weather"/></button></Tip></h1>
+        <p>{count ? <>{pending.length ? <ActionSummary actions={pending.length} messages={count}/>:preparing?tr('Checking your inbox…'):tr('You’re all caught up.')}</>:connected?tr('New messages will appear here.'):tr('Import your first message to get started.')}</p>
       </div>
     </div>
     <div className="core feed">
@@ -65,7 +68,7 @@ export function Today({dark}:{dark:boolean}){
         <ActionList tasks={tasks}/>
         {!tasks.length&&(phase==='pending'?
           preparing?<div className="preparing-cards" aria-hidden="true"><i/><i/><i/></div>:
-          !count && !demo?<Empty icon={<ImportIcon size={62} color="#518cfc"/>} title={tr('Start with one message')} text={tr('Drop in an .eml file or paste a message to see your next action.')}><Button tone="main" onClick={()=>show({type:'import'})}>{tr('Import mail')}</Button></Empty>:
+          !count && !demo && !connected?<Empty icon={<ImportIcon size={62} color="#518cfc"/>} title={tr('Start with one message')} text={tr('Drop in an .eml file or paste a message to see your next action.')}><Button tone="main" onClick={()=>show({type:'import'})}>{tr('Import mail')}</Button></Empty>:
           <Empty icon={<DoneMail size={65} color="#4593f5"/>} title={count?tr('You’re all caught up'):tr('Your inbox is empty')} text={later.length?tr('You’ve snoozed {0}.',qty(later.length,'action')):tr('New actions will appear here.')}>
             <Button onClick={()=>go('all')}>{tr('Open inbox')}<ArrowRight size={16} trigger="parent"/></Button>
           </Empty>:

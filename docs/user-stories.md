@@ -90,10 +90,42 @@ As a reader who works across languages, I want to switch the interface without s
 - Dates, action labels, sample mail, keyboard shortcuts and connection messages use the selected language. Imported mail, saved replies and checked items stay intact.
 - New AI requests ask for a title in the selected language and a reply in the language of the original message. A language change never resubmits mail or spends additional credits.
 
+## 08 · Read several mailboxes together
+
+I use a personal mailbox and an address on my website. I want one place to find mail and decide what needs my attention.
+
+- I can connect a mailbox using its full address. If Breeze finds no configuration, I can choose a host or enter my IMAP and SMTP details separately.
+- Inbox, Today, search and unread counts combine all active mailboxes. Reading a message requires no account switch.
+- When two providers deliver the same message, I see one item and one decision. A second message with different content stays separate.
+- Pausing a mailbox stops its network activity. Other accounts keep receiving messages. Removing it leaves the original mailbox alone and preserves shared items, drafts and sent records.
+- After I restart, new mail can arrive without another sign-in. Adding a mailbox does not automatically spend AI credits on its initial history.
+
+## 09 · Send from the right address
+
+As someone whose personal domain may forward to another mailbox, I want my replies to carry the address the sender originally contacted.
+
+- I can attach an authorized sending address to a mailbox, using that account’s SMTP connection or a separate server. This adds no duplicate inbox.
+- A new message starts with my default address. A reply uses the receiving mailbox or its matching address in To or Cc. I can inspect and change From before sending.
+- When I reopen a draft, my chosen address is preserved. If it is no longer available, I choose another before sending.
+- I can attach files and add visible or blind copies. The message headers delivered to recipients exclude blind addresses.
+- A rejected message remains editable. If the server accepts only some addresses, I see a draft with the remaining addresses in their original fields. Retrying it skips everyone the server already accepted.
+
+## 10 · Return to an action at a specific time
+
+I want to defer a decision without losing its context or copying a date into another app.
+
+- I can choose a preset or pick a date on the calendar, adjust the time with the keyboard and check the result before saving.
+- I can move across months and years. Past or impossible times cannot be saved.
+- Snoozing keeps the message and its draft together. The action returns when due or when I next open Breeze Mail.
+
 ## What to check in a usability session
 
 | Task | Observable outcome |
 | --- | --- |
+| Connect two accounts | One inbox shows new messages from each address, including a single copy of one shared delivery. |
+| Reply to a forwarded message | The expected domain address appears in From and stays selected after a restart. |
+| Fix one rejected address | The next submission includes only the previously rejected address. |
+| Schedule a reminder | The user selects a date next month and the action returns at the chosen local time. |
 | Change language | The user can switch languages, find the same draft after restarting, and switch back. |
 | Connect AI | The user can identify who pays for requests before granting access. |
 | Review new cards | Options are ready on arrival and no further inference is needed to edit a reply. |

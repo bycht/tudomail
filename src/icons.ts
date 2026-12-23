@@ -2,6 +2,9 @@
 import { createContext, createElement, useContext, type ComponentProps } from 'react'
 import KubaiPlane from 'kubai-icons-react/icons/send'
 import KubaiOpenMail from 'kubai-icons-react/icons/mail-open'
+import KubaiMailPlus from 'kubai-icons-react/icons/mail-plus'
+import KubaiPlus from 'kubai-icons-react/line/icons/plus'
+import KubaiDownload from 'kubai-icons-react/line/icons/download'
 import KubaiSmartMail from 'kubai-icons-react/icons/mail-sparkle'
 import KubaiNewLetter from 'kubai-icons-react/icons/mail-plus'
 import KubaiTray from 'kubai-icons-react/icons/inbox'
@@ -99,6 +102,9 @@ function withMotion(Icon:typeof KubaiPlane) {
 
 export const Plane = withMotion(KubaiPlane)
 export const OpenMail = withMotion(KubaiOpenMail)
+export const MailPlus = withMotion(KubaiMailPlus)
+export const Plus = withMotion(KubaiPlus)
+export const Download = withMotion(KubaiDownload)
 export const SmartMail = withMotion(KubaiSmartMail)
 export const NewLetter = withMotion(KubaiNewLetter)
 export const Tray = withMotion(KubaiTray)

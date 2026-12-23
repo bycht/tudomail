@@ -1,4 +1,5 @@
 import { formatTime, language, qty, tr, type Message } from './i18n.ts'
+import type { Attachment, MailCursor } from './mailAccounts.ts'
 import type { PreparedCard } from './prepared.ts'
 
 export type Box = 'demo' | 'local'
@@ -10,12 +11,20 @@ export type Folder = 'inbox' | 'archive' | 'trash' | 'sent'
 export type Stamp = 'jia' | 'github' | 'claude' | 'figma' | 'notion' | 'linear' | 'dribbble' | 'producthunt' | 'medium' | 'substack' | 'vercel' | 'apple' | 'stripe' | 'raycast'
 export type Result = 'Replied' | 'No reply needed' | 'Applied' | 'Skipped' | 'Copied' | 'Done' | 'Unsubscribed' | 'Kept' | 'Confirmation needed' | 'Expired'
 
+export type RemoteSource={validity:string,uid:number,limited?:boolean,recipients?:string[]}
 export interface Letter {
   id: string
+  accountId?: string
+  messageId?: string
+  remote?: RemoteSource
+  copies?: (RemoteSource & {accountId:string})[]
+  contentDigest?: string
   from: string
   fallbackSender?: boolean
   address: string
   to?: string
+  cc?: string
+  bcc?: string
   subject: string
   text: string
   time: number
@@ -25,6 +34,7 @@ export interface Letter {
   plan?: PreparedCard
   checked?: number[]
   arrived?: number
+  history?: boolean
   reviewed?: 'none'|'manual'|'fallback'
   extra?: string
   link?: string
@@ -46,14 +56,18 @@ export interface Letter {
 
 export interface Draft {
   id: string
+  accountId?: string
+  files?: Attachment[]
   parent?: string
   to: string
+  cc?: string
+  bcc?: string
   subject: string
   text: string
   time: number
 }
 export interface ArchiveRule { key: string, title: string, source: string }
-export interface Inbox { letters: Letter[], drafts: Draft[], rules?: ArchiveRule[] }
+export interface Inbox { cursors?: Record<string,MailCursor>, letters: Letter[], drafts: Draft[], rules?: ArchiveRule[] }
 export type Task = { id: string, item: Letter, sources: Letter[], phase: Phase }
 
 export const minute = 60_000
@@ -159,7 +173,7 @@ export function folderItems(letters: Letter[], section: Section) {
     .sort((a,b) => b.time-a.time)
 }
 export function matchMail(l: Letter, search: string) {
-  const content = [l.from,l.address,l.to,l.subject,l.action,l.extra,l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),l.text,l.code,l.result,kinds[l.kind],l.result&&tr(l.result),tr(kinds[l.kind])].filter(Boolean).join(' ').toLocaleLowerCase()
+  const content = [l.from,l.address,l.to,l.cc,l.bcc,l.subject,l.action,l.extra,l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),l.text,l.code,l.result,kinds[l.kind],l.result&&tr(l.result),tr(kinds[l.kind])].filter(Boolean).join(' ').toLocaleLowerCase()
   return search.toLocaleLowerCase().trim().split(/\s+/).every(word => content.includes(word))
 }
 export function resultText(t: Task, demo: boolean) {

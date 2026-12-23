@@ -1,36 +1,49 @@
-Breeze Mail 1.3 · Windows
+Breeze Mail 1.4 · Windows
 
-Open Breeze Mail from Windows. You can also run Breeze Mail.exe in the
-extracted app folder. Keep the files in that folder together.
+Open Breeze Mail from Windows or run Breeze Mail.exe in the extracted
+app folder. Keep the files in that folder together.
 
-Open Settings > Language to choose English, 简体中文 or 日本語.
-The change takes effect immediately and stays on this device.
+Choose Settings > Language for English, 简体中文 or 日本語. The first
+launch shows a demo. Demo actions stay on this device.
 
-The demo inbox opens first. Try replying to Mia, copying the GitHub
-code or reviewing your subscriptions. Demo actions stay on this device.
+Connect a mailbox
 
-Press Ctrl+O to import a message from a file, paste text or preview mail
-from a supported mailbox. The local inbox keeps your imported messages
-separate from the demo. Real replies open in your default mail app.
+Choose Add account. Enter the address and check Server settings.
+Use an app password or authorization code as required by your provider.
+Connect account checks incoming and outgoing access without sending mail.
+Use Settings > Mail accounts to add another mailbox or change the default
+sender. You can pause a mailbox or remove its local copies here.
 
-Optional AI actions are available in Settings on Windows. Use an eligible
-ChatGPT plan or your own API key. API usage is billed separately. After
-connecting, eligible new imports are checked automatically. Select the
-history option during setup to include existing mail. Review the provider
-and the data it receives before connecting. Your demo inbox stays local.
+For a hosted domain, enter the full address. If discovery cannot find
+your provider, choose its preset or Other (IMAP). Use IMAP 993 and SMTP
+465 for TLS, or 143 and 587 for STARTTLS. Separate usernames and SMTP
+passwords are available in Login and sender.
 
-Open Today to choose a time, check off items or copy a reference. Use
-View email to verify details. Choose Not an action in a card's menu to
-keep the message in Inbox without showing a task.
+If your website address forwards mail, connect the inbox that receives
+it first. In Mail accounts, open that mailbox's menu and select Add
+sending address. Choose an authorized account or Other SMTP server.
 
-Use Ctrl+K to search, F to focus, Ctrl+N to compose and Ctrl+, for
-Settings. Choose Light, Dark or System under Appearance. The greeting
-uses the local time on your device.
+Read and reply
 
-The standalone Breeze Mail.html file also works offline. It keeps separate
-browser storage. Mailbox fetching requires the desktop or local web app.
-For the optional web service, follow the repository README.
+Inbox and Today combine your mail. The first download includes the latest
+50 messages per account. Use Load earlier mail for older messages. Mail
+arrives while the app is open. Reading, starring and filing are local.
+Keep originals on the server for attachment downloads.
 
-Keep your original mail and attachments. Breeze Mail saves local copies
-of message text, sender details and attachment names. Clearing app data
-removes those copies.
+Check From before sending, especially if an address forwards mail. Use
+commas between addresses. Expand Cc / Bcc to send copies. Attach up to
+10 files totaling 15 MB. Ctrl+Enter sends. If some addresses are rejected,
+only those remain in the new draft. If delivery is uncertain, check with
+your provider before retrying.
+
+Use Ctrl+K to search, Ctrl+N to compose, Ctrl+O for one-time imports and
+Ctrl+, for Settings. The clock on an action opens the snooze calendar.
+
+AI actions are optional. In Settings, choose a supported ChatGPT plan or
+your own API key. Eligible new messages are prepared automatically. Older
+messages require a separate choice during setup. Check the provider and
+what it will receive before connecting.
+
+The HTML preview has separate storage. Connected mailboxes and direct
+SMTP sending require the Windows app. OAuth-only mailboxes such as
+Outlook.com are not supported by this version.

@@ -1,5 +1,6 @@
 import { tr } from './i18n.ts'
 import { toast } from 'sonner'
+import { eligible } from './prepared.ts'
 import type { AccountState } from './prepared.ts'
 import type { DesktopBridge } from '../desktop/bridge.ts'
 import { createPreparationQueue } from './prepareQueue.ts'
@@ -73,6 +74,8 @@ export async function connectAI(input:Connection){
   const ai=window.breeze?.ai
   if(!ai||useAI.getState().busy||!useView.getState().saved)return
   const id=++attempt
+  const snapshot=useData.getState().local
+  const approved=new Set(input.includeExisting&&!useAI.getState().account.provider?snapshot.letters.filter(l=>l.history&&eligible(l,snapshot)).map(l=>l.id):[])
   window.clearTimeout(retry)
   queue?.stop()
   update({busy:'connecting'})
@@ -83,6 +86,9 @@ export async function connectAI(input:Connection){
     if(previous&&(result.error||!result.provider)){
       update({account:{returning:previous.returning,error:result.error||'connection'},busy:undefined})
       return
+    }
+    if(result.provider&&!result.error&&approved.size){
+      pref(({local})=>({local:{...local,letters:local.letters.map(l=>approved.has(l.id)?{...l,history:undefined}:l)}}))
     }
     failures=0
     apply(result)

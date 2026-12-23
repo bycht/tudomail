@@ -1,9 +1,10 @@
 import { tr } from './i18n.ts'
 import clsx from 'clsx'
-import { Bin, BoxIcon, DraftIcon, Gear, ImportIcon, Plane, Tray, Shine, GoldStar, SquarePen, PanelLeftClose, PanelLeftOpen, Search, ChevronsUpDown, MenuIcon, Settings, Inbox, Star, Sparkles, More } from './icons.ts'
+import { useMail } from './sync.ts'
+import { MailPlus, Bin, BoxIcon, DraftIcon, Gear, ImportIcon, Plane, Tray, Shine, GoldStar, SquarePen, PanelLeftClose, PanelLeftOpen, Search, ChevronsUpDown, MenuIcon, Settings, Inbox, Star, Sparkles, More } from './icons.ts'
 import { sections, makeDraft, tasksFor } from './model.ts'
 import type { Section } from './model.ts'
-import { useData, useInbox, useFeedLetters, useDemo, useView, go, pref, show } from './store.ts'
+import { useProfileName, useData, useInbox, useFeedLetters, useDemo, useView, go, pref, show } from './store.ts'
 import { IconButton, Tip } from './ui.tsx'
 
 const nav = [
@@ -17,8 +18,13 @@ export function Sidebar({drawer=false}:{drawer?:boolean}) {
   const current=useView(s=>s.section), now=useView(s=>s.now)
   const folded=useData(s=>s.folded)&&!drawer
   const demo=useDemo()
-  const name=useData(s=>s.name)
+  const name=useProfileName()
   const account=useInbox()
+  const {accounts,status,error}=useMail()
+  const add=!!window.breeze?.mail&&!accounts.length&&!error
+  const attention=!!error||accounts.some(a=>!a.paused&&status[a.id]?.error)
+  const label=demo?tr('Demo inbox'):window.breeze?.mail?tr('Unified inbox'):tr('Local inbox')
+  const manage=window.breeze?.mail?tr('Mail accounts'):tr('Switch inbox')
   const feed=useFeedLetters()
   const counts:Partial<Record<Section,number>> = {
     today:tasksFor(feed,now,'pending','smart').length,
@@ -58,12 +64,14 @@ export function Sidebar({drawer=false}:{drawer?:boolean}) {
       </nav>
     </div>
     <div className="rail-bottom">
+      {add?<Tip text={tip(tr('Add account'))} side="right"><button className="link-row" data-kubai-trigger="" aria-label={tr('Add account')} onClick={()=>show({type:'mailSetup'})}>
+        <MailPlus size={21} className="rail-icon" color="#5289f7" trigger="parent"/><span>{tr('Add account')}</span></button></Tip>:
       <Tip text={tip(tr('Import mail'))} side="right"><button className="link-row" data-kubai-trigger="" aria-label={tr('Import mail')} onClick={()=>show({type:'import'})}>
-        <ImportIcon size={21} className="rail-icon" color="#678fe3" trigger="parent"/><span>{tr('Import mail')}</span></button></Tip>
+        <ImportIcon size={21} className="rail-icon" color="#678fe3" trigger="parent"/><span>{tr('Import mail')}</span></button></Tip>}
       <Tip text={tip(tr('Settings'))} side="right"><button className="link-row" data-kubai-trigger="" aria-label={tr('Settings')} onClick={()=> show({type:'settings'})}>
         <Gear size={21} className="rail-icon" color="#8492a9" trigger="parent"/><span>{tr('Settings')}</span></button></Tip>
-      <Tip text={tip(tr('Switch inbox'))} side="right"><button type="button" className="account-btn" data-kubai-trigger="" aria-label={tr('Switch inbox')+' · '+name+' '+(demo?tr('Demo inbox'):tr('Local inbox'))} onClick={()=>show({type:'account'})}>
-        <i className="account-img" aria-hidden="true">{[...name.trim()][0]?.toUpperCase()||'B'}</i><span><b>{name}</b><small>{demo?tr('Demo inbox'):tr('Local inbox')}</small></span>
+      <Tip text={tip(manage)} side="right"><button type="button" className="account-btn" data-kubai-trigger="" aria-label={manage+' · '+name+' '+label} onClick={()=>show({type:'account'})}>
+        <i className="account-img" aria-hidden="true">{name?[...name.trim()][0]?.toUpperCase():<Inbox size={18}/>}</i><span><b>{name||label}</b>{(name||attention)&&<small className={attention?'danger-text':''}>{attention?tr('Check connection'):label}</small>}</span>
         <ChevronsUpDown size={15} trigger="parent"/>
       </button></Tip>
     </div>
