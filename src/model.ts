@@ -1,7 +1,9 @@
+import type { PreparedCard } from './prepared.ts'
+
 export type Box = 'demo' | 'local'
 export type Section = 'today' | 'all' | 'starred' | 'drafts' | 'sent' | 'archive' | 'trash'
 export type Phase = 'pending' | 'later' | 'done'
-export type Kind = 'otp' | 'reply' | 'offer' | 'newsletter' | 'read'
+export type Kind = 'otp' | 'reply' | 'offer' | 'newsletter' | 'read' | 'action'
 export type Sort = 'smart' | 'recent' | 'oldest'
 export type Folder = 'inbox' | 'archive' | 'trash' | 'sent'
 export type Stamp = 'jia' | 'github' | 'claude' | 'figma' | 'notion' | 'linear' | 'dribbble' | 'producthunt' | 'medium' | 'substack' | 'vercel' | 'apple' | 'stripe' | 'raycast'
@@ -18,6 +20,10 @@ export interface Letter {
   stamp?: Stamp
   kind: Kind
   action?: string
+  plan?: PreparedCard
+  checked?: number[]
+  arrived?: number
+  reviewed?: 'none'|'manual'|'fallback'
   extra?: string
   link?: string
   listId?: string
@@ -57,7 +63,7 @@ export const sections: Record<Section,string> = {
   sent: 'Sent', archive: 'Archive', trash: 'Trash',
 }
 export const kinds: Record<Kind,string> = {
-  otp:'Code', reply:'Reply', offer:'Offer', newsletter:'Newsletter', read:'General',
+  otp:'Code', reply:'Reply', offer:'Offer', newsletter:'Newsletter', read:'General', action:'Action',
 }
 export const sorts: Record<Sort,string> = { smart: 'Priority', recent: 'Newest first', oldest: 'Oldest first' }
 
@@ -129,7 +135,7 @@ export function tasksFor(letters: Letter[], now: number, phase: Phase, sort: Sor
       }
     } else tasks.push({id:item.id, item, sources:[item], phase})
   }
-  const ranks = { otp: 0, reply: 1, offer: 2, newsletter: 3, read: 4 }
+  const ranks = { otp: 0, reply: 1, action: 1, offer: 2, newsletter: 3, read: 4 }
   const date = (t: Task) => phase === 'done' ? t.item.finished || t.item.time : t.item.time
   return tasks.sort((a,b) => {
     if (sort === 'smart' && phase === 'later') return (a.item.later||0) - (b.item.later||0)
@@ -147,7 +153,7 @@ export function folderItems(letters: Letter[], section: Section) {
     .sort((a,b) => b.time-a.time)
 }
 export function matchMail(l: Letter, search: string) {
-  const content = [l.from,l.address,l.to,l.subject,l.action,l.extra,l.text,l.code,l.result,kinds[l.kind]].filter(Boolean).join(' ').toLocaleLowerCase()
+  const content = [l.from,l.address,l.to,l.subject,l.action,l.extra,l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),l.text,l.code,l.result,kinds[l.kind]].filter(Boolean).join(' ').toLocaleLowerCase()
   return search.toLocaleLowerCase().trim().split(/\s+/).every(word => content.includes(word))
 }
 export function resultText(t: Task, demo: boolean) {

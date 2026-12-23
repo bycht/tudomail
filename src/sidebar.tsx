@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { Bin, BoxIcon, DraftIcon, Gear, ImportIcon, Plane, Tray, Shine, GoldStar, SquarePen, PanelLeftClose, PanelLeftOpen, Search, ChevronsUpDown, MenuIcon, Settings, Inbox, Star, Sparkles, More } from './icons.ts'
 import { sections, makeDraft, tasksFor } from './model.ts'
 import type { Section } from './model.ts'
-import { useData, useInbox, useDemo, useView, go, pref, show } from './store.ts'
+import { useData, useInbox, useFeedLetters, useDemo, useView, go, pref, show } from './store.ts'
 import { IconButton, Tip } from './ui.tsx'
 
 const nav = [
@@ -18,8 +18,9 @@ export function Sidebar({drawer=false}:{drawer?:boolean}) {
   const demo=useDemo()
   const name=useData(s=>s.name)
   const account=useInbox()
+  const feed=useFeedLetters()
   const counts:Partial<Record<Section,number>> = {
-    today:tasksFor(account.letters,now,'pending','smart').length,
+    today:tasksFor(feed,now,'pending','smart').length,
     all:account.letters.filter(l=>l.folder==='inbox'&&!l.read).length,drafts:account.drafts.length
   }
   const tip=(t:string)=>folded?t:''

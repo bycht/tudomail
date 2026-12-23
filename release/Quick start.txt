@@ -1,4 +1,4 @@
-Breeze Mail 1.1 · Windows
+Breeze Mail 1.2 · Windows
 
 Open Breeze Mail from Windows. You can also run Breeze Mail.exe in the
 extracted app folder. Keep the files in that folder together.
@@ -9,6 +9,16 @@ code or reviewing your subscriptions. Demo actions stay on this device.
 Press Ctrl+O to import a message from a file, paste text or preview mail
 from a supported mailbox. The local inbox keeps your imported messages
 separate from the demo. Real replies open in your default mail app.
+
+Optional AI actions are available in Settings on Windows. Use an eligible
+ChatGPT plan or your own API key. API usage is billed separately. After
+connecting, eligible new imports are checked automatically. Select the
+history option during setup to include existing mail. Review the provider
+and the data it receives before connecting. Your demo inbox stays local.
+
+Open Today to choose a time, check off items or copy a reference. Use
+View email to verify details. Choose Not an action in a card's menu to
+keep the message in Inbox without showing a task.
 
 Use Ctrl+K to search, F to focus, Ctrl+N to compose and Ctrl+, for
 Settings. Choose Light, Dark or System under Appearance. The greeting

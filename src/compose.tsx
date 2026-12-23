@@ -62,6 +62,8 @@ function Editor({draft, parent, inline=false, end}:{draft:Draft,parent?:Letter,i
     if(sendDemo(form)) end()
     else sending.current=false
   }
+  const alternatives=parent?.plan?.blocks.find(b=>b.type==='choices')?.items
+  const canSwitch=alternatives&&(!form.text.trim()||alternatives.some(item=>item.reply===form.text))
   const saved=useView(s=>s.saved)
   return <form className={inline?'inline-edit editor':'editor'} onSubmit={ev=>{ev.preventDefault();send()}} onKeyDown={ev=>{
     if(ev.nativeEvent.isComposing) return
@@ -76,6 +78,11 @@ function Editor({draft, parent, inline=false, end}:{draft:Draft,parent?:Letter,i
       <label className="address-line"><span>Subject</span><input maxLength={320} value={form.subject} placeholder="Add a subject" onChange={ev=>edit({subject:ev.target.value})}/></label>
     </>}
     <textarea data-focus={!inline&&form.to?'':undefined} ref={textArea} rows={inline?3:8} placeholder={parent?'Write a reply…':'Write your message…'} aria-label={parent?'Reply':'Message body'} value={form.text} maxLength={65000} onChange={ev=>edit({text:ev.target.value})}/>
+    {canSwitch&&<div className="quick-replies prepared-replies" role="group" aria-label="Choose a reply">
+      {alternatives.map(({value,reply})=><button key={value} type="button" aria-pressed={reply===form.text} onClick={()=>{
+        edit({text:reply});textArea.current?.focus()
+      }}>{value}</button>)}
+    </div>}
     {!!parent?.suggestions && <div className="quick-replies"><Sparkles size={15} color="#7797ee" trigger="none"/>
       {parent.suggestions.map((s,i)=><button type="button" key={s} onClick={()=>{
         const current=form.text.trimEnd()

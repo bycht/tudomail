@@ -1,9 +1,20 @@
+import type { APIInput, APIResult, AccountState, Connection, MailExcerpt, Preparation } from '../src/prepared.ts'
 import type { Letter } from '../src/model.ts'
 
 export type PreviewResult = {letters: Letter[], skipped: number, error?:never} |
   {error:string,letters?:never, skipped?:never}
 export type Outgoing = {to:string,subject:string,text:string}
 export interface DesktopBridge {
+  ai: {
+    status():Promise<AccountState>
+    checkKey(input:APIInput):Promise<APIResult>
+    clearKey():void
+    connect(input:Connection):Promise<AccountState>
+    resume():Promise<AccountState>
+    disconnect():Promise<AccountState>
+    cancel():void
+    prepare(input:MailExcerpt):Promise<Preparation>
+  }
   theme(value:'light'|'dark'):void
   preview(email:string,code:string):Promise<PreviewResult>
   cancelPreview():void

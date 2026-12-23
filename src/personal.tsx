@@ -4,6 +4,7 @@ import { useData, useDemo, show, dismiss, switchBox, pref, resetBox, stopArchivi
 import type { Box } from './model.ts'
 import { Sheet, Button } from './ui.tsx'
 import { Check, ChevronRight, Keyboard, Monitor, Moon, Sun, SmartMail, Tray, ShieldCheck, Trash, Upload, Gear, Keys, Info, RotateCcw, Inbox, Archive } from './icons.ts'
+import { AIRow } from './aiSettings.tsx'
 import { mod } from './sidebar.tsx'
 
 export function Accounts(){
@@ -58,6 +59,7 @@ export function Preferences(){
       </section>
       <section className="settings-block">
         <h3>Inboxes and data</h3>
+        {window.breeze?.ai&&<AIRow open={()=>show({type:'ai'})}/>}
         <button className="setting" onClick={()=>show({type:'account'})}><Inbox size={17}/><span>Active inbox</span><small>{demo?'Demo inbox':'Local inbox'}</small><ChevronRight size={16}/></button>
         <button className="setting" onClick={()=>show({type:'import'})}><Upload size={17}/><span>Import mail</span><ChevronRight size={16}/></button>
         {!!local.rules?.length&&<>
@@ -75,7 +77,7 @@ export function Preferences(){
         {!!(local.letters.length||local.drafts.length||local.rules?.length)&&<button className="setting danger-text" onClick={()=>setReset('local')}><Trash size={17}/><span>Clear local inbox</span><ChevronRight size={16}/></button>}
         {reset==='local'&&<div className="manual-confirm"><p>Permanently delete {local.letters.length} {local.letters.length===1?'message':'messages'}, {local.drafts.length} {local.drafts.length===1?'draft':'drafts'} and all rules on this device? This can’t be undone.</p><Button onClick={()=>setReset(undefined)}>Cancel</Button><Button tone="danger" onClick={()=>resetBox('local')}>Delete forever</Button></div>}
       </section>
-      <div className="hint-row"><ShieldCheck size={16}/>Breeze Mail 1.1 · {window.breeze?'Windows':'Web'}<br/>Mail stays on this device. Clearing {window.breeze?'app':'site'} data removes it. Keep your original files.</div>
+      <div className="hint-row"><ShieldCheck size={16}/>Breeze Mail 1.2 · {window.breeze?'Windows':'Web'}<br/>Mail is saved locally. {window.breeze?.ai?'AI actions share selected text only when connected. ':''}Keep your original files.</div>
     </section>
   </Sheet>
 }

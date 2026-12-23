@@ -57,10 +57,36 @@ As someone in the middle of signing in, I want to copy the latest valid code wit
 - One click copies the digits, including leading zeroes. Confirm only after the copy succeeds.
 - Expired codes lose priority and cannot be copied from the card. Demo codes can be regenerated locally.
 
+## 05 · Connect once and choose how usage is billed
+
+I already pay for AI. I want to choose which account or API key Breeze Mail uses, understand what it will read and keep control of spending.
+
+**Acceptance criteria**
+
+- Settings offers a subscription and an API key. Each path identifies who will receive message text and how requests are billed.
+- I can authorize an eligible ChatGPT plan through my browser. Without plan permission, no mail goes to the model.
+- With a key, I can check the provider's model catalog without sharing a message and confirm a model before processing begins.
+- I see how many existing messages are eligible. I can leave those messages untouched and start with new mail.
+- I can cancel a switch and retain my previous connection. A limit pauses processing. The app never silently chooses a different billing method.
+
+## 06 · Open Today and make the decision
+
+An email offers me several times. Another lists the documents I need to bring. I want to open Today and deal with each request right there, without opening the message to ask for help first.
+
+**Acceptance criteria**
+
+- After I connect, the desktop app prepares incoming local messages in the background. I can keep reading mail or switch inboxes.
+- A time choice opens its prepared draft immediately. A request for several things shows them together. A change can include the previous and current values and a copyable reference.
+- A notification can stay in Inbox. A detected login code is handled on this device.
+- When I correct a card, archive a message or start a draft, a delayed model result must respect my work. I can undo a correction.
+- Existing cards and drafts remain usable after I disconnect. Only my decisions trigger external actions.
+
 ## What to check in a usability session
 
 | Task | Observable outcome |
 | --- | --- |
+| Connect AI | The user can identify who pays for requests before granting access. |
+| Review new cards | Options are ready on arrival and no further inference is needed to edit a reply. |
 | Reply | The user understands the request and controls the final send. |
 | Apply | The user can tell whether the next step belongs to them or the provider. |
 | Review subscriptions | The intended lists are kept and any pending confirmation remains visible. |

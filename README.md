@@ -25,6 +25,34 @@ The first launch opens Alex’s demo inbox. Select the account in the lower left
 
 The greeting follows your device clock. Click the icon beside your name to switch between light and dark modes, or choose **System** in **Settings → Appearance**.
 
+## Connect AI on Windows
+
+Open **Settings → AI actions** once. Choose a connection and decide whether to include eligible messages already in your local inbox. Existing mail is excluded by default. New mail starts processing when you save it to your local inbox.
+
+| Connection | Setup | Usage |
+| --- | --- | --- |
+| Subscription | Choose **Continue with ChatGPT** and approve plan access in your browser. | Eligible requests use your [ChatGPT plan or credits](https://developers.openai.com/siwc/token-sharing-open-source). You can manage limits in [ChatGPT settings](https://chatgpt.com/settings/usage). |
+| API key | Select OpenAI or Anthropic, paste your own key, choose **Check key**, select a model, then choose **Connect API key**. | Your provider bills the selected key separately. Claude uses the [Anthropic API](https://code.claude.com/docs/en/legal-and-compliance). |
+| Compatible API | Under **API key**, select **OpenAI-compatible** and enter your trusted base URL and key. | Your service must support model listing and JSON responses through Chat Completions. Use HTTPS or an HTTP server on the loopback interface. |
+
+**Check key** reads the provider’s model catalog without sending any mail. It cannot verify remaining inference credit. You can change models, switch connections or disconnect in Settings. A failed switch leaves the previous connection saved. Usage limits pause requests until you resume. Breeze Mail never switches billing methods automatically.
+
+### What you see in Today
+
+An invitation can include time choices with a prepared reply for each one. A request for several documents can have a checklist. A travel change can show both platforms and a copyable booking reference. The provider proposes structured data and the app renders it with the same controls used throughout Today. There is no generation step in the reader.
+
+![Example of prepared cards using fictional messages](./release/previews/prepared.png)
+
+Check details against **View email** before acting. Choose **More actions → Not an action** to remove a mistaken suggestion from Today and keep the message in Inbox. Your draft, checklist progress and completed cards stay on this device.
+
+### What leaves your device
+
+- AI is optional and starts disconnected. The sample inbox, web app and offline HTML work locally. The desktop client keeps detected codes, offers and newsletter grouping on the existing local path.
+- When connected, Breeze Mail checks eligible local inbox messages individually. Each request contains a subject and up to 6,000 characters of current message text. It removes common quoted history, masks recognized addresses and links, and skips recognized credentials and sign-in codes. These filters can miss sensitive information. Only connect a provider you trust with your mail.
+- Attachments, attachment names, drafts, sender headers and mailbox passwords are excluded from the request. The provider’s terms apply. Generated data cannot set a recipient, run a script, choose a destination URL or send an email.
+- Windows protects saved connection credentials with Electron safeStorage. Disconnecting removes local tokens or the key and preserves prepared cards. A saved ChatGPT registration can be reused for that account. If remote sign-out cannot be confirmed, review app access in ChatGPT.
+- Results and no-action decisions are cached with the message. Unusable responses leave the original local classification in place. Three consecutive unusable responses pause the queue. The model may still make mistakes.
+
 ## Bring in your own mail
 
 Press **Ctrl+O** or select **Import mail**. Preview each message before saving it. Repeated imports skip duplicates.
@@ -44,7 +72,7 @@ Use a provider-issued app password or authorization code on a personal device wi
 
 ### What happens on this device
 
-- Local rules find requests, codes, offers and newsletters in English and Chinese. If the suggested action is wrong, change the message type in the original. The app does not send content to a cloud model.
+- Local rules find requests, codes, offers and newsletters in English and Chinese. If the suggested action is wrong, change the message type in the original. You can use all local rules with AI disconnected.
 - The reader displays plain text and blocks remote images. It keeps up to 120,000 characters of body text, message metadata and attachment names. Keep your original messages and attachments.
 - Demo send, apply and unsubscribe actions are simulations. For real messages, review the destination first. Your default mail app completes sending. Provider sites handle applications and unsubscribe requests. Marking an action done affects your local copy.
 - **Auto-archive** moves selected newsletters and future imports from the same list into Archive. Removing a rule from Settings leaves older messages in Archive. The original mailbox is unchanged.
@@ -72,7 +100,7 @@ Use Node.js 24 and npm. Start with `npm ci`. The desktop commands compile the sh
 | Command | Purpose |
 | --- | --- |
 | `npm run check` | Check TypeScript |
-| `npm test` | Test actions, import, migration, time boundaries and desktop safeguards |
+| `npm test` | Test actions, import, migration, account access, background preparation and desktop safeguards |
 | `npm run desktop` | Build and launch the desktop client |
 | `npm run dist:win` | Create the Windows x64 installer and unpacked app under `output/win` |
 | `npm run dev` | Run the web interface on port 5273 |
@@ -81,9 +109,9 @@ Use Node.js 24 and npm. Start with `npm ci`. The desktop commands compile the sh
 
 For the optional local web app, first build it and then run [Start web service.cmd](./release/Start%20web%20service.cmd) on Windows. Use [Open web app.url](./release/Open%20web%20app.url) to return. Restart that service after rebuilding. The offline HTML file needs no server and supports file and paste imports.
 
-The desktop app serves only bundled assets on its private application origin. The [main process](./desktop/main.ts) handles mail fetching and validated external handoffs through a [small preload bridge](./desktop/preload.ts). It opens no local HTTP port. See the [Electron security guide](https://www.electronjs.org/docs/latest/tutorial/security) and [custom window controls](https://www.electronjs.org/docs/latest/tutorial/custom-title-bar).
+The desktop app serves only bundled assets on its private application origin. The [main process](./desktop/main.ts) handles mail fetching and validated external handoffs through a [small preload bridge](./desktop/preload.ts). A ChatGPT sign-in temporarily opens an OAuth callback on 127.0.0.1. The app closes it on completion, cancellation or timeout. See the [Electron security guide](https://www.electronjs.org/docs/latest/tutorial/security) and [custom window controls](https://www.electronjs.org/docs/latest/tutorial/custom-title-bar).
 
-[Mail decisions](./src/model.ts) · [Message parsing](./src/parse.ts) · [Storage and undo](./src/store.ts) · [IMAP reader](./server/imap.ts) · [Tests](./tests)
+[Mail decisions](./src/model.ts) · [Message parsing](./src/parse.ts) · [Storage and undo](./src/store.ts) · [IMAP reader](./server/imap.ts) · [AI connections](./desktop/ai/service.ts) · [Card validation](./src/prepared.ts) · [Tests](./tests)
 
 ## Credits
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import { Toaster } from 'sonner'
-import { useData, useView, show, view, go, pref, inbox } from './store.ts'
+import { useData, useView, useAI, show, view, go, pref, inbox } from './store.ts'
 import { sections, tasksFor } from './model.ts'
 import { Sidebar, MobileNav, compose } from './sidebar.tsx'
 import { Check, CircleAlert, Info, IconMotion } from './icons.ts'
@@ -13,6 +13,7 @@ import './layout.css'
 import './cards.css'
 import './panels.css'
 import './mail.css'
+import './assistant.css'
 import './access.css'
 import './desktop.css'
 
@@ -76,7 +77,8 @@ export function App(){
       if(k==='?'){e.preventDefault();show({type:'help'})}
       if(k==='['&&window.innerWidth>940)pref(s=>({folded:!s.folded}))
       if(k==='f'){
-        const task=tasksFor(inbox().letters,Date.now(),'pending',useData.getState().sort)[0]
+        const progress=useAI.getState().progress
+        const task=tasksFor(inbox().letters.filter(l=>!progress.has(l.id)),Date.now(),'pending',useData.getState().sort)[0]
         if(task) { e.preventDefault();view({editing:undefined});show({type:'focus',id:task.id}) }
       }
       if(k==='1')go()

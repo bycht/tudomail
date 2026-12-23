@@ -15,11 +15,11 @@ for (const [dir,pkg] of Object.entries(lock.packages)) {
 }
 const kubaiLicense=await readFile('node_modules/kubai-icons/LICENSE','utf8')
 const lobehubLicense=kubaiLicense.replace(/Copyright[^\n]+/,'Copyright (c) LobeHub')
-licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude and Figma sender marks'])
+licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude, Figma and OpenAI marks'])
 const notices=[
   'Breeze Mail · Third-party notices',
   'Inter · SIL Open Font License 1.1, included below.',
-  'Brand marks identify fictional example senders. All trademarks belong to their owners.',
+  'Brand marks identify services and fictional example senders. All trademarks belong to their owners.',
   ...Array.from(licenses,([terms,packages])=>packages.join(', ')+'\n\n'+terms)
 ].join('\n\n\n').replace(/^[ \t]+$/gm,'')
 await writeFile('dist/notices.txt',notices)

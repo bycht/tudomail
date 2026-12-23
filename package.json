@@ -1,6 +1,6 @@
 {
   "name": "breezemail",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Breeze Mail turns your inbox into actions you can finish on this device.",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",
@@ -20,9 +20,11 @@
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/inter": "^5.3.2",
     "clsx": "^2.1.1",
+    "eventsource-parser": "^3.1.1",
     "htmlparser2": "^12.0.0",
     "idb-keyval": "^6.3.0",
     "imapflow": "^2.15.1",
+    "jose": "^6.3.1",
     "kubai-icons-react": "^0.32.0",
     "motion": "^15.0.3",
     "postal-mime": "^4.3.0",

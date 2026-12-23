@@ -1,0 +1,174 @@
+import {randomUUID} from 'node:crypto'
+import { excerpt } from '../../src/prepared.ts'
+import type { AccountState, APIInput, APIResult, Connection, MailExcerpt, Preparation } from '../../src/prepared.ts'
+import { endpoint, inspectKey, validKey } from './api.ts'
+import type { CheckedKey, ProviderKey } from './api.ts'
+import { canUsePlan, Denied, refresh, revoke, signIn } from './oauth.ts'
+import type { Grant, Registration } from './oauth.ts'
+import { planModel, generate } from './generate.ts'
+import { AIError, failure } from './http.ts'
+import type { Transport } from './http.ts'
+
+type Active={provider:'chatgpt',grant:Grant,model:string}|(ProviderKey & {model:string})
+type RecordData={host:string,since?:number,profile?:Registration,active?:Active,welcomed?:boolean,pause?:'login'|'limit'|'unavailable'}
+export type Persistence={read:()=>Promise<RecordData|undefined>,write:(value:RecordData,signal?:AbortSignal)=>Promise<void>}
+
+export async function createAssistant(storage:Persistence,open:(url:string)=>Promise<void>,http:Transport=fetch){
+  let saved:RecordData={host:'urn:uuid:'+randomUUID()}
+  let storageFailed=false
+  let operation:AbortController|undefined
+  let checked:CheckedKey|undefined
+  let expiration:ReturnType<typeof setTimeout>|undefined
+  function clearKey(){
+    if(expiration)clearTimeout(expiration)
+    checked=undefined
+  }
+  async function checkKey(input:APIInput):Promise<APIResult>{
+    clearKey()
+    if(storageFailed||operation||!input||!!saved.active!==(input.replace===true))return {error:'cancelled'}
+    let account:ProviderKey
+    if(input.reuse===true){
+      // The saved secret can only be used with its original provider and endpoint.
+      const current=saved.active
+      if(!current||current.provider==='chatgpt'||current.provider!==input.provider)return {error:'key'}
+      account={provider:current.provider,base:current.base,key:current.key}
+    }else{
+      const base=endpoint(input)
+      if(!base)return {error:'endpoint'}
+      if(!validKey(input.key))return {error:'key'}
+      account={provider:input.provider,key:input.key,base}
+    }
+    const controller=operation=new AbortController()
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20_000)])
+    try {
+      const item=await inspectKey(http,signal,account)
+      signal.throwIfAborted()
+      if(!item.view.models.length)return {error:'models'}
+      checked={...item,reuse:input.reuse===true}
+      expiration=setTimeout(clearKey,5*60_000)
+      expiration.unref()
+      return item.view
+    }catch(err){
+      const reason=failure(err,controller.signal)
+      if(reason==='cancelled'||reason==='limit'||reason==='offline')return {error:reason}
+      return {error:reason==='login'?'key':'models'}
+    }finally{if(operation===controller)operation=undefined}
+  }
+  try{saved=await storage.read()||saved}catch{storageFailed=true}
+  async function commit(next:RecordData,signal?:AbortSignal){
+    signal?.throwIfAborted()
+    try {await storage.write(next,signal);saved=next;storageFailed=false}
+    catch{signal?.throwIfAborted();storageFailed=true;throw new AIError('storage')}
+  }
+  function status():AccountState{
+    const {active,profile,pause}=saved
+    if(storageFailed)return {error:'storage'}
+    const returning=profile?.email||(profile?'Saved account':undefined)
+    if(!active)return {returning}
+    const error=active.provider==='chatgpt'&&!canUsePlan(active.grant)?'scope':pause
+    return {provider:active.provider,base:active.provider==='chatgpt'?undefined:active.base,since:saved.since,account:active.provider==='chatgpt'?returning:undefined,model:active.model,error}
+  }
+  function cancel(){
+    clearKey()
+    operation?.abort()
+    operation=undefined
+  }
+  async function connect(input:Connection):Promise<AccountState>{
+    if(storageFailed)return {error:'storage'}
+    if(operation||!input||typeof input.includeExisting!=='boolean'||!['chatgpt','claude','openai','compatible'].includes(input.provider))return {error:'connection'}
+    const prior=saved.active
+    const registration=saved.profile
+    if(prior&&!input.replace&&(input.provider!=='chatgpt'||!status().error||prior.provider!==input.provider))return {error:'connection'}
+    if(!prior&&input.replace)return {error:'connection'}
+    const since=prior&&!input.replace?saved.since:input.includeExisting?undefined:Date.now()
+    async function finish(welcome=false):Promise<AccountState>{
+      const state=status()
+      const signOut=prior?.provider==='chatgpt'&&registration&&
+        (saved.active?.provider!=='chatgpt'||saved.profile?.client!==registration.client)
+      const revokeWarning=signOut?!await revoke(http,registration,prior.grant):false
+      return {...state,welcome,revokeWarning}
+    }
+    const controller=operation=new AbortController()
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(180_000)])
+    try{
+      if(input.provider==='chatgpt'){
+        await commit(saved,signal) // Persist the installation identity before starting registration.
+        const previous=input.returning?saved.profile:undefined
+        const {profile,grant}=await signIn(http,open,signal,saved.host,previous,status().error==='scope')
+        signal.throwIfAborted()
+        const allowed=canUsePlan(grant)
+        if(!allowed&&prior&&input.replace)return {error:'scope'}
+        const model=allowed?await planModel(http,signal,grant.access):''
+        const welcome=allowed&&!saved.welcomed
+        await commit({...saved,since,profile,welcomed:allowed||saved.welcomed,
+          active:{provider:'chatgpt',model,grant},pause:undefined},signal)
+        return finish(welcome)
+      }
+      const item=checked
+      clearKey()
+      if(!item||item.view.id!==input.id||item.expires<=Date.now()||item.account.provider!==input.provider||
+        !item.view.models.includes(input.model))return {...status(),error:'expired'}
+      await commit({...saved,since:item.reuse?saved.since:since,active:{...item.account,model:input.model},pause:undefined},signal)
+      return finish()
+    }catch(err){
+      const reason=failure(err,controller.signal)
+      if(reason==='cancelled')return {error:'connection'}
+      if(err instanceof Denied)return {...status(),error:'denied'}
+      return {...status(),error:reason==='invalid'?'connection':reason}
+    }finally{if(operation===controller)operation=undefined}
+  }
+  async function disconnect():Promise<AccountState>{
+    cancel()
+    const {profile,active}=saved
+    try{await commit({host:saved.host,welcomed:saved.welcomed,profile})}
+    catch{return {error:'storage'}}
+    if(active?.provider==='chatgpt'&&profile && !await revoke(http,profile,active.grant))
+      return {...status(),error:'unconfirmed'}
+    return status()
+  }
+  async function prepare(raw:unknown):Promise<Preparation>{
+    const input=excerpt(raw)
+    if(!input)return {error:'invalid'}
+    const arrived=(raw as MailExcerpt).arrived
+    if(saved.since&&(typeof arrived!=='number'||!Number.isFinite(arrived)||arrived<saved.since))return {error:'disabled'}
+    const {active,profile}=saved
+    if(!active||storageFailed)return {error:'disabled'}
+    if(operation)return {error:'offline'}
+    if(saved.pause)return {error:saved.pause}
+    const controller=operation=new AbortController()
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(75_000)])
+    try {
+      let credential:string
+      if(active.provider==='chatgpt'){
+        if(!profile||!canUsePlan(active.grant))return {error:'disabled'}
+        let grant=active.grant
+        if(grant.expires<=Date.now()+90_000){
+          grant=await refresh(http,signal,profile.client,grant)
+          signal.throwIfAborted()
+          await commit({...saved,active:{...active,grant}},signal)
+          if(!canUsePlan(grant))return {error:'disabled'}
+        }
+        credential=grant.access
+      }else credential=active.key
+      const model=active.model||await planModel(http,signal,credential)
+      signal.throwIfAborted()
+      if(!active.model&&saved.active)await commit({...saved,active:{...saved.active,model}},signal)
+      const result=await generate(http,signal,active.provider,credential,model,input,active.provider==='chatgpt'?undefined:active.base)
+      signal.throwIfAborted()
+      return result
+    }catch(err){
+      const reason=failure(err,controller.signal)
+      if(reason==='limit'||reason==='login'||reason==='unavailable'){
+        try{await commit({...saved,pause:reason},signal)}catch{return {error:'disabled'}}
+      }
+      return {error:reason==='storage'||reason==='connection'?'disabled':reason}
+    }finally{if(operation===controller)operation=undefined}
+  }
+  async function resume():Promise<AccountState>{
+    if(saved.pause && saved.pause!=='login'){
+      try {await commit({...saved,pause:undefined})}catch{return {error:'storage'}}
+    }
+    return status()
+  }
+  return {status,checkKey,clearKey,connect,disconnect,cancel,prepare,resume}
+}

@@ -8,6 +8,7 @@ import { Sidebar } from './sidebar.tsx'
 import { Mailbox, MailReader, Lookup } from './mail.tsx'
 import { Application, Subscriptions, Snooze } from './process.tsx'
 import { ImportDialog } from './import.tsx'
+import { AISettings } from './aiSettings.tsx'
 import { Accounts, Preferences, Shortcuts } from './personal.tsx'
 export const OtherViews=Mailbox
 
@@ -35,6 +36,7 @@ export function Windows(){
     case 'snooze':return <Snooze ids={current.ids}/>
     case 'account':return <Accounts/>
     case 'settings':return <Preferences/>
+    case 'ai':return <AISettings/>
     case 'help':return <Shortcuts/>
     case 'search':return <Lookup initial={current.query} index={current.index}/>
     case 'import':return <ImportDialog files={current.files}/>

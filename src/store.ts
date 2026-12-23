@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { AccountState } from './prepared.ts'
 import { createStore, get, set } from 'idb-keyval'
 import { toast } from 'sonner'
 import { complete, id, isAddress, moveLetter, timeLabel, addLocalMail, archiveRule, count } from './model.ts'
@@ -23,10 +24,25 @@ const data = useData.getState
 export const inbox = () => data()[data().box]
 export const pref = useData.setState
 
+type AI={
+  account:AccountState
+  previous?:AccountState
+  progress:ReadonlySet<string>
+  busy?:'connecting'|'disconnecting'
+}
+export const useAI=create<AI>(()=>({account:{},progress:new Set()}))
+
+export function useFeedLetters(){
+  const {letters}=useInbox()
+  const demo=useDemo()
+  const preparing=useAI(s=>s.progress)
+  return demo||!preparing.size?letters:letters.filter(l=>!preparing.has(l.id))
+}
+
 export type Overlay = {type:'letter', id:string} | {type:'compose',draft: Draft} |
   {type:'offer',id:string} | {type:'subscriptions', ids:string[]} |
   {type:'snooze',ids:string[]} | {type:'focus',id:string,order?:string[]} | {type:'search',query?:string,index?:number} |
-  {type:'import',files?:File[]} | {type:'settings'|'help'|'account'|'navigation'}
+  {type:'import',files?:File[]} | {type:'settings'|'ai'|'help'|'account'|'navigation'}
 interface View {
   section: Section
   phase: Phase
@@ -50,7 +66,7 @@ export function show(overlay: Overlay) {
     const nested=parent && (parent.type==='focus' || parent.type==='search' ||
       (parent.type==='offer' && overlay.type==='letter') ||
       (parent.type==='letter' && ['offer','subscriptions','snooze','compose','letter'].includes(overlay.type)) ||
-      (parent.type==='settings' && overlay.type==='help'))
+      (parent.type==='settings' && (overlay.type==='help'||overlay.type==='ai')))
     return {overlay,stack:nested ? stack:[]}
   })
 }
@@ -82,12 +98,12 @@ function saveBox(next: Inbox, box = data().box) {
   pref(box === 'demo'?{demo:next}:{local:next})
 }
 export function importLetters(letters: Letter[]) {
-  const {updated,added}=addLocalMail(data().local,letters)
+  const {updated,added}=addLocalMail(data().local,letters.map(l=>({...l,arrived:Date.now()})))
   const archived=added.filter(l=>l.folder==='archive').length
   saveBox(updated,'local')
   switchBox('local')
   if (archived && archived===added.length) go('archive')
-  else if (!added.some(l=>l.folder==='inbox'&&l.kind!=='read')) go('all')
+  else if (!useAI.getState().progress.size && !added.some(l=>l.folder==='inbox'&&l.kind!=='read')) go('all')
   const skipped = letters.length-added.length
   toast.success((added.length ? `Imported ${count(added.length,'message')}`:'No new messages') +
     (archived?` · ${archived} auto-archived`:'')+(skipped?` · Skipped ${count(skipped,'duplicate')}`:''))

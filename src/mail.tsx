@@ -147,7 +147,7 @@ export function MailReader({letter:l}:{letter:Letter}){
   const kindChoices=(['read','reply','offer','newsletter'] as Kind[]).map(key=>({
     name:kinds[key],checked:l.kind===key,run:()=>{
       if(l.kind===key)return
-      updateLetters([l.id],{kind:key,action:l.subject,link:undefined,extra:undefined,expires:undefined,code:undefined,later:undefined,result:undefined,finished:undefined},'Message type changed')
+      updateLetters([l.id],{kind:key,reviewed:'manual',plan:undefined,checked:undefined,action:l.subject,link:undefined,extra:undefined,expires:undefined,code:undefined,later:undefined,result:undefined,finished:undefined},'Message type changed')
     }
   }))
   return <Sheet title={sent?'Sent message':'Original message'} kind="drawer" className="reader" actions={<div className="reader-actions">

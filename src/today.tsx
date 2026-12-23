@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Tabs } from '@base-ui/react/tabs'
 import { ActionList, TaskCard } from './actions.tsx'
-import { useView, useInbox, view, useData, show, go, pref, useDemo, dismiss } from './store.ts'
+import { useView, useInbox, useAI, useFeedLetters, view, useData, show, go, pref, useDemo, dismiss } from './store.ts'
 import { dateLabel, week, greeting, isNight, tasksFor, phases, sorts } from './model.ts'
 import type { Phase, Sort } from './model.ts'
 import { Button, Empty, IconButton, Options, Sheet, Tip } from './ui.tsx'
@@ -10,7 +10,8 @@ import { useSwipe } from './swipe.ts'
 import { MobileTop } from './sidebar.tsx'
 
 export function Today({dark}:{dark:boolean}){
-  const {letters}=useInbox()
+  const inbox=useInbox()
+  const letters=useFeedLetters()
   const {now,phase}=useView()
   const {name,sort}=useData()
   const demo=useDemo()
@@ -19,7 +20,8 @@ export function Today({dark}:{dark:boolean}){
   const done=tasksFor(letters,now,'done',sort)
   const tabs={pending,later,done}
   const tasks=tabs[phase]
-  const count=letters.filter(l=>l.folder==='inbox').length
+  const preparing=useAI(s=>s.progress.size>0)&&!demo
+  const count=inbox.letters.filter(l=>l.folder==='inbox').length
   const hour=new Date(now).getHours()
   const night=isNight(now)
   const ThemeIcon=dark||night?MoonIcon:hour>15?SunIcon:DayIcon
@@ -31,7 +33,7 @@ export function Today({dark}:{dark:boolean}){
       <div className="core welcome">
         <div className="date-line"><Calendar size={16} color="currentColor" strokeWidth={1.75} trigger="none"/><span>{week(now)}, {dateLabel(now)}</span></div>
         <h1>{greeting(now)}, <span className="greeting-name">{name}</span><Tip text={themeAction} side="right"><button type="button" data-kubai-trigger="" className="weather-button" aria-label={themeAction} onClick={()=>pref({theme:dark?'light':'dark'})}><ThemeIcon size={32} trigger="parent" color={dark?'#a9c8ff':night?'#f9ac2a':'#ffb126'} key={String(night)+dark} className="weather"/></button></Tip></h1>
-        <p>{count ? <>{pending.length ? <><b>{pending.length}</b> {pending.length===1?'action':'actions'} from <strong>{count}</strong> {count===1?'message':'messages'}</>:'You’re all caught up.'}</>:'Import your first message to get started.'}</p>
+        <p>{count ? <>{pending.length ? <><b>{pending.length}</b> {pending.length===1?'action':'actions'} from <strong>{count}</strong> {count===1?'message':'messages'}</>:preparing?'Checking your inbox…':'You’re all caught up.'}</>:'Import your first message to get started.'}</p>
       </div>
     </div>
     <div className="core feed">
@@ -54,6 +56,7 @@ export function Today({dark}:{dark:boolean}){
       <div className="feed-body" key={phase}>
         <ActionList tasks={tasks}/>
         {!tasks.length&&(phase==='pending'?
+          preparing?<div className="preparing-cards" aria-hidden="true"><i/><i/><i/></div>:
           !count && !demo?<Empty icon={<ImportIcon size={62} color="#518cfc"/>} title="Start with one message" text="Drop in an .eml file or paste a message to see your next action."><Button tone="main" onClick={()=>show({type:'import'})}>Import mail</Button></Empty>:
           <Empty icon={<DoneMail size={65} color="#4593f5"/>} title={count?'You’re all caught up':'Your inbox is empty'} text={later.length?`You’ve snoozed ${later.length} ${later.length===1?'action':'actions'}.`:'New actions will appear here.'}>
             <Button onClick={()=>go('all')}>Open inbox<ArrowRight size={16} trigger="parent"/></Button>
@@ -69,7 +72,7 @@ export function Today({dark}:{dark:boolean}){
   </div>
 }
 export function FocusView({start,order}:{start:string,order?:string[]}) {
-  const {letters}=useInbox()
+  const letters=useFeedLetters()
   const now=useView(s=>s.now)
   const sort=useData(s=>s.sort)
   const items=tasksFor(letters,now,'pending',sort)

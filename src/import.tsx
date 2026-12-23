@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import clsx from 'clsx'
-import { useData, switchBox, dismiss, importLetters, useView } from './store.ts'
+import { useData, useAI, switchBox, dismiss, importLetters, useView } from './store.ts'
 import { kinds, isAddress, matchesRule, type Letter } from './model.ts'
 import { mailProvider, recentLimit } from './providers.ts'
 import { Avatar, Sheet, Button, Field, SelectBox } from './ui.tsx'
@@ -11,6 +11,7 @@ const remoteAvailable=!!window.breeze || location.protocol==='http:' && location
   document.documentElement.dataset.localMail==='enabled'
 
 export function ImportDialog({files}:{files?:File[]}) {
+  const ai=useAI(s=>s.account.provider)
   const [mode,setMode]=useState<Mode>('file')
   const [from,setFrom]=useState('')
   const [subject,setSubject]=useState('')
@@ -160,6 +161,7 @@ export function ImportDialog({files}:{files?:File[]}) {
       {errors.length>0 && <p className="notice danger-text" role="alert">{errors.join('\n')}</p>}
       <div className="hint-row"><ShieldCheck size={17}/><span>{mode==='remote'&&!openPreview?
         'Breeze Mail connects from this device and uses the app password once without saving it. Your provider controls its permissions.':
+        ai?'AI actions will check imported mail automatically. Attachments and detected sign-in codes stay here.':
         'Only message text, sender details and attachment names are saved locally. Remote images stay blocked.'}</span></div>
     </section>
     <footer className="sheet-foot">

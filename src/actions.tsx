@@ -4,9 +4,10 @@ import { AnimatePresence, motion } from 'motion/react'
 import clsx from 'clsx'
 import { getPhase, makeDraft, minute, clock, pad, resultText, timeLabel, uniqueSources } from './model.ts'
 import type { Letter, Task } from './model.ts'
-import { useData, useDemo, useInbox, useView, openLetter, finish, move, restore, show, updateLetters, view, dismiss } from './store.ts'
+import { useData, useDemo, useInbox, useView, openLetter, finish, move, restore, show, updateLetters, saveDraft, view, dismiss } from './store.ts'
 import { Avatar, Button, CopyButton, IconButton, Options } from './ui.tsx'
 import type { Choice } from './ui.tsx'
+import { CardParts } from './cardParts.tsx'
 import { InlineReply } from './compose.tsx'
 import { Archive, CheckCheck, ChevronRight, CircleCheck, Clock, Eye, LayersIcon, MailOpen, More, Reply, RotateCcw, Star, Trash, Undo, Zap } from './icons.ts'
 
@@ -26,6 +27,10 @@ export function TaskMenu({task}:{task:Task}){
     if(!l.result) actions.push({name:'Snooze',icon:<Clock size={16} trigger="parent"/>,run:()=>show({type:'snooze',ids})})
     actions.push({name:'Mark as done',icon:<CircleCheck trigger="parent" size={16}/>,run:()=>finish(ids,'Done','Marked as done')})
   }
+  if(l.plan&&phase!=='done')actions.push({name:'Not an action',icon:<MailOpen size={16} trigger="parent"/>,run:()=>{
+    updateLetters([l.id],{kind:'read',reviewed:'manual',plan:undefined,checked:undefined,action:undefined,extra:undefined,later:undefined},'Removed from Today. Kept in Inbox.')
+    view({editing:undefined})
+  }})
   if(phase!=='pending')actions.push({name:'Move to To do',icon:<Undo size={16} trigger="parent"/>,run:()=>restore(ids)})
   actions.push({name:'Archive',icon:<Archive trigger="parent" size={16}/>,run:()=>move(ids,'archive'),divider:true},
     {name:'Move to Trash',icon:<Trash trigger="parent" size={16}/>,run:()=>move(ids,'trash'),danger:true})
@@ -76,13 +81,25 @@ export function ActionButtons({l,location='feed'}:{l:Letter,location?:'feed'|'le
   if(l.kind==='newsletter') return <Button tone="soft" onClick={()=>show({type:'subscriptions',ids:[l.id]})}>Manage subscriptions<ChevronRight size={15}/></Button>
   if(l.kind==='otp') return <CodeBlock l={l} after={close}/>
   if(phase==='done') return <div className="result-badge"><CircleCheck size={15}/>{l.result}</div>
-  const reply=l.kind==='reply'
+  function openReply(text=''){
+    const draft=found||{...makeDraft(l),text}
+    if(!found && text)saveDraft(draft)
+    if(location==='letter'|| (!demo && (!l.address || (!!l.replyTo && l.address!==l.replyTo) || draft.to!==l.address))) show({type:'compose',draft})
+    else {view({editing:l.id});updateLetters([l.id],{read:true})}
+  }
+  if(l.plan?.action==='complete')return <div className="cta-row">
+    <Button tone="soft" onClick={()=>{finish([l.id],'Done','Marked as done');close()}}><CircleCheck size={16} trigger="parent"/>Mark as done</Button>
+    <Button onClick={()=>openReply()}>{found?'Resume reply':'Reply'}</Button>
+  </div>
+  const choices=l.plan?.blocks.find(b=>b.type==='choices')
+  if(choices && !found && location!=='letter')return <div className="cta-row prepared-choices" role="group" aria-label={choices.label||'Reply with a choice'}>
+    {choices.items.map(({value,reply})=><Button tone="soft" key={value} onClick={()=>openReply(reply)} aria-label={'Reply with '+value}><Reply size={15} trigger="parent"/><span>{value}</span></Button>)}
+    <Button onClick={()=>openReply()}>Other reply</Button>
+  </div>
+  const reply=l.kind==='reply'||l.kind==='action'
   return <div className="cta-row">
     {reply ? <>
-      <Button tone="main" onClick={()=>{
-        if(location==='letter'|| (!demo && (!l.address || (!!l.replyTo && l.address!==l.replyTo) || (found && found.to!==l.address)))) show({type:'compose',draft:found||makeDraft(l)})
-        else {view({editing:l.id});updateLetters([l.id],{read:true})}
-      }}><Reply size={16} trigger="parent" strokeWidth={1.9}/>{found?'Resume reply':'Reply'}</Button>
+      <Button tone="main" onClick={()=>openReply(l.plan?.draft)}><Reply size={16} trigger="parent" strokeWidth={1.9}/>{found?'Resume reply':'Reply'}</Button>
       <Button onClick={()=>{finish([l.id],'No reply needed','Marked as no reply needed');close()}}>No reply needed</Button>
     </>:<>
       <Button tone="soft" onClick={()=>show({type:'offer',id:l.id})}><Zap size={16} variant="solid-tint" trigger="parent"/>{demo?l.stamp==='claude'?'Apply for credits':'Join beta':'Review offer'}</Button>
@@ -175,6 +192,7 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
   const {item:l,phase}=task
   const overlay=useView(s=>s.overlay)
   const editing=useView(s=>s.editing)===l.id && (!overlay||focused)
+  const hasDraft=useInbox().drafts.some(d=>d.parent===l.id)
   const done=phase==='done'
   const details=()=>openLetter(l)
   const kind=l.kind
@@ -186,6 +204,7 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
         <Meta task={task}/>
         <h2>{actionTitle(l)}</h2>
         {l.extra&&<p className="card-extra">{l.extra}</p>}
+        {l.plan && !editing && <CardParts l={l} showChoices={hasDraft}/>}
         <div className={clsx('edit-space',editing&&'is-open')}>
           <div>{editing &&<InlineReply key={l.id} l={l}/>}</div>
         </div>

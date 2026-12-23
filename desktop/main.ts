@@ -3,6 +3,8 @@ import type {IpcMainEvent,IpcMainInvokeEvent,MenuItemConstructorOptions} from 'e
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {readFileSync,writeFileSync} from 'node:fs'
+import { createAssistant } from './ai/service.ts'
+import { vault } from './ai/vault.ts'
 import {MailError,requestPreview} from '../server/imap.ts'
 import {origin,assetPath,policy,externalUrl,mailto,restoreWindow} from './policy.ts'
 import type {PreviewResult} from './bridge.ts'
@@ -17,6 +19,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'breeze',privileges:{
 
 let main:BrowserWindow|undefined
 let reading:AbortController|undefined
+let ai:Awaited<ReturnType<typeof createAssistant>>
 function foreground(){
   if(!main || main.isDestroyed())return
   if(main.isMinimized())main.restore()
@@ -36,7 +39,22 @@ async function handoff(e:IpcMainInvokeEvent,uri?:string){
   if(!trusted(e) || !uri || !main?.isFocused())return false
   try {await shell.openExternal(uri);return true} catch {return false}
 }
-function setupBridge(){
+async function setupBridge(){
+  ai=await createAssistant(vault(),url=>shell.openExternal(url))
+  const focused=(e:IpcMainInvokeEvent)=>trusted(e)&&main?.isFocused()
+  ipcMain.handle('breeze:ai:status',e=>trusted(e)?ai.status():{})
+  ipcMain.handle('breeze:ai:key',(e,input)=>focused(e)?ai.checkKey(input):{error:'focus'})
+  ipcMain.on('breeze:ai:clear',e=>{if(trusted(e))ai.clearKey()})
+  ipcMain.handle('breeze:ai:connect',async(e,input)=>{
+    if(!focused(e))return {error:'connection'}
+    const result=await ai.connect(input)
+    if(input?.provider==='chatgpt'&&result.provider&&!result.error)foreground()
+    return result
+  })
+  ipcMain.handle('breeze:ai:disconnect',e=>focused(e)?ai.disconnect():trusted(e)?{...ai.status(),error:'connection'}:{})
+  ipcMain.handle('breeze:ai:resume',e=>focused(e)?ai.resume():trusted(e)?{...ai.status(),error:'connection'}:{})
+  ipcMain.on('breeze:ai:cancel',e=>{if(trusted(e))ai.cancel()})
+  ipcMain.handle('breeze:ai:prepare',(e,input)=>trusted(e)?ai.prepare(input):{error:'disabled'})
   ipcMain.on('breeze:theme',(e,theme)=>{
     if(trusted(e) && (theme==='light'||theme==='dark')){
       main!.setTitleBarOverlay(controls(theme==='dark'))
@@ -119,7 +137,7 @@ function createWindow(){
   win.on('moved',rememberBounds)
   win.on('maximize',rememberBounds)
   win.on('unmaximize',rememberBounds)
-  win.on('close',()=>{reading?.abort();rememberBounds()})
+  win.on('close',()=>{reading?.abort();ai.cancel();rememberBounds()})
   win.on('closed',()=>{main=undefined})
   return win.loadURL(origin)
 }
@@ -128,10 +146,10 @@ if (!app.requestSingleInstanceLock())app.quit()
 else {
   app.on('second-instance',foreground)
   app.on('window-all-closed',()=>app.quit())
-  app.whenReady().then(()=>{
+  app.whenReady().then(async()=>{
     Menu.setApplicationMenu(null)
     setupProtocol()
-    setupBridge()
+    await setupBridge()
     return createWindow()
   }).catch(()=>{
     dialog.showErrorBox('Breeze Mail','Unable to open the app. Please reinstall Breeze Mail and try again.')
