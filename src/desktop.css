@@ -1,0 +1,66 @@
+/* Reserve the upper edge for native window controls and dragging. */
+[data-desktop] .drag-handle {
+  position:fixed;z-index:4;inset:0 14px auto var(--sidebar);
+  height:env(titlebar-area-height,34px);app-region:drag;
+}
+[data-desktop] .app[data-compact=true] .drag-handle{left:80px}
+[data-desktop] .rail .identity,[data-desktop] .reader .sheet-head{app-region:drag}
+[data-desktop] button,[data-desktop] a,[data-desktop] input,[data-desktop] textarea{app-region:no-drag}
+[data-desktop] .sheet.drawer .sheet-head{padding-top:calc(env(titlebar-area-height,34px) + 9px)}
+[data-desktop] .mail-page{padding-top:57px}
+[data-desktop] .masthead{padding-top:clamp(43px,5.2vh,56px)}
+[data-desktop] .rail{user-select:none}
+[data-desktop] .identity{padding-block:23px 21px}
+[data-desktop] .app .rail:not(.folded) .identity{padding-inline:5px 0}
+[data-desktop] .sheet:not(.drawer){max-height:calc(100dvh - 76px)}
+@media (max-height:805px){[data-desktop] .identity{padding-block:14px 13px}}
+@media (max-height:655px){[data-desktop] .identity{padding-block:8px}}
+@media (max-width:940px){[data-desktop] .drag-handle{left:78px}}
+@media (max-width:760px){[data-desktop] .mobile-top{top:36px}[data-desktop] .drag-handle{left:0}}
+
+/* English names and labels at window and touch sizes. */
+.logo span{font-size:clamp(18px,1.55vw,21px);letter-spacing:-.045em;font-weight:725}
+.logo{gap:6px}
+.logo .brand-mark{flex-shrink:0}
+.account-btn b,.account-btn small{white-space:nowrap}
+.welcome h1{letter-spacing:-.042em;gap:.23em;max-width:100%;white-space:nowrap}
+.welcome h1 .greeting-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:1ch;padding-right:.03em}
+.welcome h1 .weather-button{margin-left:3px}
+.welcome p{letter-spacing:-.01em}
+.edit-save{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edit-controls{min-width:0}
+.segmented,.tabs,.segments,.link-row{letter-spacing:-.012em}
+.cta-row,.sheet-foot,.edit-controls{letter-spacing:-.01em}
+@media(min-width:761px) and (max-width:1160px){
+  .link-row{gap:10px;padding-inline:10px}
+  .welcome h1{font-size:28px}
+  .identity{padding-inline:4px 0}
+}
+@media(max-width:760px){
+  .welcome h1{max-width:100%;font-size:clamp(20px,5.8vw,25px)}
+  .tabs{gap:clamp(10px,4vw,18px)}
+  .focus-btn{padding-inline:6px}
+  .app .tab{letter-spacing:-.025em}
+  .edit-controls .edit-save{font-size:11px}
+  .ticket-terms{flex-wrap:wrap}
+}
+@media(max-width:380px){
+  .welcome h1 .weather-button{display:inline-grid}
+  .welcome h1{max-width:95%}
+  .tabs{gap:8px}.focus-btn{padding:5px}
+  .tab-actions .sort-btn{width:28px}
+  .app .tab{font-size:12px}
+  .edit-controls{gap:5px}
+}
+
+[data-desktop] .drag-handle[data-scrolled=true] {
+  right:0;background:color-mix(in srgb,var(--canvas) 94%,transparent);
+  backdrop-filter:blur(18px);border-bottom:var(--edge);
+}
+
+@media(min-width:941px) and (min-height:806px) and (max-height:985px){
+  .app .task-list{gap:13px}
+  .app .action-card{padding-block:18px}
+  .app .feed{padding-bottom:14px}
+  .app .feed-foot{padding-top:15px}
+}

@@ -83,7 +83,7 @@ const newsletter=/取消订阅|退订|不再订阅|unsubscribe|newsletter|订阅
 const receipt=/已(?:经)?(?:成功)?(?:提交|受理|获批|通过|批准|拒绝|发放|到账|激活|开通|领取|用完|收到.{0,8}申请)|申请(?:成功|失败|结果|进度|回执|已结束)|(?:申请|额度).{0,10}(?:审核中|审批中|被拒|已截止|已过期)|application.{0,20}(?:submitted|received|approved|denied|pending|unsuccessful)|credits? (?:have been |were )?(?:added|granted|applied|used)/i
 const noResponse=/请勿(?:直接)?回复|无须回复|无需回复|不(?:需要|必|用)回复|请不要(?:直接)?回复|do not reply|no (?:response|reply|action) (?:is )?(?:needed|required)/i
 const amount=/(?:\d[\d,.]*\s*(?:美金|美元|元|[kKmM]?\s*tokens?|积分|额度|次|GB|credits?|USD)|[¥￥$€]\s*[\d,.]+)/i
-const timeOrPlace=/截止|截至|之前|有效期|前(?:申请|提交|领取|回复)|(?:\d{1,2}月\d{1,2}日)|(?:[今明后]天|周[一二三四五六日天]|星期[一二三四五六日天]|下午|上午|晚上|\d{1,2}:\d{2})|会议室|地点|deadline|until|expires|before|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day/i
+const timeOrPlace=/截止|截至|之前|有效期|前(?:申请|提交|领取|回复)|(?:\d{1,2}月\d{1,2}日)|(?:[今明后]天|周[一二三四五六日天]|星期[一二三四五六日天]|下午|上午|晚上|\d{1,2}:\d{2})|会议室|地点|deadline|until|expires|before|tomorrow|today|\b(?:due|apply|submit|respond|reply) by\b|\b\d{1,2}\s?(?:am|pm)\b|\b(?:room|location)\b|(?:mon|tues|wednes|thurs|fri|satur|sun)day/i
 function durationMs(text:string){
   const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分钟|小时|秒钟?|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
   for(const m of candidates){
@@ -94,16 +94,16 @@ function durationMs(text:string){
   }
 }
 function concise(s:string){
-  return s.replace(/^(?:你好|您好|大家好|各位好|早上好)[！!，,：:]\s*/,'').trim() || s
+  return s.replace(/^(?:(?:hi|hello|hey)(?: [\p{L}'-]{1,30}){0,2}|你好|您好|大家好|各位好|早上好)[！!，,：:]\s*/iu,'').trim() || s
 }
-const offer=/申请.{0,28}(?:额度|试用|资格|试点|内测|名额|福利)|(?:额度|试用|福利|名额|资格|内测|补贴).{0,30}(?:申请|领取|开放)|立即申请|claim (?:your|free)|apply.{0,20}(?:access|credit|trial)/i
+const offer=/申请.{0,28}(?:额度|试用|资格|试点|内测|名额|福利)|(?:额度|试用|福利|名额|资格|内测|补贴).{0,30}(?:申请|领取|开放)|立即申请|claim (?:your|free)|apply.{0,32}(?:access|credits?|trial|beta)|(?:credits?|trial|beta).{0,30}apply now/i
 const ask=/(?:请(?:问|你|您|在|确认|回复|提供|查看|帮忙|查收后|尽快|于|安排|反馈|审核|告知|把|将|发|审阅)|是否|能否|方便|有空|可否|需要你|麻烦|期待.{0,7}回复|请回信|can you|would you|could you|please (?:reply|confirm|review|send|let me know)|let me know|[?？])/i
 export function analyze(raw:Incoming, now=Date.now()):Letter {
   const text=strip(raw.text).slice(0,120_000)
   const subject=tidy(raw.subject||'').slice(0,320)
   const address=tidy(raw.address||'').slice(0,260)
-  const from=tidy(raw.from||address.split('@')[0]||'粘贴的邮件').slice(0,120)
-  if (!text && !subject) throw new Error('未找到可阅读的正文或主题')
+  const from=tidy(raw.from||address.split('@')[0]||'Pasted message').slice(0,120)
+  if (!text && !subject) throw new Error('No readable subject or message body found.')
   const clean=text.split(/(?:\n>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：])/im)[0]
   const full=subject+'\n'+clean
   const relevant=full.replace(/https?:\/\/\S+/gi,' ').slice(0,18_000)
@@ -111,7 +111,10 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
   const when=raw.time && Number.isFinite(new Date(raw.time).getTime())?raw.time:now
   const duration=code && durationMs(relevant)
   const expires=duration ? when+duration:undefined
-  const sentences=relevant.match(/[^。！？!\n?]+[。！？!?]?/g)?.map(tidy).filter(Boolean) || []
+  // Split English prose at sentence boundaries without breaking decimal amounts,
+  // initials, common titles or abbreviations. Quoted replies have already been removed.
+  const sentences=relevant.replace(/(?<!\b(?:Mr|Mrs|Dr|Ms|Prof|Sr|Jr|vs|e\.g|i\.e|[A-Z]))\.(?=\s+[A-Z])/g,'.\n')
+    .match(/[^。！？!\n?]+[。！？!?]?/g)?.map(tidy).filter(Boolean) || []
   const requests=sentences.filter(s=>ask.test(s) && !noResponse.test(s) && !receipt.test(s) && !/如有问题|如有疑问|any questions|^why/i.test(s))
   const request=requests.find(s=>s!==subject && /[?？]$/.test(s)) || requests.find(s=>s!==subject) || requests[0]
   const offers=sentences.filter(s=>offer.test(s)&&!receipt.test(s))
@@ -126,7 +129,7 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
     (timeOrPlace.test(s) || (kind==='offer' && !amount.test(line) && amount.test(s)))):[]
   const specificity=(s:string)=>
     Number(s!==subject)+2*Number(/会议室|地点|地点在|room|location/i.test(s))+
-    2*Number(/\d{1,2}[:：]\d{2}|点钟?|上午|下午|截止|前提交|前申请|\d+\s*月\s*\d+\s*日/.test(s))+
+    2*Number(/\d{1,2}[:：]\d{2}|点钟?|上午|下午|截止|前提交|前申请|\d+\s*月\s*\d+\s*日|deadline|by (?:[A-Za-z]+ \d+|\d)|\b\d{1,2}\s?(?:am|pm)\b/i.test(s))+
     3*Number(kind==='offer'&&amount.test(s)&&!amount.test(line||''))
   const context=candidates.sort((a,b)=>specificity(b)-specificity(a))[0]
   const url=full.match(/https:\/\/[^\s<>"'，。）、！】]+/gi)?.map(s=>s.replace(/[.,;)>]+$/,'')) || []
@@ -134,7 +137,7 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
     kind==='offer' ? safeUrl(raw.external)||safeUrl(url.find(s=>/apply|claim|trial|credit/i.test(s))) : undefined
   return {
     id:fingerprint(raw.messageId ? address+':'+raw.messageId : JSON.stringify([from,address,subject,text,raw.time,raw.listId,raw.unsub,raw.external,raw.files,raw.replyTo])),
-    from,address,subject:subject||tidy(text).slice(0,58)||'（无主题）',text,kind,
+    from,address,subject:subject||tidy(text).slice(0,58)||'(No subject)',text,kind,
     action:line?concise(line).slice(0,148):undefined,extra:context?concise(context):undefined,
     code,expires, link,listId:raw.listId?tidy(raw.listId).slice(0,400):undefined,files:raw.files, time:when,
     replyTo:raw.replyTo && isAddress(raw.replyTo)?raw.replyTo:undefined, folder:'inbox',
@@ -151,13 +154,13 @@ export async function parseRaw(raw: ArrayBuffer|string) {
     text:mail.text?.trim()||html.text, messageId:mail.messageId, listId:header('list-id')?.match(/<([^>]+)>/)?.[1],
     unsub:header('list-unsubscribe')?.match(/<(https:\/\/[^>]+)>/i)?.[1]||html.unsub,
     external:html.external,
-    files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(a.filename || '未命名附件').slice(0,256)),
+    files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(a.filename || 'Unnamed attachment').slice(0,256)),
   })
 }
 export async function parseFile(file:File) {
-  if (file.size > 8*1024*1024) throw new Error('单封邮件不能超过 8 MB')
-  if (!file.size) throw new Error('文件为空')
+  if (file.size > 8*1024*1024) throw new Error('Each message must be 8 MB or smaller.')
+  if (!file.size) throw new Error('The file is empty.')
   if (/\.txt$/i.test(file.name)) return analyze({subject:file.name.replace(/\.txt$/i,''),text:await file.text()})
-  if(!/\.eml$/i.test(file.name)) throw new Error('只支持 .eml 或 .txt 文件')
+  if(!/\.eml$/i.test(file.name)) throw new Error('Choose an .eml or .txt file.')
   return parseRaw(await file.arrayBuffer())
 }

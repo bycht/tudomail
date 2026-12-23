@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { createStore, get, set } from 'idb-keyval'
 import { toast } from 'sonner'
-import { complete, id, isAddress, moveLetter, timeLabel, addLocalMail, archiveRule } from './model.ts'
+import { complete, id, isAddress, moveLetter, timeLabel, addLocalMail, archiveRule, count } from './model.ts'
 import type { Box, Draft, Folder, Inbox, Letter, Phase, Result, Section, Sort } from './model.ts'
-import { demoInbox, demoName, refreshDemoProfile } from './seed.ts'
+import { demoInbox, demoName, refreshDemoProfile, migrateResults } from './seed.ts'
 
 interface Data {
   demo: Inbox
@@ -76,7 +76,7 @@ export function openLetter(letter: Letter) {
 export function resetBox(box: Box) {
   pref(box==='demo'?{demo:demoInbox()}:{local:{letters:[],drafts:[]}})
   switchBox(box)
-  toast.success(box==='demo'?'已恢复示例数据':'已清空本机导入的邮件和草稿')
+  toast.success(box==='demo'?'Sample inbox restored':'Local messages and drafts removed')
 }
 function saveBox(next: Inbox, box = data().box) {
   pref(box === 'demo'?{demo:next}:{local:next})
@@ -89,8 +89,8 @@ export function importLetters(letters: Letter[]) {
   if (archived && archived===added.length) go('archive')
   else if (!added.some(l=>l.folder==='inbox'&&l.kind!=='read')) go('all')
   const skipped = letters.length-added.length
-  toast.success((added.length ? `已导入 ${added.length} 封邮件`:'没有新邮件') +
-    (archived?`，自动归档 ${archived} 封`:'')+(skipped?`，跳过 ${skipped} 封重复邮件`:''))
+  toast.success((added.length ? `Imported ${count(added.length,'message')}`:'No new messages') +
+    (archived?` · ${archived} auto-archived`:'')+(skipped?` · Skipped ${count(skipped,'duplicate')}`:''))
 }
 export function archiveSubscriptions(messages:Letter[]){
   if (data().box!=='local')return
@@ -105,12 +105,12 @@ export function archiveSubscriptions(messages:Letter[]){
   }
   if(!targets.size)return
   saveBox({...account,rules:[...rules.values()],letters:account.letters.map(l=>targets.has(l.id)?moveLetter(l,'archive'):l)},'local')
-  toast.success('已归档所选订阅，后续导入将自动归档',{action:{label:'管理',onClick:()=>show({type:'settings'})}})
+  toast.success('Auto-archive is on for these subscriptions.',{action:{label:'Manage',onClick:()=>show({type:'settings'})}})
 }
 export function stopArchiving(key:string) {
   const account=data().local
   saveBox({...account,rules:account.rules?.filter(r=>r.key!==key)},'local')
-  toast.success('已停止自动归档，过去的邮件仍在已归档中')
+  toast.success('Auto-archive stopped. Earlier mail stays in Archive.')
 }
 export function updateLetters(ids:string[], patch:Partial<Letter> | ((l:Letter)=>Letter), notice?:string) {
   const box=data().box
@@ -127,7 +127,7 @@ export function updateLetters(ids:string[], patch:Partial<Letter> | ((l:Letter)=
   })
   if (!before.size) return
   saveBox({...records,letters})
-  if (notice) toast.success(notice, { action:{label:'撤销',onClick:()=>{
+  if (notice) toast.success(notice, { action:{label:'Undo',onClick:()=>{
     const current=data()[box]
     const reverted=current.letters.map(l=>{
       const old=before.get(l.id), updated=after.get(l.id)
@@ -144,10 +144,10 @@ export function updateLetters(ids:string[], patch:Partial<Letter> | ((l:Letter)=
 export function removeForever(ids:string[]) {
   const m=inbox()
   saveBox({...m,letters:m.letters.filter(l=>!ids.includes(l.id) || l.folder!=='trash')})
-  toast.success('已从当前邮箱彻底移除')
+  toast.success('Permanently deleted')
 }
 export function move(ids:string[], folder:Folder|'restore') {
-  const note = {archive:'已归档',trash:'已移到回收站',inbox:'已移到收件箱',restore:'已还原',sent:'已移到已发送'}
+  const note = {archive:'Archived',trash:'Moved to Trash',inbox:'Moved to Inbox',restore:'Restored',sent:'Moved to Sent'}
   updateLetters(ids,l=>moveLetter(l,folder),note[folder])
 }
 export function finish(ids:string[], result:Result, label?:string) {
@@ -155,10 +155,10 @@ export function finish(ids:string[], result:Result, label?:string) {
   view({editing:undefined})
 }
 export function restore(ids:string[]) {
-  updateLetters(ids,{result:undefined,later:undefined,finished:undefined},'已移回待处理')
+  updateLetters(ids,{result:undefined,later:undefined,finished:undefined},'Back in To do')
 }
 export function snooze(ids:string[], when:number) {
-  updateLetters(ids,{later:when}, '将于'+timeLabel(when,Date.now(),true)+'提醒')
+  updateLetters(ids,{later:when}, 'Snoozed until '+timeLabel(when,Date.now(),true))
   view({editing:undefined})
 }
 export function saveDraft(draft:Draft) {
@@ -177,19 +177,19 @@ export function sendDemo(draft:Draft) {
   if(data().box!=='demo' || !isAddress(draft.to) || !draft.text.trim()) return false
   const m=data().demo
   const timestamp=Date.now()
-  const mail:Letter={ id:id(),address:'demo@breeze.example',from:'我',to:draft.to,
-    subject:draft.subject.trim()||'（无主题）',text:draft.text.trim(),time:timestamp,kind:'read',folder:'sent',read:true,reference:draft.parent }
-  const letters=[mail,...m.letters.map(l=>l.id===draft.parent?{...l,...complete('已回复',timestamp)}:l)]
+  const mail:Letter={ id:id(),address:'demo@breeze.example',from:'Me',to:draft.to,
+    subject:draft.subject.trim()||'(No subject)',text:draft.text.trim(),time:timestamp,kind:'read',folder:'sent',read:true,reference:draft.parent }
+  const letters=[mail,...m.letters.map(l=>l.id===draft.parent?{...l,...complete('Replied',timestamp)}:l)]
   saveBox({letters,drafts:m.drafts.filter(d=>d.id!==draft.id && (!draft.parent||d.parent!==draft.parent))})
   view({editing:undefined})
-  toast.success('示例邮件已发送',{action:{label:'撤销',onClick:()=>{
+  toast.success('Demo message sent',{action:{label:'Undo',onClick:()=>{
     const curr=data().demo
     if(!curr.letters.some(l=>l.id===mail.id)) return
     const previous=m.letters.find(l=>l.id===draft.parent)
     const updated = curr.letters.filter(l=>l.id!==mail.id).map(l=>l.id===draft.parent && l.finished===timestamp && previous?
       {...l,result:previous.result,finished:previous.finished,later:previous.later}:l)
     saveBox({letters:updated,drafts:curr.drafts.some(d=>d.id===draft.id || (draft.parent && d.parent===draft.parent))?curr.drafts:[draft,...curr.drafts]},'demo')
-    toast('已撤销发送，内容已存入草稿箱')
+    toast('Send undone. Saved to Drafts.')
   }}})
   return true
 }
@@ -200,7 +200,7 @@ export async function hydrate() {
     const store=createStore('breezemail-v1','workspace')
     const v = await get<Data>('account',store)
     if (v && Array.isArray(v.demo?.letters) && Array.isArray(v.local?.letters) && (v.box==='demo'||v.box==='local')) {
-      pref({...v,...refreshDemoProfile(v.name,v.demo)})
+      pref({...v,local:migrateResults(v.local),...refreshDemoProfile(v.name,v.demo)})
     }
     await set('account',data(),store)
     useData.subscribe(state=>{set('account',state,store).catch(dbFailure)})

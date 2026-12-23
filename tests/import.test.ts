@@ -63,10 +63,10 @@ test('Quoted request or earlier login code does not create a new task',()=>{
   assert.equal(get('已收到，谢谢。\n> 你明天可以参加吗？').kind,'read')
 })
 test('Import errors are explicit and safely bounded',async()=>{
-  await assert.rejects(parseFile(new File(['x'],'fake.html')),/只支持/)
-  await assert.rejects(parseFile(new File([],'empty.eml')),/文件为空/)
-  await assert.rejects(parseFile(new File([new Uint8Array(8*1024*1024+1)],'big.eml')),/不能超过/)
-  assert.throws(()=>get('   '),/正文/)
+  await assert.rejects(parseFile(new File(['x'],'fake.html')),/Choose an/)
+  await assert.rejects(parseFile(new File([],'empty.eml')),/file is empty/)
+  await assert.rejects(parseFile(new File([new Uint8Array(8*1024*1024+1)],'big.eml')),/8 MB/)
+  assert.throws(()=>get('   '),/message body/)
   const txt=await parseFile(new File(['验证码是 089120'],'login.txt'))
   assert.equal(txt.code,'089120')
 })
@@ -102,4 +102,18 @@ test('A date in the subject does not mask the exact meeting time and place in th
   const letter=analyze({subject:'周五产品评审',text:'周五下午 14:00 在海鸥会议室过一遍新方案。你有时间参会吗？'})
   assert.equal(letter.action,'你有时间参会吗？')
   assert.equal(letter.extra,'周五下午 14:00 在海鸥会议室过一遍新方案。')
+})
+
+test('English questions keep the exact meeting context and skip the greeting',()=>{
+  const m=analyze({subject:'Design review',text:'Hi Alex, could you join our review? We’ll meet on Friday at 2 PM in the Harbor Room. Thanks!'},now)
+  assert.equal(m.kind,'reply')
+  assert.equal(m.action,'could you join our review?')
+  assert.equal(m.extra,'We’ll meet on Friday at 2 PM in the Harbor Room.')
+})
+test('An English offer preserves decimal amounts, the deadline and its HTTPS link',()=>{
+  const m=get('Apply for $50.25 in API credits. Submit by January 16. https://service.example/apply')
+  assert.equal(m.kind,'offer')
+  assert.equal(m.action,'Apply for $50.25 in API credits.')
+  assert.equal(m.extra,'Submit by January 16.')
+  assert.equal(m.link,'https://service.example/apply')
 })

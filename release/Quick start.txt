@@ -1,0 +1,23 @@
+Breeze Mail 1.1 · Windows
+
+Open Breeze Mail from Windows. You can also run Breeze Mail.exe in the
+extracted app folder. Keep the files in that folder together.
+
+The demo inbox opens first. Try replying to Mia, copying the GitHub
+code or reviewing your subscriptions. Demo actions stay on this device.
+
+Press Ctrl+O to import a message from a file, paste text or preview mail
+from a supported mailbox. The local inbox keeps your imported messages
+separate from the demo. Real replies open in your default mail app.
+
+Use Ctrl+K to search, F to focus, Ctrl+N to compose and Ctrl+, for
+Settings. Choose Light, Dark or System under Appearance. The greeting
+uses the local time on your device.
+
+The standalone Breeze Mail.html file also works offline. It keeps separate
+browser storage. Mailbox fetching requires the desktop or local web app.
+For the optional web service, follow the repository README.
+
+Keep your original mail and attachments. Breeze Mail saves local copies
+of message text, sender details and attachment names. Clearing app data
+removes those copies.

@@ -293,3 +293,15 @@
 .archive-rule+.archive-rule{border-top:var(--edge)}
 .archive-rule div{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
 .archive-rule b{font-size:13.5px}
+
+.custom-field{position:relative;display:block;margin-left:auto;width:min(214px,100%);flex:1;max-width:224px;min-width:170px}
+.custom-field input{width:100%;min-height:36px}
+.custom-field>span{display:none;position:absolute;inset:1px 28px 1px 2px;pointer-events:none;padding:0 8px;color:var(--mid);font-size:13px;border-radius:9px;background:var(--soft);align-items:center}
+.custom-field input:not(:focus)+span{display:flex}
+.custom-field input:not(:focus)::-webkit-datetime-edit{visibility:hidden}
+@media (max-width:380px){
+  .snooze .time-choice{padding-inline:5px;gap:6px;font-size:13px}
+  .snooze .time-choice span{font-size:12px}
+  .custom-field>span{font-size:12px}
+  .custom-field{min-width:176px}
+}

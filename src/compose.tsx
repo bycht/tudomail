@@ -35,21 +35,26 @@ function Editor({draft, parent, inline=false, end}:{draft:Draft,parent?:Letter,i
   },[inline])
   function close(){
     end()
-    if(hasChanges&&touched) toast('已保存到草稿箱')
+    if(hasChanges&&touched) toast('Draft saved')
   }
   function remove(){
     if(hasChanges && !discard) {setDiscard(true);return}
     dropDraft(form.id);end()
-    if(hasChanges) toast('已丢弃草稿',{action:{label:'撤销',onClick:()=>saveDraft(form)}})
+    if(hasChanges) toast('Draft discarded',{action:{label:'Undo',onClick:()=>saveDraft(form)}})
   }
   function send(){
-    if (!isAddress(form.to)) { setWarning('请输入一个完整的收件邮箱地址');return }
-    if (!form.text.trim()) {setWarning('邮件正文还没写好');textArea.current?.focus();return}
+    if (!isAddress(form.to)) { setWarning('Enter one valid email address.');return }
+    if (!form.text.trim()) {setWarning('Write a message first.');textArea.current?.focus();return}
     if (!demo) {
       const uri=draftUri(form)
-      if(!uri || uri.length>8000) {setWarning('正文较长，请复制到邮件客户端。草稿已经保留。');return}
-      window.location.href=uri
-      setWarning('请在邮件客户端确认发送。信风已保留草稿。')
+      if(!uri || uri.length>8000) {setWarning('This message is too long to open directly. Copy it into your mail app. Your draft is saved.');return}
+      if(window.breeze){
+        const {to,subject,text}=form
+        void window.breeze.compose({to,subject,text}).then(opened=>{
+          if(!opened)setWarning('Couldn’t open your mail app. Copy your message or set a default mail app in Windows.')
+        })
+      }else window.location.href=uri
+      setWarning('Finish sending in your mail app. Your draft is saved here.')
       return
     }
     if (sending.current) return
@@ -63,30 +68,30 @@ function Editor({draft, parent, inline=false, end}:{draft:Draft,parent?:Letter,i
     if((ev.ctrlKey||ev.metaKey)&&ev.key==='Enter'){ev.preventDefault();send()}
     if(inline && ev.key==='Escape') {ev.preventDefault();ev.stopPropagation();close()}
   }}>
-    {inline?<div className="inline-top"><span>回复 {parent?.from}</span><i/>
-      <IconButton label="在新窗口编辑" onClick={()=>{end();show({type:'compose',draft:form})}}><Expand size={15} trigger="parent"/></IconButton>
-      <IconButton label="收起回复" onClick={close}><X size={17} trigger="parent"/></IconButton>
+    {inline?<div className="inline-top"><span>Reply to {parent?.from}</span><i/>
+      <IconButton label="Expand reply" onClick={()=>{end();show({type:'compose',draft:form})}}><Expand size={15} trigger="parent"/></IconButton>
+      <IconButton label="Close reply" onClick={close}><X size={17} trigger="parent"/></IconButton>
     </div>:<>
-      <label className="address-line"><span>收件人</span><input data-focus={!form.to?'':undefined} value={form.to} maxLength={260} inputMode="email" autoComplete="off" placeholder="name@example.com" onChange={ev=>edit({to:ev.target.value})}/></label>
-      <label className="address-line"><span>主题</span><input maxLength={320} value={form.subject} placeholder="添加主题" onChange={ev=>edit({subject:ev.target.value})}/></label>
+      <label className="address-line"><span>To</span><input data-focus={!form.to?'':undefined} value={form.to} maxLength={260} inputMode="email" autoComplete="off" placeholder="name@example.com" onChange={ev=>edit({to:ev.target.value})}/></label>
+      <label className="address-line"><span>Subject</span><input maxLength={320} value={form.subject} placeholder="Add a subject" onChange={ev=>edit({subject:ev.target.value})}/></label>
     </>}
-    <textarea data-focus={!inline&&form.to?'':undefined} ref={textArea} rows={inline?3:8} placeholder={parent?'写下你的回复…':'写下想说的话…'} aria-label={parent?'回复正文':'邮件正文'} value={form.text} maxLength={65000} onChange={ev=>edit({text:ev.target.value})}/>
+    <textarea data-focus={!inline&&form.to?'':undefined} ref={textArea} rows={inline?3:8} placeholder={parent?'Write a reply…':'Write your message…'} aria-label={parent?'Reply':'Message body'} value={form.text} maxLength={65000} onChange={ev=>edit({text:ev.target.value})}/>
     {!!parent?.suggestions && <div className="quick-replies"><Sparkles size={15} color="#7797ee" trigger="none"/>
       {parent.suggestions.map((s,i)=><button type="button" key={s} onClick={()=>{
         const current=form.text.trimEnd()
         const preset=parent.suggestions?.some(phrase=>phrase===current)
         edit({text:!current||preset?s:current.endsWith(s)?current:current+'\n'+s})
         textArea.current?.focus()
-      }}>{['可以参加','换个时间','这次不便'][i]||s}</button>)}</div>}
+      }}>{['I’ll be there','Reschedule','Can’t make it'][i]||s}</button>)}</div>}
     {warning && <p role="status" className="notice">{warning}</p>}
     <div className="edit-controls">
-      {discard?<><span>丢弃这份草稿？</span><i/><Button tone="quiet" onClick={()=>setDiscard(false)}>取消</Button><Button tone="danger" onClick={remove}>丢弃</Button></>:<>
-        <IconButton label="丢弃草稿" onClick={remove}><Trash size={17} trigger="parent"/></IconButton>
-        <span className="edit-save">{hasChanges&&saved?<><Check size={13}/>草稿已保存</>:demo?'仅在示例邮箱内发送':'由邮件客户端确认发送'}</span>
+      {discard?<><span>Discard this draft?</span><i/><Button tone="quiet" onClick={()=>setDiscard(false)}>Cancel</Button><Button tone="danger" onClick={remove}>Discard</Button></>:<>
+        <IconButton label="Discard draft" onClick={remove}><Trash size={17} trigger="parent"/></IconButton>
+        <span className="edit-save">{hasChanges&&saved?<><Check size={13}/>Draft saved</>:demo?'Demo only':'Send in your mail app'}</span>
         <i/>
-        {!demo && !!form.text && <CopyButton value={form.text} quiet label="复制正文"/>}
+        {!demo && !!form.text && <CopyButton value={form.text} quiet label="Copy text"/>}
         <Button type="submit" tone="main" disabled={!canSend && inline && !form.text.trim()}>
-          {demo?<Send size={16} trigger="parent"/>:<ExternalLink size={16} trigger="parent"/>}{demo?'模拟发送':'打开邮件客户端'}
+          {demo?<Send size={16} trigger="parent"/>:<ExternalLink size={16} trigger="parent"/>}{demo?'Send demo':'Open mail app'}
         </Button>
       </>}
     </div>
@@ -101,7 +106,7 @@ export function InlineReply({l}:{l:Letter}) {
 export function Compose({draft}:{draft:Draft}) {
   const parent=useInbox().letters.find(l=>l.id===draft.parent)
   const demo=useDemo()
-  return <Sheet title={parent?'回复 '+parent.from:'写邮件'} className="compose-card" subtitle={demo?'示例邮箱 · 邮件只会保存在本机':'本机邮箱 · 发送前会交给默认邮件客户端'} autofocus headingIcon={<NewLetter color="#327eff" size={34}/>}>
+  return <Sheet title={parent?'Reply to '+parent.from:'New message'} className="compose-card" subtitle={demo?'Demo inbox · Messages stay on this device':'Local inbox · Finish sending in your default mail app'} autofocus headingIcon={<NewLetter color="#327eff" size={34}/>}>
     <Editor draft={draft} parent={parent} end={dismiss}/>
   </Sheet>
 }

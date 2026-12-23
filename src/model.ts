@@ -5,7 +5,7 @@ export type Kind = 'otp' | 'reply' | 'offer' | 'newsletter' | 'read'
 export type Sort = 'smart' | 'recent' | 'oldest'
 export type Folder = 'inbox' | 'archive' | 'trash' | 'sent'
 export type Stamp = 'jia' | 'github' | 'claude' | 'figma' | 'notion' | 'linear' | 'dribbble' | 'producthunt' | 'medium' | 'substack' | 'vercel' | 'apple' | 'stripe' | 'raycast'
-export type Result = '已回复' | '无需回复' | '已提交申请' | '已跳过' | '已复制' | '已处理' | '已退订' | '已保留' | '待确认退订' | '已过期'
+export type Result = 'Replied' | 'No reply needed' | 'Applied' | 'Skipped' | 'Copied' | 'Done' | 'Unsubscribed' | 'Kept' | 'Confirmation needed' | 'Expired'
 
 export interface Letter {
   id: string
@@ -51,43 +51,51 @@ export type Task = { id: string, item: Letter, sources: Letter[], phase: Phase }
 export const minute = 60_000
 export const hour = 60 * minute
 export const day = 24 * hour
-export const phases: Record<Phase,string> = { pending: '待处理', later: '稍后处理', done: '已完成' }
+export const phases: Record<Phase,string> = { pending: 'To do', later: 'Snoozed', done: 'Done' }
 export const sections: Record<Section,string> = {
-  today: '今日行动', all: '收件箱', starred: '星标邮件', drafts: '草稿箱',
-  sent: '已发送', archive: '已归档', trash: '回收站',
+  today: 'Today', all: 'Inbox', starred: 'Starred', drafts: 'Drafts',
+  sent: 'Sent', archive: 'Archive', trash: 'Trash',
 }
 export const kinds: Record<Kind,string> = {
-  otp:'验证码', reply:'待回复', offer:'可申请', newsletter:'订阅', read:'普通邮件',
+  otp:'Code', reply:'Reply', offer:'Offer', newsletter:'Newsletter', read:'General',
 }
-export const sorts: Record<Sort,string> = { smart: '智能排序', recent: '最新优先', oldest: '最早优先' }
+export const sorts: Record<Sort,string> = { smart: 'Priority', recent: 'Newest first', oldest: 'Oldest first' }
 
+export function count(n: number, singular: string, plural = singular + 's') {
+  return `${n} ${n===1 ? singular : plural}`
+}
 export function id() {
   return crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 }
 export function pad(n: number) { return String(n).padStart(2,'0') }
-export function clock(t: number) { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) }
-export function dateLabel(t: number) {
-  const d = new Date(t)
-  return `${d.getMonth()+1}月${d.getDate()}日`
+const dateFormat = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'})
+const weekFormat = new Intl.DateTimeFormat('en-US',{weekday:'long'})
+const timeFormat = new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'})
+export function clock(t: number) { return timeFormat.format(t) }
+export function dateLabel(t: number) { return dateFormat.format(t) }
+export function week(t: number) { return weekFormat.format(t) }
+export function isNight(t: number) {
+  const hour = new Date(t).getHours()
+  return hour >= 18 || hour < 5
 }
-export function week(t: number) { return '星期' + '日一二三四五六'[new Date(t).getDay()] }
 export function greeting(t: number) {
   const hr = new Date(t).getHours()
-  return hr < 5 ? '夜深了' : hr < 11 ? '早上好' : hr < 14 ? '中午好' : hr < 18 ? '下午好' : '晚上好'
+  return hr < 5 ? 'Hello' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'
 }
 export function timeLabel(t: number, now: number, future = false) {
   const d = new Date(now)
-  const start = d.setHours(0,0,0,0)
+  const dayAt = (n:number) => +new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)
   const diff = Math.floor((now-t)/minute)
-  if (!future && diff >= 0 && diff < 1) return '刚刚'
-  if (!future && diff >= 1 && diff < 60) return diff + ' 分钟前'
-  if (t >= start && t < start+day) return (future ? '今天 ' : '') + clock(t)
-  if (t >= start+day && t < start+day*2) return '明天 ' + clock(t)
-  if (t >= start-day && t < start) return '昨天 ' + clock(t)
-  return (d.getFullYear() !== new Date(t).getFullYear() ? new Date(t).getFullYear() + '年' : '') + dateLabel(t) + (future ? ' ' + clock(t) : '')
+  if (!future && diff === 0) return 'Just now'
+  if (!future && diff >= 1 && diff < 60) return diff + 'm ago'
+  if (t >= dayAt(0) && t < dayAt(1)) return (future ? 'Today, ' : '') + clock(t)
+  if (t >= dayAt(1) && t < dayAt(2)) return 'Tomorrow, ' + clock(t)
+  if (t >= dayAt(-1) && t < dayAt(0)) return 'Yesterday, ' + clock(t)
+  const year = new Date(t).getFullYear()
+  return dateLabel(t) + (d.getFullYear() !== year ? ', ' + year : '') + (future ? ' at ' + clock(t) : '')
 }
 export function getPhase(l: Letter, now: number): Phase {
-  if (l.result && l.result !== '待确认退订') return 'done'
+  if (l.result && l.result !== 'Confirmation needed') return 'done'
   if (l.later && l.later > now) return 'later'
   return 'pending'
 }
@@ -145,9 +153,9 @@ export function matchMail(l: Letter, search: string) {
 export function resultText(t: Task, demo: boolean) {
   if (t.item.kind !== 'newsletter') return t.item.result || ''
   const sources = uniqueSources(t.sources)
-  const count = sources.filter(l=>l.result === '已退订').length
-  if (!count) return demo ? `保留了 ${sources.length} 个订阅` : '订阅已整理'
-  return `已退订 ${count} 个来源` + (count < sources.length ? `，保留 ${sources.length-count} 个` : '')
+  const removed = sources.filter(l=>l.result === 'Unsubscribed').length
+  if (!removed) return demo ? `Kept ${count(sources.length,'subscription')}` : 'Subscriptions reviewed'
+  return `Unsubscribed from ${removed}` + (removed < sources.length ? ` · Kept ${sources.length-removed}` : '')
 }
 export function complete(result: Result, time = Date.now()): Partial<Letter> {
   return {result, finished: time, later:undefined, read:true}

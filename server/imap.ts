@@ -58,13 +58,13 @@ export function connectionOptions(input:unknown):ImapFlowOptions {
   const user=typeof args?.email==='string'?args.email.trim():''
   const pass=typeof args?.code==='string'?args.code.trim():''
   const provider=mailProvider(user)
-  if(!provider||!isAddress(user)||user.length>254) throw new MailError('请填写 QQ、163、Gmail 或 iCloud 邮箱地址。')
-  if(!pass||pass.length>256||/[\x00-\x1f\x7f]/.test(pass)) throw new MailError('请填写邮箱服务商提供的客户端授权码或应用专用密码。')
+  if(!provider||!isAddress(user)||user.length>254) throw new MailError('Enter a Gmail, iCloud, QQ or 163 address.')
+  if(!pass||pass.length>256||/[\x00-\x1f\x7f]/.test(pass)) throw new MailError('Enter the app password or authorization code from your mail provider.')
   return {
     host:provider.host, port:993, secure:true,
     tls:{rejectUnauthorized:true,servername:provider.host,minVersion:'TLSv1.2'},
     auth:{user,pass:provider.host==='imap.gmail.com'?pass.replaceAll(' ',''):pass},
-    clientInfo:{name:'Breeze Mail', version:'1.0.0', vendor:'Breeze'},
+    clientInfo:{name:'Breeze Mail', version:'1.1.0', vendor:'Breeze'},
     disableAutoIdle:true, disableCompression:true,
     logger:false, logRaw:false, maxLiteralSize:maxMail, maxResponseSize:maxMail+65536,
     connectionTimeout:12000, greetingTimeout:10000, socketTimeout:18000
@@ -83,10 +83,10 @@ export async function requestPreview(input:unknown, signal:AbortSignal) {
     await client.connect()
     return await readRecent(client,stopped)
   } catch(error) {
-    if (stopped.aborted) throw new MailError('取信已中止。请检查网络，稍后重试。')
+    if (stopped.aborted) throw new MailError('Fetch stopped. Check your connection and try again.')
     if (error && typeof error==='object' && 'authenticationFailed' in error && error.authenticationFailed)
-      throw new MailError('邮箱验证失败。请确认已开启 IMAP，重新填写客户端授权码。')
-    throw new MailError('连接邮箱失败。请检查网络、IMAP 设置和授权码，也可以使用本机文件导入。')
+      throw new MailError('Couldn’t sign in. Enable IMAP and check your app password.')
+    throw new MailError('Couldn’t reach the mailbox. Check your connection, IMAP settings and app password, or import files instead.')
   } finally {
     stopped.removeEventListener('abort',close)
     client.close()

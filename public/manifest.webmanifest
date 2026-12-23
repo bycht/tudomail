@@ -1,7 +1,7 @@
 {
-  "name": "信风 · 行动邮箱",
-  "short_name": "信风",
-  "description": "把邮件变成可以直接办完的事",
+  "name": "Breeze Mail",
+  "short_name": "Breeze Mail",
+  "description": "Turn messages into actions.",
   "display": "standalone",
   "start_url": "./",
   "scope": "./",

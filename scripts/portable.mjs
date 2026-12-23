@@ -18,7 +18,7 @@ const lobehubLicense=kubaiLicense.replace(/Copyright[^\n]+/,'Copyright (c) LobeH
 licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude and Figma sender marks'])
 const notices=[
   'Breeze Mail · Third-party notices',
-  'Noto Sans SC subset · (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name Source. SIL Open Font License 1.1, included below with Inter.',
+  'Inter · SIL Open Font License 1.1, included below.',
   'Brand marks identify fictional example senders. All trademarks belong to their owners.',
   ...Array.from(licenses,([terms,packages])=>packages.join(', ')+'\n\n'+terms)
 ].join('\n\n\n').replace(/^[ \t]+$/gm,'')
@@ -50,8 +50,8 @@ assert(!/<script [^>]*src=/.test(app))
 assert(!/<(?:link|img) [^>]*(?:href|src)="\.\/assets\//.test(app))
 assert(!/url\(["']?\.{0,2}\/?assets\//i.test(css),'Some assets were not embedded')
 await mkdir('release',{recursive:true})
-await writeFile('release/信风邮箱.html',app)
-console.log(`信风邮箱.html · ${(Buffer.byteLength(app)/1024/1024).toFixed(2)} MiB · offline`)
+await writeFile('release/Breeze Mail.html',app)
+console.log(`Breeze Mail.html · ${(Buffer.byteLength(app)/1024/1024).toFixed(2)} MiB · offline`)
 
 // Cache only these versioned app assets. Mail is kept in the browser database.
 const assets=(await readdir('dist/assets')).filter(p=>/\.(?:js|css|png|webp|svg|woff2)$/.test(p)).map(p=>'./assets/'+p)

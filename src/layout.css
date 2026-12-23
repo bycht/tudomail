@@ -1,4 +1,3 @@
-:root{--blue-sky:url('./assets/coast.webp')}
 .app{height:100%;display:flex;--sidebar:clamp(219px,17.8vw,258px);--gutter:clamp(28px,6vw,100px);--core:914px;--nav-h:0px}
 .rail{
   width:var(--sidebar);display:flex;flex-direction:column;flex-shrink:0;background:var(--rail);
@@ -30,7 +29,8 @@
 .account-btn{margin-top:20px;height:58px;padding:0 10px;gap:11px}
 .account-btn:before{position:absolute;content:"";top:-10px;left:8px;right:8px;height:1px;background:var(--border)}
 .account-btn>svg{margin-left:auto;color:var(--dim)}
-.account-img{background:var(--blue-sky) 93% 84%/auto 180%;width:36px;height:36px;border-radius:50%;border:1px solid #4b69901c;flex-shrink:0}
+.account-img{display:grid;place-items:center;background:var(--hover-blue);color:var(--strong-blue);width:36px;height:36px;
+  border-radius:50%;border:1px solid color-mix(in srgb,var(--blue) 11%,transparent);flex-shrink:0;font-size:15px;font-weight:660;font-style:normal;letter-spacing:-.025em}
 .account-btn span{display:grid;gap:3px;overflow:hidden}
 .account-btn b{color:var(--ink);text-overflow:ellipsis;overflow:hidden;font-size:14px;font-weight:620}
 .account-btn small{color:var(--dim);font-size:12px;font-weight:420}
@@ -44,20 +44,13 @@
 .workspace{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;position:relative;scrollbar-width:thin;scrollbar-color:var(--border) transparent;background:var(--canvas)}
 .mobile-top,.bottom-bar{display:none}
 .core{width:min(calc(100% - var(--gutter) * 2), var(--core));margin-inline:auto;position:relative}
-.masthead{position:relative;isolation:isolate;min-height:clamp(196px,16.5vw,264px);display:flex;align-items:center;background:var(--canvas)}
-.landscape{position:absolute;inset:0 0 -20px 0;z-index:-1;background-size:100% 125%;background-position:right bottom;pointer-events:none}
-.landscape::before,.landscape::after{content:"";position:absolute;inset:0;background-size:inherit;background-position:inherit;background-repeat:no-repeat;transition:opacity 270ms ease}
-.landscape::before{background-image:var(--blue-sky)}
-.landscape::after{opacity:0;background-image:url('./assets/night.webp');mask-image:linear-gradient(to top,transparent 0%,black 20%),linear-gradient(90deg,transparent,black 45%);mask-composite:intersect}
-[data-theme=dark] .landscape::before{opacity:0}
-[data-theme=dark] .landscape::after{opacity:1}
+.masthead{position:relative;padding:clamp(34px,5.4vh,58px) 0 21px;background:var(--canvas)}
 .weather-button{display:inline-grid;flex-shrink:0;place-items:center;border-radius:50%;width:1.15em;height:1.15em}
 .weather-button svg{transition:transform 220ms var(--ease-out),opacity 160ms ease}
 @starting-style{.weather-button svg{transform:rotate(-20deg) scale(.92);opacity:.2}}
-.welcome{padding-top:16px}
 .date-line{display:flex;gap:10px;font-size:13.5px;align-items:center;color:var(--mid);font-weight:510}
 .date-line svg{margin-right:-3px}
-.welcome h1{font-size:clamp(29px,2.37vw,37px);font-weight:690;letter-spacing:-.025em;line-height:1.34;margin:14px 0 11px;display:flex;align-items:center;gap:12px;max-width:59%;overflow-wrap:anywhere}
+.welcome h1{font-size:clamp(29px,2.37vw,37px);font-weight:690;letter-spacing:-.025em;line-height:1.34;margin:10px 0 7px;display:flex;align-items:center;gap:12px;max-width:59%;overflow-wrap:anywhere}
 .weather{flex-shrink:0}
 .welcome p{font-size:15px;color:var(--mid);font-weight:450;line-height:1.6}
 .welcome p strong,.welcome p b{font-weight:650}
@@ -86,10 +79,7 @@
   .folded .logo:hover .show-fold{display:block}
   .folded .logo:hover .brand-mark{visibility:hidden}
 }
-@media(min-width:1740px){
-  .landscape{background-size:min(100%,1500px) 130%;background-position:center bottom;mask-image:linear-gradient(90deg,transparent calc(50% - 750px),black calc(50% - 620px),black calc(50% + 480px),transparent calc(50% + 750px))}
-}
-@media(max-width:1150px){.app{--gutter:4vw}.rail{padding-inline:13px}.landscape{background-size:100% 110%}.welcome{padding-top:6px}}
+@media(max-width:1150px){.app{--gutter:4vw}.rail{padding-inline:13px}}
 @media(max-width:940px){
   .app>.rail{width:78px;padding:0 13px}
   .app>.rail .identity{justify-content:center;padding-inline:0}
@@ -100,7 +90,7 @@
 }
 @media(max-height:805px) and (min-width:761px) {
   .identity{padding-block:17px}.rails{margin-top:13px}.link-row{height:39px}.rail-bottom{padding-bottom:10px}
-  .masthead{min-height:178px}.landscape{background-size:100% 122%}.welcome{padding-top:4px}
+  .masthead{padding:34px 0 14px}
   .welcome h1{font-size:29px;margin:9px 0 7px}
   .tab-line,.tabs{height:50px}.tab-line{margin-bottom:15px}
 }
@@ -120,8 +110,8 @@
   .bottom-bar .active{color:var(--blue);font-weight:600}
   .bottom-bar .quick-write{font-size:0;gap:0}
   .quick-write svg{width:44px;height:40px;padding:9px;color:white;background:#327af7;box-shadow:0 3px 8px #387af52b,inset 0 1px #ffffff4a;border-radius:14px}
-  .masthead{min-height:calc(192px + env(safe-area-inset-top));padding-top:calc(47px + env(safe-area-inset-top))}
-  .landscape{background-size:max(110%,535px) 104%;background-position:91% 100%;inset:0 0 -12px;mask-image:linear-gradient(90deg,transparent 5%,#0001 20%,#000 71%)}
+  .masthead{padding:calc(66px + env(safe-area-inset-top)) 0 14px}
+
   .welcome h1{font-size:25px;max-width:72%;gap:6px;margin:9px 0 6px}
   .date-line{font-size:12px;gap:8px}.date-line svg{display:none}
   .welcome p{font-size:13px}.welcome .weather{width:24px;height:24px}
@@ -135,10 +125,10 @@
 }
 @media(max-width:520px){
   .app{--gutter:16px}
-  .landscape{background-position:82% 100%;mask-image:linear-gradient(90deg,transparent 9%,#0002 36%,#000 76%)}
+
   .welcome{padding-left:4px}
   .tab-line{margin-inline:2px}
   .tabs{gap:18px}.sort-btn{width:32px}
-  .welcome p{color:var(--text);text-shadow:0 1px 6px var(--canvas)}
+  .welcome p{color:var(--text);}
 }
-@media(max-width:380px){.app{--gutter:12px}.tabs{gap:12px}.tab{font-size:13px;gap:4px}.tab em{min-width:15px;padding-inline:4px} .welcome .weather-button{display:none}.welcome h1{font-size:23px}.landscape{background-size:135% 103%;background-position:80% 100%}}
+@media(max-width:380px){.app{--gutter:12px}.tabs{gap:12px}.tab{font-size:13px;gap:4px}.tab em{min-width:15px;padding-inline:4px} .welcome .weather-button{display:none}.welcome h1{font-size:23px}}

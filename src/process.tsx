@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import clsx from 'clsx'
 import { Avatar, Button, CopyButton, Sheet, SelectBox } from './ui.tsx'
 import { useDemo, useInbox, useView, dismiss, finishOverlay, updateLetters, snooze, openLetter, finish, archiveSubscriptions } from './store.ts'
-import { dateLabel, timeLabel, minute, day, pad, hour, safeUrl, complete, uniqueSources, sourceKey, getPhase, archiveRule } from './model.ts'
+import { clock, dateLabel, timeLabel, minute, day, pad, hour, safeUrl, complete, uniqueSources, sourceKey, getPhase, archiveRule } from './model.ts'
 import type { Letter } from './model.ts'
 import { Check, ChevronRight, Clock, Calendar, Later, DayIcon, Cal, SafeIcon, Success, ArrowUpRight, Info, Eye, LayersIcon, ShieldCheck, ExternalLink, Archive } from './icons.ts'
 
@@ -29,10 +29,13 @@ function SafeLink({url,label}:{url:string,label:string}){
   return <div className="safe-link">
     <button className="link-preview" onClick={()=>set(!visible)} aria-expanded={visible}>
       <span>{new URL(safe).hostname}</span>
-      <span>{visible?'收起网址':'检查网址'}<ChevronRight size={14}/></span>
+      <span>{visible?'Hide link':'Inspect link'}<ChevronRight size={14}/></span>
     </button>
     {visible&&<div className="url-full"><p>{safe}</p><div><CopyButton value={safe} quiet/>
-      <a className="btn soft" href={safe} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{label}<ExternalLink size={15}/></a></div></div>}
+      {window.breeze?<Button tone="soft" onClick={()=>void window.breeze!.visit(safe).then(ok=>{
+        if(!ok)toast.error('Couldn’t open a browser. Copy the link to continue.')
+      })}>{label}<ExternalLink size={15}/></Button>:
+        <a className="btn soft" href={safe} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{label}<ExternalLink size={15}/></a>}</div></div>}
   </div>
 }
 
@@ -45,42 +48,42 @@ export function Application({letter:l}:{letter:Letter}) {
   function send(){
     if (!demo) return
     run(()=>{
-      updateLetters([l.id],complete('已提交申请'))
+      updateLetters([l.id],complete('Applied'))
       setSuccess(true)
     })
   }
-  return <Sheet title={success?'申请结果':demo?'确认申请':'查看申请'} className="application" lock={busy} onClose={success?finishOverlay:dismiss}>
+  return <Sheet title={success?'Application status':demo?'Confirm application':'Review offer'} className="application" lock={busy} onClose={success?finishOverlay:dismiss}>
     <section className="sheet-scroll">
       {success?<div className="receipt">
         <Success color="#1fb07d" size={62} trigger="none"/>
-        <h2>申请已提交</h2>
-        <p>申请还在审核中。这次操作只在示例邮箱内生效。</p>
-        <div className="receipt-line"><Avatar l={l} size={32}/><span>{credit?'Claude API 试用额度':l.from+' · '+l.subject}</span>{credit&&<b>50 美元</b>}</div>
+        <h2>Application submitted</h2>
+        <p>Pending review in your demo inbox. No request left this device.</p>
+        <div className="receipt-line"><Avatar l={l} size={32}/><span>{credit?'Claude API credits':l.from+' · '+l.subject}</span>{credit&&<b>$50</b>}</div>
       </div>:demo?<>
         {credit?<div className="ticket">
-          <div className="ticket-top"><Avatar l={l} size={38}/><b>Claude API</b><span>体验计划</span></div>
-          <div className="ticket-amount"><strong>$50</strong> 美元试用额度</div>
-          <div className="ticket-terms"><Check size={15}/>无需绑定信用卡<Check size={15}/>获批后 30 天内有效</div>
+          <div className="ticket-top"><Avatar l={l} size={38}/><b>Claude API</b><span>Developer trial</span></div>
+          <div className="ticket-amount"><strong>$50</strong> in trial credits</div>
+          <div className="ticket-terms"><Check size={15}/>No card required<Check size={15}/>30 days from approval</div>
         </div>:<div className="source-line"><Avatar l={l}/><div><b>{l.from} · {l.subject}</b><p>{l.text}</p></div></div>}
         <dl className="terms">
-          <div><dt>申请邮箱</dt><dd>demo@breeze.example</dd></div>
-          {credit?<><div><dt>截止时间</dt><dd>{dateLabel(l.time+7*day)}</dd></div>
-          <div><dt>审核时间</dt><dd>预计 3 个工作日</dd></div></>:<div><dt>审核结果</dt><dd>通过邮件通知</dd></div>}
+          <div><dt>Account</dt><dd>demo@breeze.example</dd></div>
+          {credit?<><div><dt>Apply by</dt><dd>{dateLabel(l.time+7*day)}</dd></div>
+          <div><dt>Review time</dt><dd>3 business days</dd></div></>:<div><dt>Decision</dt><dd>By email</dd></div>}
         </dl>
-        <div className="hint-row"><Info size={17}/>这是示例申请，只会更新本机状态，不会向 {l.from} 提交任何信息。</div>
+        <div className="hint-row"><Info size={17}/>This demo stays on your device. No information goes to {l.from}.</div>
       </>:<>
         <div className="source-line"><Avatar l={l}/><div><b>{l.from}</b><p>{l.address}</p></div></div>
         <h2>{l.subject}</h2>
         <p className="local-excerpt">{l.text.slice(0,420)}</p>
-        {link&&<SafeLink url={link} label="前往申请"/>}
-        <div className="hint-row"><ShieldCheck size={17}/>{link?'请核对发件人和网址，在服务商页面完成申请。':'未识别到申请入口。请查看邮件正文，按发件人的说明申请。'}</div>
+        {link&&<SafeLink url={link} label="Open application"/>}
+        <div className="hint-row"><ShieldCheck size={17}/>{link?'Check the sender and URL before applying on the provider’s website.':'No application link found. Check the original message for instructions.'}</div>
       </>}
     </section>
     <footer className="sheet-foot">
-      {!success&&<Button tone="quiet" onClick={()=>openLetter(l)} disabled={busy}><Eye size={15}/>查看原文</Button>}<i/>
-      {success?<Button tone="main" onClick={finishOverlay}>完成<Check size={16}/></Button>:demo?
-        <><Button disabled={busy} onClick={dismiss}>取消</Button><Button busy={busy} tone="main" onClick={send}>{busy?'正在提交':'确认申请'}</Button></>:
-        <Button tone="main" onClick={()=>{finish([l.id],'已处理');finishOverlay()}}>标为已处理</Button>}
+      {!success&&<Button tone="quiet" onClick={()=>openLetter(l)} disabled={busy}><Eye size={15}/>View email</Button>}<i/>
+      {success?<Button tone="main" onClick={finishOverlay}>Done<Check size={16}/></Button>:demo?
+        <><Button disabled={busy} onClick={dismiss}>Cancel</Button><Button busy={busy} tone="main" onClick={send}>{busy?'Submitting':'Confirm application'}</Button></>:
+        <Button tone="main" onClick={()=>{finish([l.id],'Done');finishOverlay()}}>Mark as done</Button>}
     </footer>
   </Sheet>
 }
@@ -95,13 +98,13 @@ export function Subscriptions({ids}:{ids:string[]}){
   const [review,setReview]=useState(false)
   const [confirming,setConfirming]=useState<string>()
   const [reading,setReading]=useState<string>()
-  const handled=sources.every(l=>getPhase(l,now)==='done'||l.result==='待确认退订')
-  const manual=sources.filter(l=>l.result==='待确认退订')
-  const success=sources.filter(l=>l.result==='已退订')
+  const handled=sources.every(l=>getPhase(l,now)==='done'||l.result==='Confirmation needed')
+  const manual=sources.filter(l=>l.result==='Confirmation needed')
+  const success=sources.filter(l=>l.result==='Unsubscribed')
   const all=selected.size===sources.length
   const toCancel=sources.filter(l=>selected.has(sourceKey(l)))
   const canArchive=!!toCancel.length&&toCancel.every(l=>archiveRule(l))
-  const ordered=handled ? [...manual,...sources.filter(l=>l.result!=='待确认退订')] :
+  const ordered=handled ? [...manual,...sources.filter(l=>l.result!=='Confirmation needed')] :
     review?toCancel:sources
   function toggle(key:string){
     const next=new Set(selected)
@@ -115,8 +118,8 @@ export function Subscriptions({ids}:{ids:string[]}){
       const time=Date.now()
       updateLetters(ids,l=>{
         const keep=!selected.has(sourceKey(l))
-        if(!keep&&l.stamp==='substack') return {...l,result:'待确认退订',later:undefined,read:true,finished:time}
-        return {...l,...complete(keep?'已保留':'已退订',time)}
+        if(!keep&&l.stamp==='substack') return {...l,result:'Confirmation needed',later:undefined,read:true,finished:time}
+        return {...l,...complete(keep?'Kept':'Unsubscribed',time)}
       })
       setReading(undefined)
     })
@@ -124,23 +127,23 @@ export function Subscriptions({ids}:{ids:string[]}){
   function manualDone(l:Letter){
     const group=list.filter(m=>sourceKey(m)===sourceKey(l))
     const date=list.find(m=>m.finished)?.finished || Date.now()
-    updateLetters(group.map(l=>l.id),complete('已退订',date))
+    updateLetters(group.map(l=>l.id),complete('Unsubscribed',date))
     setConfirming(undefined)
   }
-  return <Sheet title={handled?'处理结果':review?demo?'确认退订':'确认自动归档':'管理订阅'} headingIcon={<LayersIcon color="#8866ef" size={34}/>}
-    subtitle={handled?demo?`已退订 ${success.length} 项，保留 ${sources.length-success.length-manual.length} 项${manual.length?'，还有 '+manual.length+' 项待确认':''}`:'已整理所选订阅':
-      review?demo?'请核对将要退订的来源。':'本次选中的邮件和之后导入的同类订阅将移入「已归档」。':demo?`选中要退订的来源。共 ${sources.length} 项订阅，${list.length} 封邮件。`:'选择要整理的来源，或点邮件数量查看网站退订入口。'}
+  return <Sheet title={handled?'Results':review?demo?'Confirm unsubscribe':'Confirm auto-archive':'Manage subscriptions'} headingIcon={<LayersIcon color="#8866ef" size={34}/>}
+    subtitle={handled?demo?`Unsubscribed from ${success.length} · Kept ${sources.length-success.length-manual.length}${manual.length?' · '+manual.length+' pending':''}`:'Subscriptions reviewed':
+      review?demo?'Review the newsletters you selected.':'Move these messages and future imports from the same lists to Archive.':demo?`Choose which newsletters to stop. ${sources.length} ${sources.length===1?'list':'lists'} · ${list.length} ${list.length===1?'message':'messages'}`:'Select lists to organize or expand a row to find an unsubscribe link.'}
     className="subscriptions" lock={busy} onClose={handled?finishOverlay:dismiss}>
     <section className="sheet-scroll">
       {!handled&&!review&&<button role="checkbox" aria-checked={all || (selected.size?'mixed':false)} className="select-all" onClick={()=>setSelected(new Set(all?[]:sources.map(sourceKey)))}>
-        <SelectBox active={all} mixed={!!selected.size&&!all}/>全选<span>已选 {selected.size} 项</span>
+        <SelectBox active={all} mixed={!!selected.size&&!all}/>Select all<span>{selected.size} selected</span>
       </button>}
       <div className="source-list">
         {ordered.map(l=>{
           const key=sourceKey(l)
           const group=list.filter(m=>sourceKey(m)===key)
           const checking=!review&&!handled
-          const isManual=handled&&l.result==='待确认退订'
+          const isManual=handled&&l.result==='Confirmation needed'
           const opened=reading===key
           return <div key={key} className="sub-wrap">
             <div className="sub-line">
@@ -149,32 +152,32 @@ export function Subscriptions({ids}:{ids:string[]}){
                 {checking&&<SelectBox active={selected.has(key)}/>}<Avatar l={l} size={31}/>
                 <span><b>{l.from}</b><small>{l.listId || l.address || l.subject}</small></span>
               </button>
-              {handled?isManual?<Button tone="soft" onClick={()=>setConfirming(key)}>继续确认</Button>:
-                <span className={clsx('sub-status',l.result==='已退订'&&'cancelled')}>{l.result==='已退订'&&<Check size={14}/>}{l.result}</span>:
-                <button data-kubai-trigger="" className="peek-button" aria-label={'查看'+l.from+'邮件 · '+group.length+' 封'} aria-expanded={opened} onClick={()=>setReading(opened?undefined:key)}>{group.length} 封<ChevronRight size={14} trigger="parent"/></button>}
+              {handled?isManual?<Button tone="soft" onClick={()=>setConfirming(key)}>Confirm</Button>:
+                <span className={clsx('sub-status',l.result==='Unsubscribed'&&'cancelled')}>{l.result==='Unsubscribed'&&<Check size={14}/>}{l.result}</span>:
+                <button data-kubai-trigger="" className="peek-button" aria-label={'View messages from '+l.from+' · '+group.length} aria-expanded={opened} onClick={()=>setReading(opened?undefined:key)}>{group.length} {group.length===1?'email':'emails'}<ChevronRight size={14} trigger="parent"/></button>}
             </div>
-            {confirming===key&&<div className="manual-confirm"><p>{l.from} 需要再确认一次。确定退订这份示例周报吗？</p>
-              <Button tone="line" onClick={()=>setConfirming(undefined)}>稍后再说</Button>
-              <Button tone="main" onClick={()=>manualDone(l)}>确认退订</Button></div>}
+            {confirming===key&&<div className="manual-confirm"><p>{l.from} needs a second confirmation. Unsubscribe from this demo newsletter?</p>
+              <Button tone="line" onClick={()=>setConfirming(undefined)}>Later</Button>
+              <Button tone="main" onClick={()=>manualDone(l)}>Confirm unsubscribe</Button></div>}
             {opened&&<div className="peek">
               {group.map(m=><div key={m.id}><b>{m.subject}</b><p>{m.text.slice(0,230)}</p></div>)}
-              {!demo&&(l.link?<SafeLink url={l.link} label="前往退订"/>:<p>未找到可用的退订链接，请在原邮箱或发件人网站中操作。</p>)}
+              {!demo&&(l.link?<SafeLink url={l.link} label="Open unsubscribe page"/>:<p>No usable link found. Check the original message or the sender’s website.</p>)}
             </div>}
           </div>
         })}
       </div>
-      {review&&!handled&&<div className="hint-row"><Info size={17}/>只会更改示例邮箱。{sources.length-selected.size>0?`未选中的 ${sources.length-selected.size} 项将保留。`:'原邮件会留在收件箱。'}</div>}
-      {!demo&&!handled&&<div className="hint-row"><SafeIcon color="#4795ef" size={21}/>{review?'只在本机邮箱生效，不改变原邮箱的订阅。可在「设置」中停止自动归档。':!canArchive&&selected.size?'部分来信缺少订阅标识或发件地址，无法设置自动归档。':'信风只整理本机待办，实际退订请在发件人网站完成。'}</div>}
+      {review&&!handled&&<div className="hint-row"><Info size={17}/>Demo inbox only. {sources.length-selected.size>0?`You’ll keep the other ${sources.length-selected.size}.`:'The original messages will stay in your inbox.'}</div>}
+      {!demo&&!handled&&<div className="hint-row"><SafeIcon color="#4795ef" size={21}/>{review?'Only your local inbox changes. You can turn this off in Settings.':!canArchive&&selected.size?'Some messages have no list ID or sender address. Deselect them to auto-archive.':'This organizes mail on your device. Visit the sender’s website to unsubscribe.'}</div>}
     </section>
     <footer className="sheet-foot">
-      {handled?<><span className="sub-foot-result">{manual.length?'未确认的订阅将保留在待处理中':'原邮件已保留'}</span><i/><Button tone="main" onClick={finishOverlay}>{manual.length?'稍后处理':'完成'}</Button></>:
-        review?<><Button disabled={busy} onClick={()=>setReview(false)}>返回修改</Button><i/>{demo?<Button tone="danger" busy={busy} onClick={apply}>{busy?'正在处理':`确认退订 ${selected.size} 项`}</Button>:
-          <Button tone="main" disabled={!canArchive} onClick={()=>{archiveSubscriptions(list.filter(l=>selected.has(sourceKey(l))));finishOverlay()}}>自动归档 {selected.size} 项</Button>}</>:
-        demo?<><Button tone="quiet" onClick={()=>{finish(ids,'已保留','已保留全部订阅');finishOverlay()}}>全部保留</Button><i/>
-          <Button tone="main" disabled={!selected.size} onClick={()=>{setReview(true);setReading(undefined)}}>退订所选{selected.size?' '+selected.size+' 项':''}<ArrowUpRight size={15}/></Button></>:
-        <><Button tone="line" disabled={!canArchive} onClick={()=>{setReview(true);setReading(undefined)}}><Archive size={16}/>自动归档</Button><i/><Button tone="main" disabled={!selected.size} onClick={()=>{
-          finish(list.filter(l=>selected.has(sourceKey(l))).map(l=>l.id),'已处理','已整理所选订阅');finishOverlay()
-        }}>标为已处理</Button></>}
+      {handled?<><span className="sub-foot-result">{manual.length?'Pending requests stay in To do':'Originals kept'}</span><i/><Button tone="main" onClick={finishOverlay}>{manual.length?'Finish later':'Done'}</Button></>:
+        review?<><Button disabled={busy} onClick={()=>setReview(false)}>Back</Button><i/>{demo?<Button tone="danger" busy={busy} onClick={apply}>{busy?'Working':`Unsubscribe (${selected.size})`}</Button>:
+          <Button tone="main" disabled={!canArchive} onClick={()=>{archiveSubscriptions(list.filter(l=>selected.has(sourceKey(l))));finishOverlay()}}>Auto-archive ({selected.size})</Button>}</>:
+        demo?<><Button tone="quiet" onClick={()=>{finish(ids,'Kept','Kept all subscriptions');finishOverlay()}}>Keep all</Button><i/>
+          <Button tone="main" disabled={!selected.size} onClick={()=>{setReview(true);setReading(undefined)}}>Unsubscribe{selected.size?' ('+selected.size+')':''}<ArrowUpRight size={15}/></Button></>:
+        <><Button tone="line" disabled={!canArchive} onClick={()=>{setReview(true);setReading(undefined)}}><Archive size={16}/>Auto-archive</Button><i/><Button tone="main" disabled={!selected.size} onClick={()=>{
+          finish(list.filter(l=>selected.has(sourceKey(l))).map(l=>l.id),'Done','Subscriptions reviewed');finishOverlay()
+        }}>Mark as done</Button></>}
     </footer>
   </Sheet>
 }
@@ -191,18 +194,23 @@ export function Snooze({ids}:{ids:string[]}) {
   monday.setDate(monday.getDate()+(8-monday.getDay())%7)
   if(+monday===+tomorrow)monday.setHours(14)
   const options=[
-    ['一小时后',start+hour,Clock],['明天上午',+tomorrow,DayIcon],['下周一',+monday,Cal]
+    ['In one hour',start+hour,Clock],['Tomorrow',+tomorrow,DayIcon],['Next Monday',+monday,Cal]
   ] as const
   function choose(t:number) {
-    if(!Number.isFinite(t)||t<=Date.now()){toast.error('请选择未来的时间');return}
+    if(!Number.isFinite(t)||t<=Date.now()){toast.error('Choose a time in the future.');return}
     snooze(ids,t);finishOverlay()
   }
-  return <Sheet title="稍后提醒" subtitle="到时会自动回到待处理列表。" headingIcon={<Later color="#efa63e" size={33}/>} className="snooze">
+  return <Sheet title="Snooze" subtitle="Choose when this action should come back." headingIcon={<Later color="#efa63e" size={33}/>} className="snooze">
     <section className="sheet-scroll">
       {options.map(([name,time,Icon])=><button key={name} className="time-choice" data-kubai-trigger="" onClick={()=>choose(time)}>
-        <Icon size={20} color="#5084e6" trigger="parent"/><b>{name}</b><span>{timeLabel(time,start,true)}</span><ChevronRight size={16}/></button>)}
-      <label className="custom-time"><Calendar size={18} strokeWidth={1.7}/>自定义时间<input aria-label="自定义提醒时间" type="datetime-local" value={date} min={localDate(start+minute)} onChange={event=>setDate(event.target.value)}/></label>
+        <Icon size={20} color="#5084e6" trigger="parent"/><b>{name}</b><span>{time===+tomorrow?clock(time):timeLabel(time,start,true)}</span><ChevronRight size={16}/></button>)}
+      <label className="custom-time"><Calendar size={18} strokeWidth={1.7}/>Custom
+        <span className="custom-field">
+          <input aria-label="Custom snooze time" lang="en-US" type="datetime-local" value={date} min={localDate(start+minute)} onChange={event=>setDate(event.target.value)}/>
+          <span aria-hidden>{date?timeLabel(+new Date(date),start,true):'Choose date and time'}</span>
+        </span>
+      </label>
     </section>
-    <footer className="sheet-foot"><i/><Button onClick={dismiss}>取消</Button><Button tone="main" disabled={!date} onClick={()=>choose(new Date(date).getTime())}>确认提醒</Button></footer>
+    <footer className="sheet-foot"><i/><Button onClick={dismiss}>Cancel</Button><Button tone="main" disabled={!date} onClick={()=>choose(new Date(date).getTime())}>Snooze</Button></footer>
   </Sheet>
 }

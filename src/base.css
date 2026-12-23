@@ -1,8 +1,7 @@
 @font-face{font-family:'Inter Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+FEFF,U+FFFD}
 
-@font-face{font-family:'Breeze SC';font-style:normal;font-weight:100 900;font-display:swap;src:url('./assets/breeze-sc.woff2') format('woff2');unicode-range:U+3000-FFFF}
 :root {
-  font-family: 'Inter Variable', 'Breeze SC', 'PingFang SC','Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   --canvas: #fff;
   --rail: #f7f9fc;
   --raised: #fff;

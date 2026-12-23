@@ -15,3 +15,8 @@ release/*.zip
 *.ost
 .DS_Store
 Thumbs.db
+release/Windows/
+release/*.exe
+release/*.blockmap
+release/*.sha256
+release/*.lnk

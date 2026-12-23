@@ -24,11 +24,11 @@ test('Snoozed decisions become active at the exact reminder time',()=>{
   assert.equal(tasksFor(letters,now+2*hour,'pending','smart').length,5)
 })
 test('A dismissed reply is searchable and remains in the inbox',()=>{
-  const msg={...tasks[1].item,...complete('无需回复',now)}
+  const msg={...tasks[1].item,...complete('No reply needed',now)}
   assert.equal(getPhase(msg,now),'done')
   assert.equal(tasksFor([msg],now,'pending','smart').length,0)
   assert.ok(folderItems([msg],'all').length)
-  assert.ok(matchMail(msg,'胡佳佳 海鸥'))
+  assert.ok(matchMail(msg,'Mia Harbor'))
   assert.equal(makeDraft(msg).to,msg.address)
   assert.equal(folderItems([msg],'sent').length,0)
 })
@@ -37,12 +37,12 @@ test('Expired codes move below actionable tasks without losing the original',()=
   assert.equal(tasksFor(letters,now+10*minute,'pending','recent')[0].item.code,'086429')
 })
 test('A grouped action tracks pending manual steps and retained sources',()=>{
-  const subs=tasks.at(-1)!.sources.map(l=>({...l,...complete(l.stamp==='substack'?'待确认退订':l.stamp==='notion'?'已保留':'已退订',now)}))
+  const subs=tasks.at(-1)!.sources.map(l=>({...l,...complete(l.stamp==='substack'?'Confirmation needed':l.stamp==='notion'?'Kept':'Unsubscribed',now)}))
   assert.equal(tasksFor(subs,now,'pending','smart')[0].sources.length,1)
   const done=tasksFor(subs,now,'done','smart')
   assert.equal(done.length,1)
-  assert.equal(resultText(done[0],true),'已退订 5 个来源，保留 1 个')
-  assert.equal(subs.filter(s=>s.result==='已退订').length,6)
+  assert.equal(resultText(done[0],true),'Unsubscribed from 5 · Kept 1')
+  assert.equal(subs.filter(s=>s.result==='Unsubscribed').length,6)
 })
 test('Archive, delete and restore do not lose prior folder, subject or star',()=>{
   const original=letters.find(l=>l.star)!
@@ -58,12 +58,12 @@ test('Archive, delete and restore do not lose prior folder, subject or star',()=
 test('A draft handoff preserves mail content, strips header newlines and rejects extra recipients',()=>{
   assert.equal(draftUri({...makeDraft(),to:'one@x.example?cc=two@x.example'}),'')
   assert.equal(isAddress('one@x.example\ntwo@x.example'),false)
-  const uri=draftUri({...makeDraft(),to:'one+tag@x.example',subject:'Hello\r\nbcc:xyz',text:'第一行&第二行\n123'})
+  const uri=draftUri({...makeDraft(),to:'one+tag@x.example',subject:'Hello\r\nbcc:xyz',text:'First&second\n123'})
   const [dest,query]=uri.split('?')
   assert.equal(dest,'mailto:one+tag@x.example')
   const params=new URLSearchParams(query)
   assert.equal(params.size,2)
-  assert.equal(params.get('body'),'第一行&第二行\n123')
+  assert.equal(params.get('body'),'First&second\n123')
   assert.ok(!params.get('subject')!.includes('\n'))
 })
 test('Only explicit HTTPS provider links can be opened',()=>{
@@ -71,8 +71,8 @@ test('Only explicit HTTPS provider links can be opened',()=>{
   assert.equal(safeUrl('https://safe.example/a?b=c'),'https://safe.example/a?b=c')
 })
 test('Timestamps do not display a negative delay for the future',()=>{
-  assert.equal(timeLabel(now,now),'刚刚')
-  assert.equal(timeLabel(now-2*minute,now),'2 分钟前')
+  assert.equal(timeLabel(now,now),'Just now')
+  assert.equal(timeLabel(now-2*minute,now),'2m ago')
   assert.ok(!timeLabel(now+minute,now,true).includes('-1'))
 })
 
@@ -96,25 +96,25 @@ test('The fictional display name is consistent across sample inboxes and saved m
   const demo=demoInbox(now)
   const withName=demo.letters.filter(l=>l.text.includes(demoName))
   assert.deepEqual(withName.map(l=>l.id),['jia','claude','lin'])
-  const oldName='旧称呼'
+  const oldName='Former name'
   const old={...demo,letters:demo.letters.map(l=>({...l,text:l.text.replace(demoName,oldName)}))}
   const updated=refreshDemoProfile(oldName,old)
   assert.equal(updated.name,demoName)
   assert.deepEqual(updated.demo,demo)
   assert.deepEqual(refreshDemoProfile(updated.name,updated.demo),updated)
-  assert.equal(refreshDemoProfile('自定义',old).name,'自定义')
+  assert.equal(refreshDemoProfile('Sam',old).name,'Sam')
 })
 test('Migrating greetings keeps drafts, sent mail and previous actions, even after a demo message was removed',()=>{
   const demo=demoInbox(now)
-  const oldName='阿云'
+  const oldName='Robin'
   const jia=demo.letters.find(l=>l.id==='jia')!
   const sent=demo.letters.find(l=>l.folder==='sent')!
-  const draft={...makeDraft(jia),text:oldName+'，你好！'}
+  const draft={...makeDraft(jia),text:oldName+', hello!'}
   demo.drafts.push(draft)
-  demo.letters=[{...jia,...complete('无需回复',now),text:jia.text.replace(demoName,oldName)}, {...sent,text:draft.text}]
+  demo.letters=[{...jia,...complete('No reply needed',now),text:jia.text.replace(demoName,oldName)}, {...sent,text:draft.text}]
   const updated=refreshDemoProfile(oldName,demo)
   assert.equal(updated.name,demoName)
-  assert.equal(updated.demo.letters[0].result,'无需回复')
+  assert.equal(updated.demo.letters[0].result,'No reply needed')
   assert.equal(updated.demo.letters[1].text,draft.text)
   assert.deepEqual(updated.demo.drafts,[draft])
 })

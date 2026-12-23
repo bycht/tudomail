@@ -61,7 +61,7 @@ export async function makeServer(root:string, preview=requestPreview) {
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin') ||
         req.headers['content-type']!=='application/json') return reply(res,403,{})
     if (Number(req.headers['content-length'])>4096) return reply(res,413,{})
-    if (taking) return reply(res,409,{error:'正在取信，请稍后再试。'})
+    if (taking) return reply(res,409,{error:'A fetch is in progress. Try again shortly.'})
     taking=true
     const controller=new AbortController()
     res.on('close',()=>controller.abort())
@@ -70,7 +70,7 @@ export async function makeServer(root:string, preview=requestPreview) {
       const result=await preview(input,controller.signal)
       reply(res,200,result)
     } catch(error) {
-      reply(res,400,{error:error instanceof MailError?error.message:'预览失败，请重新输入或选择其他导入方式。'})
+      reply(res,400,{error:error instanceof MailError?error.message:'Preview unavailable. Try again or use another import method.'})
     } finally {taking=false}
   })
 }

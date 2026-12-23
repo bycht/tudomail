@@ -14,9 +14,11 @@ import './cards.css'
 import './panels.css'
 import './mail.css'
 import './access.css'
+import './desktop.css'
 
 export function App(){
   const {section,overlay,editing,saved}=useView()
+  const [scrolled,setScrolled]=useState(false)
   const {theme,motion,folded}=useData()
   const reduce=useReducedMotion()
   const [dark,setDark]=useState(window.matchMedia('(prefers-color-scheme:dark)').matches)
@@ -46,8 +48,9 @@ export function App(){
     return ()=>query.removeEventListener('change',update)
   },[])
   useEffect(()=>{
-    document.title='信风 · '+sections[section]
+    document.title='Breeze Mail · '+sections[section]
     document.documentElement.dataset.theme=effective
+    window.breeze?.theme(effective)
     document.documentElement.dataset.motion=motion?'on':'off'
     document.querySelector('meta[name=theme-color]')?.setAttribute('content',effective==='dark'?'#151c27':'#f7f9fc')
   },[section,effective,motion])
@@ -63,7 +66,12 @@ export function App(){
       const mod=e.metaKey||e.ctrlKey
       const k=e.key.toLowerCase()
       if ((mod&&k==='k')||(!mod&&k==='/')) {e.preventDefault();show({type:'search'});return}
-      if(mod)return
+      if(mod){
+        if(k==='n'){e.preventDefault();compose()}
+        if(k==='o'){e.preventDefault();show({type:'import'})}
+        if(k===','){e.preventDefault();show({type:'settings'})}
+        return
+      }
       if(k==='c'){e.preventDefault();compose()}
       if(k==='?'){e.preventDefault();show({type:'help'})}
       if(k==='['&&window.innerWidth>940)pref(s=>({folded:!s.folded}))
@@ -107,15 +115,16 @@ export function App(){
     <IconMotion value={motion&&!reduce}>
     <Tooltip.Provider delay={420} closeDelay={70}>
       <div className="app" data-compact={folded} data-active-editor={!!editing}>
+        {window.breeze&&<div className="drag-handle" data-scrolled={scrolled} aria-hidden="true"/>}
         <Sidebar/>
-        <main className="workspace" tabIndex={-1}>
-          {!saved&&<p role="alert" className="storage-notice">浏览器存储不可用，当前更改可能无法保留。</p>}
+        <main className="workspace" tabIndex={-1} onScroll={e=>setScrolled(e.currentTarget.scrollTop>4)}>
+          {!saved&&<p role="alert" className="storage-notice">Local storage is unavailable. Changes may be lost when you close the app.</p>}
           {section==='today'?<Today dark={effective==='dark'}/>:<OtherViews key={section}/>}
         </main>
         <MobileNav/>
       </div>
       <Windows/>
-      {drag&&<div className="file-cover">松开以预览邮件</div>}
+      {drag&&<div className="file-cover">Drop to preview messages</div>}
       <Toaster position="bottom-center" theme={effective} visibleToasts={2} mobileOffset={{bottom:'calc(78px + env(safe-area-inset-bottom))'}} duration={3800}
         icons={{success:<Check size={18}/>,error:<CircleAlert size={18}/>,info:<Info size={18}/>}}/>
     </Tooltip.Provider>

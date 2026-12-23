@@ -1,14 +1,18 @@
 {
   "name": "breezemail",
-  "version": "1.0.0",
-  "description": "信风 · 把邮件变成可以直接办完的事",
+  "version": "1.1.0",
+  "description": "Breeze Mail turns your inbox into actions you can finish on this device.",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "start": "node --experimental-strip-types server/main.ts",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && node scripts/portable.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "desktop:build": "npm run build && node scripts/desktop.mjs",
+    "desktop": "npm run desktop:build && electron output/desktop-app",
+    "dist:win": "npm run desktop:build && node scripts/windows.cjs",
+    "icons": "node scripts/icons.mjs"
   },
   "type": "module",
   "private": true,
@@ -35,10 +39,15 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "axe-core": "^4.14.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
     "kubai-icons-static": "^0.32.0",
     "sharp": "^0.35.6",
     "simple-icons": "^16.41.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.5"
-  }
+  },
+  "productName": "Breeze Mail",
+  "author": "Breeze Mail"
 }

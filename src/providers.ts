@@ -1,7 +1,7 @@
 // The local server chooses the fixed IMAP endpoint. No host or port from the input.
 export const providers = {
-  'qq.com': { title: 'QQ 邮箱', host: 'imap.qq.com' },
-  '163.com': { title: '网易 163', host: 'imap.163.com' },
+  'qq.com': { title: 'QQ Mail', host: 'imap.qq.com' },
+  '163.com': { title: 'NetEase 163', host: 'imap.163.com' },
   'gmail.com': { title: 'Gmail', host: 'imap.gmail.com' },
   'icloud.com': { title: 'iCloud', host: 'imap.mail.me.com' }
 } as const

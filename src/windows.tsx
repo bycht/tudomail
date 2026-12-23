@@ -40,6 +40,6 @@ export function Windows(){
     case 'import':return <ImportDialog files={current.files}/>
     case 'focus':return <FocusView start={current.id} order={current.order}/>
     case 'compose':return <Compose draft={current.draft} key={current.draft.id}/>
-    case 'navigation':return <Sheet title="主菜单" kind="nav-sheet"><Sidebar drawer/></Sheet>
+    case 'navigation':return <Sheet title="Main menu" kind="nav-sheet"><Sidebar drawer/></Sheet>
   }
 }
