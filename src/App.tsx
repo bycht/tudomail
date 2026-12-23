@@ -1,0 +1,124 @@
+import { useState, useEffect, useRef } from 'react'
+import { Tooltip } from '@base-ui/react/tooltip'
+import { MotionConfig, useReducedMotion } from 'motion/react'
+import { Toaster } from 'sonner'
+import { useData, useView, show, view, go, pref, inbox } from './store.ts'
+import { sections, tasksFor } from './model.ts'
+import { Sidebar, MobileNav, compose } from './sidebar.tsx'
+import { Check, CircleAlert, Info, IconMotion } from './icons.ts'
+import { Today } from './today.tsx'
+import { OtherViews, Windows } from './windows.tsx'
+import './base.css'
+import './layout.css'
+import './cards.css'
+import './panels.css'
+import './mail.css'
+import './access.css'
+
+export function App(){
+  const {section,overlay,editing,saved}=useView()
+  const {theme,motion,folded}=useData()
+  const reduce=useReducedMotion()
+  const [dark,setDark]=useState(window.matchMedia('(prefers-color-scheme:dark)').matches)
+  const [drag,setDrag]=useState(false)
+  const dragLevel=useRef(0)
+  const effective=theme==='dark'||(theme==='system'&&dark)?'dark':'light'
+  useEffect(()=>{
+    const vv=window.visualViewport
+    if (!vv) return
+    const update=()=>{
+      const gap=window.innerHeight-vv.height
+      const on=window.innerWidth<=760 && vv.scale===1 && gap>120
+      const root=document.documentElement
+      root.toggleAttribute('data-keyboard',on)
+      root.style.setProperty('--keyboard',on?Math.max(0,gap-vv.offsetTop)+'px':'0px')
+      root.style.setProperty('--visible-height',on?vv.height+'px':'100dvh')
+    }
+    update()
+    vv.addEventListener('resize',update)
+    vv.addEventListener('scroll',update)
+    return ()=>{vv.removeEventListener('resize',update);vv.removeEventListener('scroll',update)}
+  },[])
+  useEffect(()=>{
+    const query=window.matchMedia('(prefers-color-scheme:dark)')
+    const update=()=>setDark(query.matches)
+    query.addEventListener('change',update)
+    return ()=>query.removeEventListener('change',update)
+  },[])
+  useEffect(()=>{
+    document.title='信风 · '+sections[section]
+    document.documentElement.dataset.theme=effective
+    document.documentElement.dataset.motion=motion?'on':'off'
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content',effective==='dark'?'#151c27':'#f7f9fc')
+  },[section,effective,motion])
+  useEffect(()=>{
+    const tick=()=>view({now:Date.now()})
+    const timer=setInterval(tick,10_000)
+    const key=(e:KeyboardEvent)=>{
+      document.documentElement.dataset.input='keyboard'
+      if(e.defaultPrevented || e.isComposing || e.altKey)return
+      const target=e.target as HTMLElement
+      if (target.matches('input,textarea,select,[contenteditable="true"]')||document.querySelector('[role=menu]')) return
+      if (useView.getState().overlay) return
+      const mod=e.metaKey||e.ctrlKey
+      const k=e.key.toLowerCase()
+      if ((mod&&k==='k')||(!mod&&k==='/')) {e.preventDefault();show({type:'search'});return}
+      if(mod)return
+      if(k==='c'){e.preventDefault();compose()}
+      if(k==='?'){e.preventDefault();show({type:'help'})}
+      if(k==='['&&window.innerWidth>940)pref(s=>({folded:!s.folded}))
+      if(k==='f'){
+        const task=tasksFor(inbox().letters,Date.now(),'pending',useData.getState().sort)[0]
+        if(task) { e.preventDefault();view({editing:undefined});show({type:'focus',id:task.id}) }
+      }
+      if(k==='1')go()
+      if(k==='2')go('all')
+      if(k==='3')go('starred')
+      if(k==='escape')view({editing:undefined})
+    }
+    const pointer=()=>document.documentElement.dataset.input='pointer'
+    window.addEventListener('keydown',key)
+    document.addEventListener('pointerdown',pointer,true)
+    window.addEventListener('focus',tick)
+    return ()=>{clearInterval(timer);window.removeEventListener('keydown',key);window.removeEventListener('focus',tick);document.removeEventListener('pointerdown',pointer,true)}
+  },[])
+  useEffect(()=>{
+    function enter(ev:DragEvent){
+      if(!ev.dataTransfer?.types.includes('Files')) return
+      ev.preventDefault()
+      if(!overlay) {dragLevel.current++;setDrag(true)}
+    }
+    function over(ev:DragEvent){if(ev.dataTransfer?.types.includes('Files'))ev.preventDefault()}
+    function leave(){if(--dragLevel.current<=0){dragLevel.current=0;setDrag(false)}}
+    function drop(ev:DragEvent){
+      if(!ev.dataTransfer?.files.length)return
+      ev.preventDefault();setDrag(false);dragLevel.current=0
+      if (overlay&&overlay.type!=='import')return
+      const files=Array.from(ev.dataTransfer.files)
+      show({type:'import',files})
+    }
+    window.addEventListener('dragenter',enter)
+    window.addEventListener('dragover',over)
+    window.addEventListener('dragleave',leave)
+    window.addEventListener('drop',drop)
+    return ()=>{window.removeEventListener('dragenter',enter);window.removeEventListener('dragover',over);window.removeEventListener('dragleave',leave);window.removeEventListener('drop',drop)}
+  },[overlay])
+  return <MotionConfig reducedMotion={motion?'user':'always'}>
+    <IconMotion value={motion&&!reduce}>
+    <Tooltip.Provider delay={420} closeDelay={70}>
+      <div className="app" data-compact={folded} data-active-editor={!!editing}>
+        <Sidebar/>
+        <main className="workspace" tabIndex={-1}>
+          {!saved&&<p role="alert" className="storage-notice">浏览器存储不可用，当前更改可能无法保留。</p>}
+          {section==='today'?<Today dark={effective==='dark'}/>:<OtherViews key={section}/>}
+        </main>
+        <MobileNav/>
+      </div>
+      <Windows/>
+      {drag&&<div className="file-cover">松开以预览邮件</div>}
+      <Toaster position="bottom-center" theme={effective} visibleToasts={2} mobileOffset={{bottom:'calc(78px + env(safe-area-inset-bottom))'}} duration={3800}
+        icons={{success:<Check size={18}/>,error:<CircleAlert size={18}/>,info:<Info size={18}/>}}/>
+    </Tooltip.Provider>
+    </IconMotion>
+  </MotionConfig>
+}

@@ -1,0 +1,94 @@
+import { ImapFlow, type ImapFlowOptions } from 'imapflow'
+import { isAddress, type Letter } from '../src/model.ts'
+import { parseRaw } from '../src/parse.ts'
+import { mailProvider, recentLimit } from '../src/providers.ts'
+
+const maxMail = 8 * 1024 * 1024
+const maxBatch = 24 * 1024 * 1024
+type Source = { uid: number, size?: number, source?: Buffer }
+export interface MailboxReader {
+  mailbox: { exists: number, readOnly?: boolean } | false
+  getMailboxLock(path:string, options:{readOnly:true}):Promise<{release():void}>
+  fetchAll(range:string, query:{uid:true,size?:true,source?:true}, options?:{uid:true}):Promise<Source[]>
+}
+
+// EXAMINE is used for INBOX, and ImapFlow fetches the source via BODY.PEEK[].
+// Pick the newest messages by sequence, then read by UID so that later deliveries
+// and concurrent changes to the mailbox cannot shift the selected messages.
+export async function readRecent(client:MailboxReader, signal:AbortSignal) {
+  const letters:Letter[]=[]
+  let skipped=0
+  signal.throwIfAborted()
+  const lock=await client.getMailboxLock('INBOX',{readOnly:true})
+  try {
+    if(!client.mailbox || client.mailbox.readOnly===false) throw new Error('Read-only mailbox unavailable')
+    const end=client.mailbox.exists
+    if (!end) return {letters,skipped}
+    signal.throwIfAborted()
+    const headers=await client.fetchAll(`${Math.max(1,end-recentLimit+1)}:${end}`,{uid:true,size:true})
+    const valid = new Set<number>()
+    let budget = maxBatch
+    for (const item of headers.sort((a,b)=>b.uid-a.uid).slice(0,recentLimit)) {
+      if (!Number.isSafeInteger(item.uid) || item.uid<=0 || !item.size || item.size<0 ||
+          item.size>maxMail || item.size>budget) {skipped++;continue}
+      valid.add(item.uid)
+      budget-=item.size
+    }
+    if (!valid.size) return {letters,skipped}
+    signal.throwIfAborted()
+    const items=await client.fetchAll([...valid].join(','),{uid:true,source:true},{uid:true})
+    for (const item of items.sort((a,b)=>b.uid-a.uid)) {
+      signal.throwIfAborted()
+      if (!valid.delete(item.uid)) continue
+      if (!item.source?.length || item.source.length>maxMail) {skipped++;continue}
+      try {
+        const bytes = item.source
+        letters.push(await parseRaw(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer))
+      } catch { skipped++ }
+    }
+    return {letters,skipped:skipped+valid.size}
+  } finally {
+    lock.release()
+  }
+}
+
+export class MailError extends Error {}
+export function connectionOptions(input:unknown):ImapFlowOptions {
+  const args=input as {email?:unknown,code?:unknown}
+  const user=typeof args?.email==='string'?args.email.trim():''
+  const pass=typeof args?.code==='string'?args.code.trim():''
+  const provider=mailProvider(user)
+  if(!provider||!isAddress(user)||user.length>254) throw new MailError('请填写 QQ、163、Gmail 或 iCloud 邮箱地址。')
+  if(!pass||pass.length>256||/[\x00-\x1f\x7f]/.test(pass)) throw new MailError('请填写邮箱服务商提供的客户端授权码或应用专用密码。')
+  return {
+    host:provider.host, port:993, secure:true,
+    tls:{rejectUnauthorized:true,servername:provider.host,minVersion:'TLSv1.2'},
+    auth:{user,pass:provider.host==='imap.gmail.com'?pass.replaceAll(' ',''):pass},
+    clientInfo:{name:'Breeze Mail', version:'1.0.0', vendor:'Breeze'},
+    disableAutoIdle:true, disableCompression:true,
+    logger:false, logRaw:false, maxLiteralSize:maxMail, maxResponseSize:maxMail+65536,
+    connectionTimeout:12000, greetingTimeout:10000, socketTimeout:18000
+  }
+}
+
+export async function requestPreview(input:unknown, signal:AbortSignal) {
+  const client=new ImapFlow(connectionOptions(input))
+  const stopped=AbortSignal.any([signal,AbortSignal.timeout(40_000)])
+  const close=()=>client.close()
+  // IMAP errors may contain the username and response text. Never log or echo them.
+  client.on('error',()=>{})
+  stopped.addEventListener('abort',close,{once:true})
+  try {
+    stopped.throwIfAborted()
+    await client.connect()
+    return await readRecent(client,stopped)
+  } catch(error) {
+    if (stopped.aborted) throw new MailError('取信已中止。请检查网络，稍后重试。')
+    if (error && typeof error==='object' && 'authenticationFailed' in error && error.authenticationFailed)
+      throw new MailError('邮箱验证失败。请确认已开启 IMAP，重新填写客户端授权码。')
+    throw new MailError('连接邮箱失败。请检查网络、IMAP 设置和授权码，也可以使用本机文件导入。')
+  } finally {
+    stopped.removeEventListener('abort',close)
+    client.close()
+  }
+}

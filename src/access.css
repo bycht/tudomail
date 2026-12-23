@@ -1,0 +1,9 @@
+html[data-input="keyboard"] *,html[data-motion="off"] *{transition-duration:0ms!important;animation-duration:0ms!important;animation-delay:0ms!important}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{transition-duration:0ms!important;animation-duration:0ms!important;animation-delay:0ms!important;scroll-behavior:auto!important}
+  button:active:not(:disabled){transform:none!important}
+}
+html[data-motion="off"] button:active:not(:disabled){transform:none!important}
+@media(forced-colors:active){button,.btn,.action-card{border:1px solid ButtonText}.link-row.active,.tab[data-active]{border:2px solid Highlight}}
+.storage-notice{color:var(--red);padding:10px;text-align:center;background:var(--red-low);font-size:13px}
+.file-cover{position:fixed;inset:12px;display:grid;place-items:center;pointer-events:none;z-index:300;color:var(--blue);font-size:20px;font-weight:620;background:color-mix(in srgb,var(--soft-blue) 90%,transparent);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);border:2px dashed var(--blue);border-radius:24px}

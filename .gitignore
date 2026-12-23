@@ -1,0 +1,17 @@
+node_modules/
+dist/
+output/
+.playwright-cli/
+qa/
+*.local
+*.log
+.env*
+!.env.example
+*.eml
+*.mbox
+
+release/*.zip
+*.pst
+*.ost
+.DS_Store
+Thumbs.db

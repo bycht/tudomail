@@ -1,0 +1,163 @@
+import PostalMime from 'postal-mime'
+import { Parser } from 'htmlparser2'
+import { minute, safeUrl, isAddress } from './model.ts'
+import type { Letter, Kind } from './model.ts'
+
+export interface Incoming {
+  from?: string
+  address?: string
+  replyTo?: string
+  subject?: string
+  text: string
+  time?: number
+  listId?: string
+  unsub?: string
+  external?: string
+  files?: string[]
+  messageId?: string
+}
+
+const strip = (s:string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim()
+const tidy = (s:string) => strip(s).replace(/\s+/g,' ')
+
+// No browser DOM, resource requests, scripts or tracking pixels when parsing HTML mail.
+export function fromHtml(html: string) {
+  const text: string[]=[]
+  const links:{url:string,label:string}[]=[]
+  let skip=0
+  let a:{url:string,label:string}|undefined
+  const ignore = new Set(['script','style','template','head','svg','object','iframe','noscript'])
+  const block = new Set(['p','div','br','tr','h1','h2','h3','li','section'])
+  const parser=new Parser({
+    onopentag(tag,attr) {
+      if (ignore.has(tag)) skip++
+      if (skip) return
+      if (block.has(tag)) text.push('\n')
+      if (tag==='a' && attr.href) {
+        const url=safeUrl(attr.href)
+        if (url) { a={url,label:''}; links.push(a) }
+      }
+    },
+    ontext(s) {
+      if(skip) return
+      text.push(s)
+      if(a) a.label+=s
+    },
+    onclosetag(tag) {
+      if (ignore.has(tag)) skip--
+      if(skip) return
+      if (block.has(tag)) text.push('\n')
+      if(tag==='a') {
+        if(a && !a.label.includes(a.url)) text.push(' '+a.url+' ')
+        a=undefined
+      }
+    }
+  })
+  parser.end(html)
+  return { text:text.join('').replace(/[^\S\n]+/g,' ').replace(/\n\s*\n/g,'\n\n').trim(),
+    unsub:links.find(u=>/取消订阅|退订|unsubscribe/i.test(u.label))?.url,
+    external:links.find(u=>/申请|报名|领取|apply|claim/i.test(u.label))?.url }
+}
+
+const keyword = /验证码|动态码|验证代码|校验码|动态口令|一次性密码|登录码|one[- ]time (?:password|code|passcode)|verif(?:y|ication) code|security code|sign[- ]in code|login code|\bOTP\b/i
+export function getCode(input:string) {
+  const text=strip(input).replace(/https?:\/\/\S+/gi,' ')
+  const key = keyword.exec(text)
+  if(!key) return
+  const pattern=/(?<![A-Za-z\d])(\d{3}[- ]\d{3}|\d{4,8})(?![A-Za-z\d]|[ \t]*(?:分钟|秒|年|月|日|小时|元|美元|hours?|minutes?|seconds?|[-/]\d{1,2}[-/]))/gi
+  const tail=text.slice(key.index+key[0].length,key.index+key[0].length+50)
+  const first=[...tail.matchAll(pattern)].find(m=>!/(?:订单(?:号)?|工单号|编号|热线|电话|尾号|order(?: id)?|ticket|phone)\s*[:：#]?\s*$/i.test(tail.slice(0,m.index)))?.[1]
+  const head=text.slice(Math.max(0,key.index-50),key.index)
+  const last=[...head.matchAll(new RegExp(pattern.source,'ig'))].at(-1)?.[1]
+  return (first||last)?.replace(/[- ]/g,'')
+}
+function fingerprint(input:string) {
+  let first=2166136261, second=0
+  for(let i=0;i<input.length;i++) {
+    first=Math.imul(first^input.charCodeAt(i),16777619)
+    second=Math.imul(second+input.charCodeAt(i),31)
+  }
+  return 'local-'+(first>>>0).toString(36)+(second>>>0).toString(36)
+}
+const newsletter=/取消订阅|退订|不再订阅|unsubscribe|newsletter|订阅周报|邮件订阅/i
+const receipt=/已(?:经)?(?:成功)?(?:提交|受理|获批|通过|批准|拒绝|发放|到账|激活|开通|领取|用完|收到.{0,8}申请)|申请(?:成功|失败|结果|进度|回执|已结束)|(?:申请|额度).{0,10}(?:审核中|审批中|被拒|已截止|已过期)|application.{0,20}(?:submitted|received|approved|denied|pending|unsuccessful)|credits? (?:have been |were )?(?:added|granted|applied|used)/i
+const noResponse=/请勿(?:直接)?回复|无须回复|无需回复|不(?:需要|必|用)回复|请不要(?:直接)?回复|do not reply|no (?:response|reply|action) (?:is )?(?:needed|required)/i
+const amount=/(?:\d[\d,.]*\s*(?:美金|美元|元|[kKmM]?\s*tokens?|积分|额度|次|GB|credits?|USD)|[¥￥$€]\s*[\d,.]+)/i
+const timeOrPlace=/截止|截至|之前|有效期|前(?:申请|提交|领取|回复)|(?:\d{1,2}月\d{1,2}日)|(?:[今明后]天|周[一二三四五六日天]|星期[一二三四五六日天]|下午|上午|晚上|\d{1,2}:\d{2})|会议室|地点|deadline|until|expires|before|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day/i
+function durationMs(text:string){
+  const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分钟|小时|秒钟?|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
+  for(const m of candidates){
+    const near=text.slice(Math.max(0,m.index-22),m.index+m[0].length+18)
+    if (!/有效|过期|失效|(?:秒钟?|分钟|小时)内|expire|valid|within/i.test(near)) continue
+    const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小时|hour)/i.test(m[2])?60*minute:minute
+    return Number(m[1])*unit
+  }
+}
+function concise(s:string){
+  return s.replace(/^(?:你好|您好|大家好|各位好|早上好)[！!，,：:]\s*/,'').trim() || s
+}
+const offer=/申请.{0,28}(?:额度|试用|资格|试点|内测|名额|福利)|(?:额度|试用|福利|名额|资格|内测|补贴).{0,30}(?:申请|领取|开放)|立即申请|claim (?:your|free)|apply.{0,20}(?:access|credit|trial)/i
+const ask=/(?:请(?:问|你|您|在|确认|回复|提供|查看|帮忙|查收后|尽快|于|安排|反馈|审核|告知|把|将|发|审阅)|是否|能否|方便|有空|可否|需要你|麻烦|期待.{0,7}回复|请回信|can you|would you|could you|please (?:reply|confirm|review|send|let me know)|let me know|[?？])/i
+export function analyze(raw:Incoming, now=Date.now()):Letter {
+  const text=strip(raw.text).slice(0,120_000)
+  const subject=tidy(raw.subject||'').slice(0,320)
+  const address=tidy(raw.address||'').slice(0,260)
+  const from=tidy(raw.from||address.split('@')[0]||'粘贴的邮件').slice(0,120)
+  if (!text && !subject) throw new Error('未找到可阅读的正文或主题')
+  const clean=text.split(/(?:\n>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：])/im)[0]
+  const full=subject+'\n'+clean
+  const relevant=full.replace(/https?:\/\/\S+/gi,' ').slice(0,18_000)
+  const code=getCode(full)
+  const when=raw.time && Number.isFinite(new Date(raw.time).getTime())?raw.time:now
+  const duration=code && durationMs(relevant)
+  const expires=duration ? when+duration:undefined
+  const sentences=relevant.match(/[^。！？!\n?]+[。！？!?]?/g)?.map(tidy).filter(Boolean) || []
+  const requests=sentences.filter(s=>ask.test(s) && !noResponse.test(s) && !receipt.test(s) && !/如有问题|如有疑问|any questions|^why/i.test(s))
+  const request=requests.find(s=>s!==subject && /[?？]$/.test(s)) || requests.find(s=>s!==subject) || requests[0]
+  const offers=sentences.filter(s=>offer.test(s)&&!receipt.test(s))
+  // Acknowledgements often repeat the old invitation in the subject.
+  const isReceipt=receipt.test(subject)||sentences.slice(subject?1:0,subject?4:3).some(s=>receipt.test(s)&&/(申请|额度|application|credit)/i.test(s))
+  const isOffer=offers.length>0&&!isReceipt
+  const isNews=raw.listId || raw.unsub || newsletter.test(relevant)
+  const kind: Kind = code ? 'otp' : isOffer ? 'offer' : isNews ? 'newsletter' : request&&!noResponse.test(relevant) ? 'reply' : 'read'
+  const line=kind==='reply'?request:kind==='offer'?
+    offers.find(s=>amount.test(s))||offers.find(s=>s!==subject&&/申请|领取|claim|apply/i.test(s))||offers[0]:undefined
+  const candidates=line?sentences.filter(s=>s!==line && s.length<=108 && !line.includes(s) && !noResponse.test(s) &&
+    (timeOrPlace.test(s) || (kind==='offer' && !amount.test(line) && amount.test(s)))):[]
+  const specificity=(s:string)=>
+    Number(s!==subject)+2*Number(/会议室|地点|地点在|room|location/i.test(s))+
+    2*Number(/\d{1,2}[:：]\d{2}|点钟?|上午|下午|截止|前提交|前申请|\d+\s*月\s*\d+\s*日/.test(s))+
+    3*Number(kind==='offer'&&amount.test(s)&&!amount.test(line||''))
+  const context=candidates.sort((a,b)=>specificity(b)-specificity(a))[0]
+  const url=full.match(/https:\/\/[^\s<>"'，。）、！】]+/gi)?.map(s=>s.replace(/[.,;)>]+$/,'')) || []
+  const link=kind==='newsletter' ? safeUrl(raw.unsub) || safeUrl(url.find(s=>/unsub|opt-out|退订/i.test(s))) :
+    kind==='offer' ? safeUrl(raw.external)||safeUrl(url.find(s=>/apply|claim|trial|credit/i.test(s))) : undefined
+  return {
+    id:fingerprint(raw.messageId ? address+':'+raw.messageId : JSON.stringify([from,address,subject,text,raw.time,raw.listId,raw.unsub,raw.external,raw.files,raw.replyTo])),
+    from,address,subject:subject||tidy(text).slice(0,58)||'（无主题）',text,kind,
+    action:line?concise(line).slice(0,148):undefined,extra:context?concise(context):undefined,
+    code,expires, link,listId:raw.listId?tidy(raw.listId).slice(0,400):undefined,files:raw.files, time:when,
+    replyTo:raw.replyTo && isAddress(raw.replyTo)?raw.replyTo:undefined, folder:'inbox',
+  }
+}
+export async function parseRaw(raw: ArrayBuffer|string) {
+  const mail=await PostalMime.parse(raw,{maxHeadersSize:196608,maxNestingDepth:24,maxPartCount:120,maxRfc822NestingDepth:2})
+  const header=(key:string)=>mail.headers.find(h=>h.key===key)?.value?.trim()
+  const html=fromHtml(mail.html || '')
+  const first=mail.from || mail.sender
+  const replyTo=mail.replyTo?.[0]?.address
+  return analyze({
+    from:first?.name, address:first?.address, replyTo,subject:mail.subject, time:Date.parse(mail.date||'') || undefined,
+    text:mail.text?.trim()||html.text, messageId:mail.messageId, listId:header('list-id')?.match(/<([^>]+)>/)?.[1],
+    unsub:header('list-unsubscribe')?.match(/<(https:\/\/[^>]+)>/i)?.[1]||html.unsub,
+    external:html.external,
+    files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(a.filename || '未命名附件').slice(0,256)),
+  })
+}
+export async function parseFile(file:File) {
+  if (file.size > 8*1024*1024) throw new Error('单封邮件不能超过 8 MB')
+  if (!file.size) throw new Error('文件为空')
+  if (/\.txt$/i.test(file.name)) return analyze({subject:file.name.replace(/\.txt$/i,''),text:await file.text()})
+  if(!/\.eml$/i.test(file.name)) throw new Error('只支持 .eml 或 .txt 文件')
+  return parseRaw(await file.arrayBuffer())
+}
