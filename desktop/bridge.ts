@@ -1,4 +1,5 @@
 import type { APIInput, APIResult, AccountState, Connection, MailExcerpt, Preparation } from '../src/prepared.ts'
+import type { Language } from '../src/i18n.ts'
 import type { Letter } from '../src/model.ts'
 
 export type PreviewResult = {letters: Letter[], skipped: number, error?:never} |
@@ -15,7 +16,7 @@ export interface DesktopBridge {
     cancel():void
     prepare(input:MailExcerpt):Promise<Preparation>
   }
-  theme(value:'light'|'dark'):void
+  theme(value:'light'|'dark',lang:Language):void
   preview(email:string,code:string):Promise<PreviewResult>
   cancelPreview():void
   visit(url:string): Promise<boolean>

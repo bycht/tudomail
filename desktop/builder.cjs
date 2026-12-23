@@ -9,7 +9,7 @@ module.exports = {
   copyright:'Breeze Mail',
   electronVersion:version,
   electronDist:path.join(root,'node_modules/electron/dist'),
-  electronLanguages:['en-US'],
+  electronLanguages:['en-US','zh-CN','ja'],
   directories:{output:path.join(root,'output/win'),buildResources:path.join(__dirname,'assets')},
   asar:true,
   npmRebuild:false,
@@ -30,7 +30,7 @@ module.exports = {
     oneClick:false,perMachine:false,allowElevation:false,
     allowToChangeInstallationDirectory:true,runAfterFinish:false,
     createStartMenuShortcut:true,createDesktopShortcut:true,shortcutName:'Breeze Mail',
-    installerLanguages:['en_US'],multiLanguageInstaller:false,deleteAppDataOnUninstall:false,
+    installerLanguages:['en_US','zh_CN','ja_JP'],multiLanguageInstaller:true,deleteAppDataOnUninstall:false,
     differentialPackage:false,
   },
 }

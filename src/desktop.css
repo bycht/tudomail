@@ -18,7 +18,7 @@
 @media (max-width:940px){[data-desktop] .drag-handle{left:78px}}
 @media (max-width:760px){[data-desktop] .mobile-top{top:36px}[data-desktop] .drag-handle{left:0}}
 
-/* English names and labels at window and touch sizes. */
+/* Names and labels at window and touch sizes. */
 .logo span{font-size:clamp(18px,1.55vw,21px);letter-spacing:-.045em;font-weight:725}
 .logo{gap:6px}
 .logo .brand-mark{flex-shrink:0}
@@ -63,4 +63,20 @@
   .app .action-card{padding-block:18px}
   .app .feed{padding-bottom:14px}
   .app .feed-foot{padding-top:15px}
+}
+
+/* Keep Inter for Latin text and use locale-appropriate glyphs for CJK. */
+:root:lang(zh),.languages button:lang(zh){font-family:'Inter Variable','PingFang SC','Noto Sans SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
+:root:lang(ja),.languages button:lang(ja){font-family:'Inter Variable','Hiragino Sans','Noto Sans JP','Yu Gothic UI','Yu Gothic Medium',Meiryo,sans-serif}
+:root:is(:lang(zh),:lang(ja)) .welcome h1{letter-spacing:-.02em;column-gap:0}
+:root:is(:lang(zh),:lang(ja)) .welcome h1 .weather-button{margin-left:.32em}
+:root:is(:lang(zh),:lang(ja)) :is(.link-row,.tabs,.tab,.segments,.cta-row,.sheet-foot,.edit-controls,.welcome p){letter-spacing:normal}
+:root:lang(ja) .languages button:lang(ja){font-weight:600}
+:root:lang(ja) .card-content h2{line-height:1.48}
+:root:lang(ja) .sub-line .btn{white-space:nowrap}
+:root:lang(ja) .mail-text,:root:lang(zh) .mail-text{line-height:1.88}
+@media(max-width:460px){
+  :root:lang(ja) .welcome h1{font-size:clamp(18px,5.4vw,23px)}
+  :root:lang(ja) .app .tab{font-size:12.5px}
+  :root:lang(ja) .tabs{gap:10px}
 }

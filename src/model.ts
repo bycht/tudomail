@@ -1,3 +1,4 @@
+import { formatTime, language, qty, tr, type Message } from './i18n.ts'
 import type { PreparedCard } from './prepared.ts'
 
 export type Box = 'demo' | 'local'
@@ -12,6 +13,7 @@ export type Result = 'Replied' | 'No reply needed' | 'Applied' | 'Skipped' | 'Co
 export interface Letter {
   id: string
   from: string
+  fallbackSender?: boolean
   address: string
   to?: string
   subject: string
@@ -57,15 +59,15 @@ export type Task = { id: string, item: Letter, sources: Letter[], phase: Phase }
 export const minute = 60_000
 export const hour = 60 * minute
 export const day = 24 * hour
-export const phases: Record<Phase,string> = { pending: 'To do', later: 'Snoozed', done: 'Done' }
-export const sections: Record<Section,string> = {
+export const phases: Record<Phase,Message> = { pending: 'To do', later: 'Snoozed', done: 'Done' }
+export const sections: Record<Section,Message> = {
   today: 'Today', all: 'Inbox', starred: 'Starred', drafts: 'Drafts',
   sent: 'Sent', archive: 'Archive', trash: 'Trash',
 }
-export const kinds: Record<Kind,string> = {
+export const kinds: Record<Kind,Message> = {
   otp:'Code', reply:'Reply', offer:'Offer', newsletter:'Newsletter', read:'General', action:'Action',
 }
-export const sorts: Record<Sort,string> = { smart: 'Priority', recent: 'Newest first', oldest: 'Oldest first' }
+export const sorts: Record<Sort,Message> = { smart: 'Priority', recent: 'Newest first', oldest: 'Oldest first' }
 
 export function count(n: number, singular: string, plural = singular + 's') {
   return `${n} ${n===1 ? singular : plural}`
@@ -74,31 +76,35 @@ export function id() {
   return crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 }
 export function pad(n: number) { return String(n).padStart(2,'0') }
-const dateFormat = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'})
-const weekFormat = new Intl.DateTimeFormat('en-US',{weekday:'long'})
-const timeFormat = new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'})
-export function clock(t: number) { return timeFormat.format(t) }
-export function dateLabel(t: number) { return dateFormat.format(t) }
-export function week(t: number) { return weekFormat.format(t) }
+export function clock(t:number,seconds=false) {
+  return formatTime(t,{hour:'numeric',minute:'2-digit',...(seconds?{second:'2-digit'}:{})})
+}
+export function dateLabel(t:number,lang=language()) {return formatTime(t,{month:'short',day:'numeric'},lang)}
+export function week(t:number) {return formatTime(t,{weekday:'long'})}
+export function headingDate(t:number) {
+  if(language()==='en')return week(t)+', '+dateLabel(t)
+  return dateLabel(t)+(language()==='ja'?'（'+week(t)+'）':' '+week(t))
+}
 export function isNight(t: number) {
   const hour = new Date(t).getHours()
   return hour >= 18 || hour < 5
 }
 export function greeting(t: number) {
   const hr = new Date(t).getHours()
-  return hr < 5 ? 'Hello' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'
+  return tr(hr < 5 ? 'Hello' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening')
 }
 export function timeLabel(t: number, now: number, future = false) {
   const d = new Date(now)
   const dayAt = (n:number) => +new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)
   const diff = Math.floor((now-t)/minute)
-  if (!future && diff === 0) return 'Just now'
-  if (!future && diff >= 1 && diff < 60) return diff + 'm ago'
-  if (t >= dayAt(0) && t < dayAt(1)) return (future ? 'Today, ' : '') + clock(t)
-  if (t >= dayAt(1) && t < dayAt(2)) return 'Tomorrow, ' + clock(t)
-  if (t >= dayAt(-1) && t < dayAt(0)) return 'Yesterday, ' + clock(t)
+  if (!future && diff === 0) return tr('Just now')
+  if (!future && diff >= 1 && diff < 60) return tr('{0}m ago',diff)
+  if (t >= dayAt(0) && t < dayAt(1)) return future?tr('Today, {0}',clock(t)):clock(t)
+  if (t >= dayAt(1) && t < dayAt(2)) return tr('Tomorrow, {0}',clock(t))
+  if (t >= dayAt(-1) && t < dayAt(0)) return tr('Yesterday, {0}',clock(t))
   const year = new Date(t).getFullYear()
-  return dateLabel(t) + (d.getFullYear() !== year ? ', ' + year : '') + (future ? ' at ' + clock(t) : '')
+  const date=d.getFullYear()===year?dateLabel(t):formatTime(t,{year:'numeric',month:'short',day:'numeric'})
+  return future?tr('{0} at {1}',date,clock(t)):date
 }
 export function getPhase(l: Letter, now: number): Phase {
   if (l.result && l.result !== 'Confirmation needed') return 'done'
@@ -153,15 +159,15 @@ export function folderItems(letters: Letter[], section: Section) {
     .sort((a,b) => b.time-a.time)
 }
 export function matchMail(l: Letter, search: string) {
-  const content = [l.from,l.address,l.to,l.subject,l.action,l.extra,l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),l.text,l.code,l.result,kinds[l.kind]].filter(Boolean).join(' ').toLocaleLowerCase()
+  const content = [l.from,l.address,l.to,l.subject,l.action,l.extra,l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),l.text,l.code,l.result,kinds[l.kind],l.result&&tr(l.result),tr(kinds[l.kind])].filter(Boolean).join(' ').toLocaleLowerCase()
   return search.toLocaleLowerCase().trim().split(/\s+/).every(word => content.includes(word))
 }
 export function resultText(t: Task, demo: boolean) {
-  if (t.item.kind !== 'newsletter') return t.item.result || ''
+  if (t.item.kind !== 'newsletter') return t.item.result ? tr(t.item.result) : ''
   const sources = uniqueSources(t.sources)
   const removed = sources.filter(l=>l.result === 'Unsubscribed').length
-  if (!removed) return demo ? `Kept ${count(sources.length,'subscription')}` : 'Subscriptions reviewed'
-  return `Unsubscribed from ${removed}` + (removed < sources.length ? ` · Kept ${sources.length-removed}` : '')
+  if (!removed) return demo ? tr('Kept {0}',qty(sources.length,'subscription')) : tr('Subscriptions reviewed')
+  return tr('Unsubscribed from {0}',removed) + (removed < sources.length ? ' · '+tr('Kept {0}',sources.length-removed) : '')
 }
 export function complete(result: Result, time = Date.now()): Partial<Letter> {
   return {result, finished: time, later:undefined, read:true}

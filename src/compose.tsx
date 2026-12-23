@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { useRef, useState, useEffect } from 'react'
 import { toast } from 'sonner'
 import { makeDraft, isAddress, draftUri } from './model.ts'
@@ -35,26 +36,26 @@ function Editor({draft, parent, inline=false, end}:{draft:Draft,parent?:Letter,i
   },[inline])
   function close(){
     end()
-    if(hasChanges&&touched) toast('Draft saved')
+    if(hasChanges&&touched) toast(tr('Draft saved'))
   }
   function remove(){
     if(hasChanges && !discard) {setDiscard(true);return}
     dropDraft(form.id);end()
-    if(hasChanges) toast('Draft discarded',{action:{label:'Undo',onClick:()=>saveDraft(form)}})
+    if(hasChanges) toast(tr('Draft discarded'),{action:{label:tr('Undo'),onClick:()=>saveDraft(form)}})
   }
   function send(){
-    if (!isAddress(form.to)) { setWarning('Enter one valid email address.');return }
-    if (!form.text.trim()) {setWarning('Write a message first.');textArea.current?.focus();return}
+    if (!isAddress(form.to)) { setWarning(tr('Enter one valid email address.'));return }
+    if (!form.text.trim()) {setWarning(tr('Write a message first.'));textArea.current?.focus();return}
     if (!demo) {
       const uri=draftUri(form)
-      if(!uri || uri.length>8000) {setWarning('This message is too long to open directly. Copy it into your mail app. Your draft is saved.');return}
+      if(!uri || uri.length>8000) {setWarning(tr('This message is too long to open directly. Copy it into your mail app. Your draft is saved.'));return}
       if(window.breeze){
         const {to,subject,text}=form
         void window.breeze.compose({to,subject,text}).then(opened=>{
-          if(!opened)setWarning('Couldn’t open your mail app. Copy your message or set a default mail app in Windows.')
+          if(!opened)setWarning(tr('Couldn’t open your mail app. Copy your message or set a default mail app in Windows.'))
         })
       }else window.location.href=uri
-      setWarning('Finish sending in your mail app. Your draft is saved here.')
+      setWarning(tr('Finish sending in your mail app. Your draft is saved here.'))
       return
     }
     if (sending.current) return
@@ -70,15 +71,15 @@ function Editor({draft, parent, inline=false, end}:{draft:Draft,parent?:Letter,i
     if((ev.ctrlKey||ev.metaKey)&&ev.key==='Enter'){ev.preventDefault();send()}
     if(inline && ev.key==='Escape') {ev.preventDefault();ev.stopPropagation();close()}
   }}>
-    {inline?<div className="inline-top"><span>Reply to {parent?.from}</span><i/>
-      <IconButton label="Expand reply" onClick={()=>{end();show({type:'compose',draft:form})}}><Expand size={15} trigger="parent"/></IconButton>
-      <IconButton label="Close reply" onClick={close}><X size={17} trigger="parent"/></IconButton>
+    {inline?<div className="inline-top"><span>{tr('Reply to {0}',parent?.from||'')}</span><i/>
+      <IconButton label={tr('Expand reply')} onClick={()=>{end();show({type:'compose',draft:form})}}><Expand size={15} trigger="parent"/></IconButton>
+      <IconButton label={tr('Close reply')} onClick={close}><X size={17} trigger="parent"/></IconButton>
     </div>:<>
-      <label className="address-line"><span>To</span><input data-focus={!form.to?'':undefined} value={form.to} maxLength={260} inputMode="email" autoComplete="off" placeholder="name@example.com" onChange={ev=>edit({to:ev.target.value})}/></label>
-      <label className="address-line"><span>Subject</span><input maxLength={320} value={form.subject} placeholder="Add a subject" onChange={ev=>edit({subject:ev.target.value})}/></label>
+      <label className="address-line"><span>{tr('To')}</span><input data-focus={!form.to?'':undefined} value={form.to} maxLength={260} inputMode="email" autoComplete="off" placeholder="name@example.com" onChange={ev=>edit({to:ev.target.value})}/></label>
+      <label className="address-line"><span>{tr('Subject')}</span><input maxLength={320} value={form.subject} placeholder={tr('Add a subject')} onChange={ev=>edit({subject:ev.target.value})}/></label>
     </>}
-    <textarea data-focus={!inline&&form.to?'':undefined} ref={textArea} rows={inline?3:8} placeholder={parent?'Write a reply…':'Write your message…'} aria-label={parent?'Reply':'Message body'} value={form.text} maxLength={65000} onChange={ev=>edit({text:ev.target.value})}/>
-    {canSwitch&&<div className="quick-replies prepared-replies" role="group" aria-label="Choose a reply">
+    <textarea data-focus={!inline&&form.to?'':undefined} ref={textArea} rows={inline?3:8} placeholder={parent?tr('Write a reply…'):tr('Write your message…')} aria-label={parent?tr('Reply'):tr('Message body')} value={form.text} maxLength={65000} onChange={ev=>edit({text:ev.target.value})}/>
+    {canSwitch&&<div className="quick-replies prepared-replies" role="group" aria-label={tr('Choose a reply')}>
       {alternatives.map(({value,reply})=><button key={value} type="button" aria-pressed={reply===form.text} onClick={()=>{
         edit({text:reply});textArea.current?.focus()
       }}>{value}</button>)}
@@ -89,16 +90,16 @@ function Editor({draft, parent, inline=false, end}:{draft:Draft,parent?:Letter,i
         const preset=parent.suggestions?.some(phrase=>phrase===current)
         edit({text:!current||preset?s:current.endsWith(s)?current:current+'\n'+s})
         textArea.current?.focus()
-      }}>{['I’ll be there','Reschedule','Can’t make it'][i]||s}</button>)}</div>}
+      }}>{[tr('I’ll be there'),tr('Reschedule'),tr('Can’t make it')][i]||s}</button>)}</div>}
     {warning && <p role="status" className="notice">{warning}</p>}
     <div className="edit-controls">
-      {discard?<><span>Discard this draft?</span><i/><Button tone="quiet" onClick={()=>setDiscard(false)}>Cancel</Button><Button tone="danger" onClick={remove}>Discard</Button></>:<>
-        <IconButton label="Discard draft" onClick={remove}><Trash size={17} trigger="parent"/></IconButton>
-        <span className="edit-save">{hasChanges&&saved?<><Check size={13}/>Draft saved</>:demo?'Demo only':'Send in your mail app'}</span>
+      {discard?<><span>{tr('Discard this draft?')}</span><i/><Button tone="quiet" onClick={()=>setDiscard(false)}>{tr('Cancel')}</Button><Button tone="danger" onClick={remove}>{tr('Discard')}</Button></>:<>
+        <IconButton label={tr('Discard draft')} onClick={remove}><Trash size={17} trigger="parent"/></IconButton>
+        <span className="edit-save">{hasChanges&&saved?<><Check size={13}/>{tr('Draft saved')}</>:demo?tr('Demo only'):tr('Send in your mail app')}</span>
         <i/>
-        {!demo && !!form.text && <CopyButton value={form.text} quiet label="Copy text"/>}
+        {!demo && !!form.text && <CopyButton value={form.text} quiet label={tr('Copy text')}/>}
         <Button type="submit" tone="main" disabled={!canSend && inline && !form.text.trim()}>
-          {demo?<Send size={16} trigger="parent"/>:<ExternalLink size={16} trigger="parent"/>}{demo?'Send demo':'Open mail app'}
+          {demo?<Send size={16} trigger="parent"/>:<ExternalLink size={16} trigger="parent"/>}{demo?tr('Send demo'):tr('Open mail app')}
         </Button>
       </>}
     </div>
@@ -113,7 +114,7 @@ export function InlineReply({l}:{l:Letter}) {
 export function Compose({draft}:{draft:Draft}) {
   const parent=useInbox().letters.find(l=>l.id===draft.parent)
   const demo=useDemo()
-  return <Sheet title={parent?'Reply to '+parent.from:'New message'} className="compose-card" subtitle={demo?'Demo inbox · Messages stay on this device':'Local inbox · Finish sending in your default mail app'} autofocus headingIcon={<NewLetter color="#327eff" size={34}/>}>
+  return <Sheet title={parent?tr('Reply to {0}',parent.from):tr('New message')} className="compose-card" subtitle={demo?tr('Demo inbox · Messages stay on this device'):tr('Local inbox · Finish sending in your default mail app')} autofocus headingIcon={<NewLetter color="#327eff" size={34}/>}>
     <Editor draft={draft} parent={parent} end={dismiss}/>
   </Sheet>
 }

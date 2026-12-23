@@ -9,7 +9,7 @@ const base=`Read one email. Write a JSON object for the recipient's task card. $
 Classify the task: reply if the sender asks for a response, complete if the recipient has a task or a change to note, none for receipts, news or no action.
 Always provide these fields:
 action: reply, complete or none
-title: short English task heading, empty for none
+title: short task heading, empty for none
 facts: short key details for the card such as time or place
 choices: all alternatives offered to the recipient, one entry per option
 checklist: list of individual things to bring or do
@@ -19,19 +19,25 @@ draft: for choices, a reply template containing {choice}. Otherwise leave empty 
 Every array item and reference must be copied EXACTLY from the email. Never invent data or repeat a fact. Use [] and "" for all unused fields.`
 
 function guide(mail:MailExcerpt){
-  const chinese=/[\u3400-\u9fff]/.test(mail.text)
+  const input=mail.subject+'\n'+mail.text
+  const japanese=/[\u3040-\u30ff]/.test(input)
+  const chinese=!japanese&&/[\u3400-\u9fff]/.test(input)
+  const lang=mail.lang==='ja'?'Japanese':mail.lang==='zh-CN'?'Simplified Chinese':'English'
+  const heading=(en:string,zh:string,ja:string)=>mail.lang==='ja'?ja:mail.lang==='zh-CN'?zh:en
+  const choose=heading('Choose a color','选择颜色','色を選ぶ')
   const samples:[string,Record<string,unknown>][]=[
-    chinese?['你喜欢红色、蓝色还是粉色？请回复。',{action:'reply',title:'Choose a color',choices:['红色','蓝色','粉色'],draft:'我选{choice}，谢谢。'}]:
-      ['Can we meet at noon or 3 pm? Pick one and reply.',{action:'reply',title:'Choose a meeting time',choices:['noon','3 pm'],draft:'Thanks, {choice} works for me.'}],
-    ['Take an umbrella and a coat to the picnic in Hyde Park.',{title:'Pack for the picnic',facts:['Hyde Park'],checklist:['umbrella','coat']}],
-    ['The event moved from Hall A to Hall E. Show your pass T-87 at the entrance.',{title:'Check the new event hall',change:['Hall A','Hall E'],reference:'T-87'}],
+    japanese?['赤、青、ピンクのどれがよいですか？ご返信ください。',{action:'reply',title:choose,choices:['赤','青','ピンク'],draft:'{choice}でお願いします。'}]:
+    chinese?['你喜欢红色、蓝色还是粉色？请回复。',{action:'reply',title:choose,choices:['红色','蓝色','粉色'],draft:'我选{choice}，谢谢。'}]:
+      ['Can we meet at noon or 3 pm? Pick one and reply.',{action:'reply',title:heading('Choose a meeting time','选择会议时间','会議の時間を選ぶ'),choices:['noon','3 pm'],draft:'Thanks, {choice} works for me.'}],
+    ['Take an umbrella and a coat to the picnic in Hyde Park.',{title:heading('Pack for the picnic','准备野餐用品','ピクニックの準備をする'),facts:['Hyde Park'],checklist:['umbrella','coat']}],
+    ['The event moved from Hall A to Hall E. Show your pass T-87 at the entrance.',{title:heading('Check the new event hall','确认新的会场','新しい会場を確認する'),change:['Hall A','Hall E'],reference:'T-87'}],
     ['We received your payment. No action is needed.',{action:'none',title:''}],
     ['We have uploaded the photos to the gallery. Thanks to everyone who joined!',{action:'none',title:''}],
   ]
   const examples=samples.map(([email,fields])=>'Email: '+email+'\nJSON: '+JSON.stringify({
     action:'complete',title:'',facts:[],choices:[],checklist:[],change:[],reference:'',draft:'',...fields,
   }))
-  return base+'\n\n'+examples.join('\n')
+  return base+'\nWrite the title in '+lang+'. Write draft replies in the language of the original email. Keep quoted data in its original language.\n\n'+examples.join('\n')
 }
 
 function parse(text:unknown,mail:MailExcerpt):Preparation{

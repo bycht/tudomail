@@ -3,6 +3,7 @@ import { excerpt } from '../../src/prepared.ts'
 import type { AccountState, APIInput, APIResult, Connection, MailExcerpt, Preparation } from '../../src/prepared.ts'
 import { endpoint, inspectKey, validKey } from './api.ts'
 import type { CheckedKey, ProviderKey } from './api.ts'
+import { validLanguage } from '../../src/i18n.ts'
 import { canUsePlan, Denied, refresh, revoke, signIn } from './oauth.ts'
 import type { Grant, Registration } from './oauth.ts'
 import { planModel, generate } from './generate.ts'
@@ -94,7 +95,7 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       if(input.provider==='chatgpt'){
         await commit(saved,signal) // Persist the installation identity before starting registration.
         const previous=input.returning?saved.profile:undefined
-        const {profile,grant}=await signIn(http,open,signal,saved.host,previous,status().error==='scope')
+        const {profile,grant}=await signIn(http,open,signal,saved.host,previous,status().error==='scope',validLanguage(input.lang))
         signal.throwIfAborted()
         const allowed=canUsePlan(grant)
         if(!allowed&&prior&&input.replace)return {error:'scope'}
@@ -153,7 +154,7 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       const model=active.model||await planModel(http,signal,credential)
       signal.throwIfAborted()
       if(!active.model&&saved.active)await commit({...saved,active:{...saved.active,model}},signal)
-      const result=await generate(http,signal,active.provider,credential,model,input,active.provider==='chatgpt'?undefined:active.base)
+      const result=await generate(http,signal,active.provider,credential,model,{...input,lang:validLanguage((raw as MailExcerpt).lang)},active.provider==='chatgpt'?undefined:active.base)
       signal.throwIfAborted()
       return result
     }catch(err){

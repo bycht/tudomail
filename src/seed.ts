@@ -17,8 +17,8 @@ export function demoInbox(time = Date.now()): Inbox {
   const friday = new Date(time)
   friday.setHours(14,0,0,0)
   friday.setDate(friday.getDate()+((5-friday.getDay()+7)%7 || 7))
-  const meet = 'Fri, ' + dateLabel(+friday) + '  ·  2:00–3:00 PM'
-  const until = dateLabel(time+day*7)
+  const meet = 'Fri, ' + dateLabel(+friday,'en') + '  ·  2:00–3:00 PM'
+  const until = dateLabel(time+day*7,'en')
   const inbox: Letter[] = [
     {
       id:'github', from:'GitHub', address:'noreply@github.example', subject:'Your GitHub sign-in code',
@@ -27,7 +27,7 @@ export function demoInbox(time = Date.now()): Inbox {
     },
     {
       id:'jia', from:'Mia Chen', address:'mia@studio.example', subject:'Friday’s product review',
-      text:`Hi ${demoName},\n\nWe’re meeting in the Harbor Room on Friday, ${dateLabel(+friday)}, from 2 to 3 PM for a review of the new home page.\n\nI’d love your take on what people see right after they sign in for the first time. Can you join us? If another time works better, let me know.\n\nThanks,\nMia`,
+      text:`Hi ${demoName},\n\nWe’re meeting in the Harbor Room on Friday, ${dateLabel(+friday,'en')}, from 2 to 3 PM for a review of the new home page.\n\nI’d love your take on what people see right after they sign in for the first time. Can you join us? If another time works better, let me know.\n\nThanks,\nMia`,
       kind:'reply',time:time-12*minute,stamp:'jia',folder:'inbox',
       action:'Can you join Friday’s product review?',extra:meet+'  ·  Harbor Room',
       suggestions:['Friday at 2 works for me. See you there!','Could we move it to 3 PM? I have a conflict at 2.','I can’t make it this time. Could you send me the notes?']

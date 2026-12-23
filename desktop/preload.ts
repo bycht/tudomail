@@ -12,7 +12,7 @@ const api: DesktopBridge = {
     cancel: () => ipcRenderer.send('breeze:ai:cancel'),
     prepare: input => ipcRenderer.invoke('breeze:ai:prepare',input),
   },
-  theme: value => ipcRenderer.send('breeze:theme',value),
+  theme: (value,lang) => ipcRenderer.send('breeze:theme',value,lang),
   preview: (email,code) => ipcRenderer.invoke('breeze:preview',{email,code}),
   cancelPreview: () => ipcRenderer.send('breeze:cancel'),
   visit: url => ipcRenderer.invoke('breeze:visit',url),

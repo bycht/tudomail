@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { toast } from 'sonner'
 import type { AccountState } from './prepared.ts'
 import type { DesktopBridge } from '../desktop/bridge.ts'
@@ -13,7 +14,7 @@ let attempt=0
 
 function apply(account:AccountState){
   update({account,busy:undefined,previous:undefined})
-  if(account.revokeWarning)toast('Your new connection is active. Review your previous connection in ChatGPT settings.')
+  if(account.revokeWarning)toast(tr('Your new connection is active. Review your previous connection in ChatGPT settings.'))
   if(account.provider && !account.error)queue?.start(account.since)
 }
 export async function startAssistant(){
@@ -22,15 +23,15 @@ export async function startAssistant(){
   queue=createPreparationQueue({
     read:()=>useData.getState().local,
     write:local=>{failures=0;pref({local})},
-    prepare:mail=>ai.prepare(mail),
+    prepare:mail=>ai.prepare({...mail,lang:useData.getState().lang}),
     cancel:()=>ai.cancel(),
     progress:progress=>update({progress}),
     pause:error=>{
       update(s=>({account:{...s.account,error}}))
       if(error!=='offline'&&useView.getState().overlay?.type!=='ai'){
-        const message=error==='limit'?'AI usage limit reached. New requests are paused.':
-          error==='login'?'Reconnect your AI account in Settings.':'AI actions are paused. Check your model or account.'
-        toast(message,{id:'ai-paused',action:{label:'Settings',onClick:()=>show({type:'ai'})}})
+        const message=error==='limit'?tr('AI usage limit reached. New requests are paused.'):
+          error==='login'?tr('Reconnect your AI account in Settings.'):tr('AI actions are paused. Check your model or account.')
+        toast(message,{id:'ai-paused',action:{label:tr('Settings'),onClick:()=>show({type:'ai'})}})
       }
       if(error==='offline'&&failures<3){
         retry=window.setTimeout(recover,30_000*2**failures++)
@@ -77,7 +78,7 @@ export async function connectAI(input:Connection){
   update({busy:'connecting'})
   try {
     const previous=useAI.getState().previous
-    const result=await ai.connect({...input,replace:!!previous})
+    const result=await ai.connect({...input,lang:useData.getState().lang,replace:!!previous})
     if(id!==attempt)return
     if(previous&&(result.error||!result.provider)){
       update({account:{returning:previous.returning,error:result.error||'connection'},busy:undefined})

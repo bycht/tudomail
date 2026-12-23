@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { useState, type ComponentProps, type ReactNode, type ReactElement } from 'react'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { Menu } from '@base-ui/react/menu'
@@ -36,7 +37,7 @@ export function IconButton({label,className,tooltip=true,...props}:ComponentProp
   </Tip>
 }
 export type Choice = {name:string,icon?:ReactNode,run:()=>void,danger?:boolean,checked?:boolean,divider?:boolean,hint?:string}
-export function Options({items,trigger,label='More actions',align='end',className}:{items:Choice[],trigger?:ReactElement,label?:string,align?:'start'|'end'|'center',className?:string}){
+export function Options({items,trigger,label=tr('More actions'),align='end',className}:{items:Choice[],trigger?:ReactElement,label?:string,align?:'start'|'end'|'center',className?:string}){
   return <Menu.Root modal={false}>
     <Menu.Trigger render={trigger || <button type="button" data-kubai-trigger="" className="icon-btn"><More size={19} trigger="parent"/></button>} aria-label={label}/>
     <Menu.Portal>
@@ -72,7 +73,7 @@ export function Sheet({title,subtitle,children,kind='modal',className,onClose,ac
             {subtitle && <Dialog.Description className="sheet-sub">{subtitle}</Dialog.Description>}
           </div>
           {actions}
-          <Dialog.Close data-kubai-trigger="" aria-label="Close" className="icon-btn sheet-x" disabled={lock}><X size={19} strokeWidth={1.8} trigger="parent"/></Dialog.Close>
+          <Dialog.Close data-kubai-trigger="" aria-label={tr('Close')} className="icon-btn sheet-x" disabled={lock}><X size={19} strokeWidth={1.8} trigger="parent"/></Dialog.Close>
         </header>
         {children}
       </Dialog.Popup>
@@ -118,17 +119,17 @@ export async function copy(text:string) {
   if (last instanceof HTMLElement) last.focus({preventScroll:true})
   return ok
 }
-export function CopyButton({value,label='Copy',onSuccess,allowCopy,quiet=false,className}:{value:string,label?:string,onSuccess?:()=>void,allowCopy?:()=>boolean,quiet?:boolean,className?:string}) {
+export function CopyButton({value,label=tr('Copy'),onSuccess,allowCopy,quiet=false,className}:{value:string,label?:string,onSuccess?:()=>void,allowCopy?:()=>boolean,quiet?:boolean,className?:string}) {
   const [done,setDone]=useState(false)
   return <Button tone={quiet?'line':'soft'} className={clsx('copy-btn',className,done&&'copied')} onClick={async()=>{
     if(done||allowCopy?.()===false)return
-    if(!await copy(value)) {toast.error('Couldn’t copy. Select the text and copy it manually.');return}
+    if(!await copy(value)) {toast.error(tr('Couldn’t copy. Select the text and copy it manually.'));return}
     setDone(true)
     window.setTimeout(()=>setDone(false),1650)
     onSuccess?.()
   }}>
     {done?<Check size={16} strokeWidth={2.25}/>:<Copy size={16} strokeWidth={1.85} trigger="parent"/>}
-    <span aria-live="polite">{done?'Copied':label}</span>
+    <span aria-live="polite">{done?tr('Copied'):label}</span>
   </Button>
 }
 export function Empty({icon,title,text,children}:{icon:ReactNode,title:string,text?:string,children?:ReactNode}) {

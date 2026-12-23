@@ -1,3 +1,4 @@
+import { tr, known, qty, language } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { connectAI, cancelConnection, disconnectAI, resumeAI, startChange, cancelChange } from './assistant.ts'
@@ -31,10 +32,10 @@ const keyErrors={
 }
 
 function ChatGPTButton({run}:{run:()=>void}){
-  return <Button className="chatgpt-login" onClick={run}><img src={logo} alt=""/>Continue with ChatGPT</Button>
+  return <Button className="chatgpt-login" onClick={run}><img src={logo} alt=""/>{tr('Continue with ChatGPT')}</Button>
 }
 function direct(url:string){
-  void window.breeze?.visit(url).then(open=>{if(!open)toast.error('Couldn’t open your browser.')})
+  void window.breeze?.visit(url).then(open=>{if(!open)toast.error(tr('Couldn’t open your browser.'))})
 }
 
 function Connected({account,change}:{account:AccountState,change:(reuse:boolean)=>void}){
@@ -45,43 +46,43 @@ function Connected({account,change}:{account:AccountState,change:(reuse:boolean)
   const plan=provider==='chatgpt'
   const usage=plan?'https://chatgpt.com/settings/usage':provider==='openai'?'https://platform.openai.com/usage':
     provider==='claude'?'https://platform.claude.com/usage':undefined
-  const title=plan?(error?'ChatGPT plan':'Using ChatGPT plan'):provider==='compatible'?'Compatible API':providerNames[provider!]+' API'
+  const title=plan?(error?tr('ChatGPT plan'):tr('Using ChatGPT plan')):provider==='compatible'?tr('Compatible API'):providerNames[provider!]+' API'
   const detail=plan?account.account:account.base
   const renew=error==='login'||error==='scope'
   if(plan && !error && welcome)return <>
     <section className="sheet-scroll ai-form">
-      <div className="ai-summary"><CircleCheck size={22}/><div><h3>You’re using your ChatGPT plan</h3>
-        <p>Eligible requests use your ChatGPT plan or credits. Manage limits in ChatGPT settings.</p></div></div>
-      <p>New cards will appear in Today as mail arrives in your local inbox. You review replies before sending.</p>
+      <div className="ai-summary"><CircleCheck size={22}/><div><h3>{tr('You’re using your ChatGPT plan')}</h3>
+        <p>{tr('Eligible requests use your ChatGPT plan or credits. Manage limits in ChatGPT settings.')}</p></div></div>
+      <p>{tr('New cards will appear in Today as mail arrives in your local inbox. You review replies before sending.')}</p>
     </section>
-    <footer className="sheet-foot"><Button tone="quiet" onClick={()=>direct(usage!)}>Manage usage<ExternalLink size={15}/></Button>
-      <i/><Button tone="main" onClick={()=>useAI.setState({account:{...account,welcome:false}})}>Got it</Button></footer>
+    <footer className="sheet-foot"><Button tone="quiet" onClick={()=>direct(usage!)}>{tr('Manage usage')}<ExternalLink size={15}/></Button>
+      <i/><Button tone="main" onClick={()=>useAI.setState({account:{...account,welcome:false}})}>{tr('Got it')}</Button></footer>
   </>
   return <>
     <section className="sheet-scroll ai-form">
       <div className="ai-summary">
         {plan?<img src={logo} alt=""/>:<ShieldCheck size={22}/>}
         <div><h3>{title}</h3><p>{detail}</p></div>
-        <span className={'ai-status'+(error?' paused':'')}>{error?'Paused':'Connected'}</span>
+        <span className={'ai-status'+(error?' paused':'')}>{error?tr('Paused'):tr('Connected')}</span>
       </div>
-      {model&&<div className="model-name"><span>Model</span> <strong>{model}</strong>
-        {!plan&&<button className="text-link" disabled={!!busy} onClick={()=>change(true)}>Change model</button>}
+      {model&&<div className="model-name"><span>{tr('Model')}</span> <strong>{model}</strong>
+        {!plan&&<button className="text-link" disabled={!!busy} onClick={()=>change(true)}>{tr('Change model')}</button>}
       </div>}
-      {!!error && <p className="notice danger-text" role="alert">{problem[error]}</p>}
-      {!error&&<p role="status">{progress.size?`Checking ${progress.size} ${progress.size===1?'message':'messages'}…`:'New mail is checked automatically.'} Prepared cards appear in Today. {plan?'Eligible requests use your ChatGPT plan or credits.':'Your API provider bills requests to this key.'}</p>}
+      {!!error && <p className="notice danger-text" role="alert">{known(problem[error])}</p>}
+      {!error&&<p role="status">{progress.size?tr('Checking {0}…',qty(progress.size,'message')):tr('New mail is checked automatically.')} {tr('Prepared cards appear in Today.')} {plan?tr('Eligible requests use your ChatGPT plan or credits.'):tr('Your API provider bills requests to this key.')}</p>}
       <div className="ai-manage">
-        <button className="text-link" disabled={!!busy} onClick={()=>change(false)}>Change connection<ArrowRight size={14}/></button>
-        {usage&&<button className="text-link" onClick={()=>direct(usage)}>Manage usage <ExternalLink size={14}/></button>}
+        <button className="text-link" disabled={!!busy} onClick={()=>change(false)}>{tr('Change connection')}<ArrowRight size={14}/></button>
+        {usage&&<button className="text-link" onClick={()=>direct(usage)}>{tr('Manage usage')} <ExternalLink size={14}/></button>}
       </div>
-      <div className="hint-row"><ShieldCheck size={16}/>Only subject lines and trimmed message text are shared. Attachments and detected sign-in codes stay on this device. You approve every reply.</div>
-      {confirm&&<p className="notice" role="status">Disconnect this {plan?'account':'key'} and stop sending mail to {providerNames[provider!]}? Existing cards and drafts will stay on this device.</p>}
+      <div className="hint-row"><ShieldCheck size={16}/>{tr('Only subject lines and trimmed message text are shared. Attachments and detected sign-in codes stay on this device. You approve every reply.')}</div>
+      {confirm&&<p className="notice" role="status">{tr('Disconnect this {0} and stop sending mail to {1}? Existing cards and drafts will stay on this device.',tr(plan?'account':'key'),known(providerNames[provider!]))}</p>}
     </section>
     <footer className="sheet-foot">
-      {confirm?<><Button onClick={()=>setConfirm(false)} disabled={!!busy}>Cancel</Button><i/><Button tone="danger" busy={!!busy} onClick={()=>void disconnectAI()}>Disconnect AI</Button></>:
-        busy?<><span>Waiting for sign-in…</span><i/><Button onClick={cancelConnection}>Cancel</Button></>:
-        <><Button tone="quiet" onClick={()=>setConfirm(true)}>Disconnect</Button><i/>
+      {confirm?<><Button onClick={()=>setConfirm(false)} disabled={!!busy}>{tr('Cancel')}</Button><i/><Button tone="danger" busy={!!busy} onClick={()=>void disconnectAI()}>{tr('Disconnect AI')}</Button></>:
+        busy?<><span>{tr('Waiting for sign-in…')}</span><i/><Button onClick={cancelConnection}>{tr('Cancel')}</Button></>:
+        <><Button tone="quiet" onClick={()=>setConfirm(true)}>{tr('Disconnect')}</Button><i/>
           {plan&&renew?<ChatGPTButton run={()=>void connectAI({provider:'chatgpt',returning:true,includeExisting:!account.since})}/>:
-            error&&!renew?<Button tone="main" onClick={()=>void resumeAI()}>Resume</Button>:<Button tone="main" onClick={dismiss}>Done</Button>}</>}
+            error&&!renew?<Button tone="main" onClick={()=>void resumeAI()}>{tr('Resume')}</Button>:<Button tone="main" onClick={dismiss}>{tr('Finish')}</Button>}</>}
     </footer>
   </>
 }
@@ -144,11 +145,11 @@ export function AISettings(){
       const result=await ai.checkKey({provider:current||provider,key:value,base:provider==='compatible'?base.trim():undefined,
         replace:!!useAI.getState().previous,reuse:!!current})
       if(!pending.current)return
-      if('error' in result){warn(keyErrors[result.error]);key.current?.focus();return}
+      if('error' in result){warn(known(keyErrors[result.error]));key.current?.focus();return}
       if(key.current)key.current.value=''
       setSelection(result);setReuse(!!current);setReady(false)
       setModel(current&&account.model&&result.models.includes(account.model)?account.model:result.models[0])
-    }catch{warn(keyErrors.offline)}
+    }catch{warn(known(keyErrors.offline))}
     finally{pending.current=false;setChecking(false)}
   }
   function stop(){
@@ -161,56 +162,57 @@ export function AISettings(){
     dismiss()
   }
   const {error}=account
-  const destination=api?selection?.base||providerNames[provider]:'OpenAI'
-  const notice=problemText||(error==='offline'?'Couldn’t reach your provider. Check your connection and try again.':error?problem[error]:'')
+  const destination=api?selection?.base||known(providerNames[provider]):'OpenAI'
+  const [beforeProvider,afterProvider]=tr('Breeze sends the subject and up to 6,000 characters per eligible email to {0}.').split('{0}')
+  const notice=problemText||(error==='offline'?tr('Couldn’t reach your provider. Check your connection and try again.'):error?known(problem[error]):'')
   useEffect(()=>{if(notice)alert.current?.scrollIntoView({block:'nearest'})},[notice])
   const blocked=error==='storage'||!saved
-  return <Sheet title="AI actions" subtitle="Prepare action cards automatically in Today." headingIcon={<SmartMail size={35} color="#4088ff"/>} className="ai-settings"
+  return <Sheet title={tr('AI actions')} subtitle={tr('Prepare action cards automatically in Today.')} headingIcon={<SmartMail size={35} color="#4088ff"/>} className="ai-settings"
     onClose={exit} lock={busy==='disconnecting'}>
     {account.provider?<Connected account={account} change={change}/>:<>
       <section className="sheet-scroll ai-form">
-        {previous&&<p>New requests are paused. Your current connection stays saved until you confirm the change.</p>}
-        <div className="segments ai-method" role="group" aria-label="Connection method">
-          <button aria-pressed={!api} disabled={waiting||checking} onClick={()=>{if(api){reset();setAPI(false)}}}>Subscription</button>
-          <button aria-pressed={api} disabled={waiting||checking} onClick={()=>{if(!api){reset();setAPI(true)}}}>API key</button>
+        {previous&&<p>{tr('New requests are paused. Your current connection stays saved until you confirm the change.')}</p>}
+        <div className="segments ai-method" role="group" aria-label={tr('Connection method')}>
+          <button aria-pressed={!api} disabled={waiting||checking} onClick={()=>{if(api){reset();setAPI(false)}}}>{tr('Subscription')}</button>
+          <button aria-pressed={api} disabled={waiting||checking} onClick={()=>{if(!api){reset();setAPI(true)}}}>{tr('API key')}</button>
         </div>
         {!api?<div className="ai-fields" key="plan">
           <div className="ai-summary">
             <img src={logo} alt=""/>
-            <div><h3>ChatGPT</h3><p>Use your eligible plan or credits. Sign in securely in your browser.</p></div>
+            <div><h3>ChatGPT</h3><p>{tr('Use your eligible plan or credits. Sign in securely in your browser.')}</p></div>
           </div>
-          {account.returning&&<Field label="ChatGPT account"><select value={returning?'saved':'new'} disabled={waiting} onChange={e=>setReturning(e.target.value==='saved')}>
-            <option value="saved">{account.returning}</option><option value="new">Use a different account</option>
+          {account.returning&&<Field label={tr('ChatGPT account')}><select value={returning?'saved':'new'} disabled={waiting} onChange={e=>setReturning(e.target.value==='saved')}>
+            <option value="saved">{account.returning===tr('Saved account')?tr('Saved account'):account.returning}</option><option value="new">{tr('Use a different account')}</option>
           </select></Field>}
-          <p>For Claude, use an Anthropic API key. API usage is billed separately.</p>
+          <p>{tr('For Claude, use an Anthropic API key. API usage is billed separately.')}</p>
         </div>:selection?<div className="ai-fields" key="models">
-          <div className="ai-verified"><Check size={16}/><span>{providerNames[provider]} models available</span><button className="text-link" onClick={reset}>Change key</button></div>
-          <Field label="Model"><select value={model} onChange={e=>setModel(e.target.value)}>{selection.models.map(id=><option key={id}>{id}</option>)}</select></Field>
-          <p>Your provider bills requests to this API key at the selected model’s rates.</p>
+          <div className="ai-verified"><Check size={16}/><span>{tr('{0} models available',known(providerNames[provider]))}</span><button className="text-link" onClick={reset}>{tr('Change key')}</button></div>
+          <Field label={tr('Model')}><select value={model} onChange={e=>setModel(e.target.value)}>{selection.models.map(id=><option key={id}>{id}</option>)}</select></Field>
+          <p>{tr('Your provider bills requests to this API key at the selected model’s rates.')}</p>
         </div>:<form id="verify-key" key="api" className="ai-fields" onSubmit={e=>{e.preventDefault();void verify()}}>
-          <Field label="Provider"><select value={provider} disabled={checking} onChange={e=>{reset();setProvider(e.target.value as APIProvider)}}>
-            <option value="openai">OpenAI</option><option value="claude">Anthropic · Claude</option><option value="compatible">OpenAI-compatible</option>
+          <Field label={tr('Provider')}><select value={provider} disabled={checking} onChange={e=>{reset();setProvider(e.target.value as APIProvider)}}>
+            <option value="openai">OpenAI</option><option value="claude">Anthropic · Claude</option><option value="compatible">{tr('OpenAI-compatible')}</option>
           </select></Field>
-          {provider==='compatible'&&<Field label="Base URL"><input type="url" required placeholder="https://api.example.com/v1" autoComplete="off" spellCheck={false} disabled={checking} value={base} onChange={e=>{setBase(e.target.value);warn('')}}/></Field>}
-          <Field label="API key"><input ref={key} type="password" placeholder="Paste your API key" autoComplete="off" spellCheck={false} disabled={checking} maxLength={1024}
+          {provider==='compatible'&&<Field label={tr('Base URL')}><input type="url" required placeholder="https://api.example.com/v1" autoComplete="off" spellCheck={false} disabled={checking} value={base} onChange={e=>{setBase(e.target.value);warn('')}}/></Field>}
+          <Field label={tr('API key')}><input ref={key} type="password" placeholder={tr('Paste your API key')} autoComplete="off" spellCheck={false} disabled={checking} maxLength={1024}
             onChange={e=>{warn('');setReady(!!e.target.value.trim())}} required/></Field>
-          <p>We’ll check your model list without sending any mail. Your API provider bills usage separately.</p>
-          <div className="hint-row"><Lock size={16}/>Windows encrypts the key on this device when you connect.</div>
+          <p>{tr('We’ll check your model list without sending any mail. Your API provider bills usage separately.')}</p>
+          <div className="hint-row"><Lock size={16}/>{tr('Windows encrypts the key on this device when you connect.')}</div>
         </form>}
         {(!api||selection)&&<>
           {!reuse&&total>0&&<button className="ai-include" role="checkbox" aria-checked={include} onClick={()=>setInclude(!include)} disabled={waiting}>
-            <SelectBox active={include}/>Include {total} existing {total===1?'message':'messages'} in my local inbox</button>}
-          <div className="hint-row"><ShieldCheck size={16}/><span>Breeze sends the subject and up to 6,000 characters per eligible email to <strong>{destination}</strong>. Attachments and detected sign-in codes stay here. You approve every reply.</span></div>
+            <SelectBox active={include}/>{tr('Include {0} in my local inbox',language()==='en'?total+' existing '+(total===1?'message':'messages'):qty(total,'message'))}</button>}
+          <div className="hint-row"><ShieldCheck size={16}/><span>{beforeProvider}<strong>{destination}</strong>{afterProvider}{language()==='en'?' ':''}{tr('Attachments and detected sign-in codes stay here. You approve every reply.')}</span></div>
         </>}
         {!!notice&&<p ref={alert} className="notice danger-text" role="alert">{notice}</p>}
-        {waiting&&!api&&<p role="status">Finish signing in with ChatGPT in your browser.</p>}
+        {waiting&&!api&&<p role="status">{tr('Finish signing in with ChatGPT in your browser.')}</p>}
       </section>
       <footer className="sheet-foot">
-        {checking||waiting?<><Button tone="quiet" onClick={stop}>Cancel</Button><i/><Button busy>{checking?'Checking key':'Connecting'}</Button></>:
-        <><Button tone="quiet" onClick={selection&&!reuse?reset:exit}><ArrowLeft size={15}/>Back</Button><i/>
+        {checking||waiting?<><Button tone="quiet" onClick={stop}>{tr('Cancel')}</Button><i/><Button busy>{checking?tr('Checking key'):tr('Connecting')}</Button></>:
+        <><Button tone="quiet" onClick={selection&&!reuse?reset:exit}><ArrowLeft size={15}/>{tr('Back')}</Button><i/>
           {blocked?null:!api?<ChatGPTButton run={()=>void connectAI({provider:'chatgpt',returning,includeExisting:include})}/>:
-            selection?<Button tone="main" disabled={!model} onClick={()=>void connectAI({provider,id:selection.id,model,includeExisting:include})}>{reuse?'Save model':previous?'Switch connection':'Connect API key'}</Button>:
-            <Button type="submit" form="verify-key" tone="main" disabled={!ready||provider==='compatible'&&!base.trim()}>Check key<ArrowRight size={15}/></Button>}
+            selection?<Button tone="main" disabled={!model} onClick={()=>void connectAI({provider,id:selection.id,model,includeExisting:include})}>{reuse?tr('Save model'):previous?tr('Switch connection'):tr('Connect API key')}</Button>:
+            <Button type="submit" form="verify-key" tone="main" disabled={!ready||provider==='compatible'&&!base.trim()}>{tr('Check key')}<ArrowRight size={15}/></Button>}
         </>}
       </footer>
     </>}
@@ -218,6 +220,6 @@ export function AISettings(){
 }
 export function AIRow({open}:{open:()=>void}){
   const {account}=useAI()
-  return <button className="setting" onClick={open}><SmartMail size={18} trigger="parent"/><span>AI actions</span>
-    <small>{account.error&&account.provider?'Paused':account.provider?providerNames[account.provider]:'Connect'}</small><ChevronRight size={16}/></button>
+  return <button className="setting" onClick={open}><SmartMail size={18} trigger="parent"/><span>{tr('AI actions')}</span>
+    <small>{account.error&&account.provider?tr('Paused'):account.provider?known(providerNames[account.provider]):tr('Connect')}</small><ChevronRight size={16}/></button>
 }

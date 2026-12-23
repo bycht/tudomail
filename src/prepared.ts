@@ -1,3 +1,4 @@
+import type { Language } from './i18n.ts'
 import type { Letter, Inbox } from './model.ts'
 
 // The model supplies data for a card. Only the client owns interactions and destinations.
@@ -10,7 +11,7 @@ export type PreparedCard = {
   draft:string
   blocks:Piece[]
 }
-export type MailExcerpt = {subject:string,text:string,arrived?:number}
+export type MailExcerpt = {subject:string,text:string,arrived?:number,lang?:Language}
 export type Preparation = {card:PreparedCard|null} | {error:'invalid'|'offline'|'limit'|'login'|'disabled'|'cancelled'|'unavailable'}
 export type APIProvider = 'openai'|'claude'|'compatible'
 export type Provider = 'chatgpt'|APIProvider
@@ -20,7 +21,7 @@ export const providerNames:Record<Provider,string>={
 export type APIInput={provider:APIProvider,key:string,base?:string,replace?:boolean,reuse?:boolean}
 export type APISelection={models:string[],base:string,id:string}
 export type APIResult=APISelection|{error:'focus'|'key'|'offline'|'endpoint'|'models'|'limit'|'cancelled'|'expired'}
-export type Connection=({provider:'chatgpt',returning:boolean}|{provider:APIProvider,id:string,model:string})&{includeExisting:boolean,replace?:boolean}
+export type Connection=({provider:'chatgpt',returning:boolean}|{provider:APIProvider,id:string,model:string})&{includeExisting:boolean,replace?:boolean,lang?:Language}
 export type AccountState = {
   provider?:Provider
   account?:string
@@ -33,7 +34,7 @@ export type AccountState = {
   error?:'denied'|'expired'|'login'|'scope'|'limit'|'storage'|'offline'|'connection'|'unconfirmed'|'unavailable'
 }
 
-const secrets = /验证码|口令|验证代码|动态码|校验码|登录码|重置密码|密钥|助记词|(?:sign[ -]?in|security|login|verification|authentication|access|backup|confirm(?:ation)?|reset|recovery|one[ -]?time|2fa|mfa)[ -]?(?:codes?|pins?|links?|tokens?|passwords?)\b|\b(?:otp|passcode|password|one[ -]?time|api[ -]?key|private key|magic link|seed phrase|bearer\s+\S+)\b|(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|(?:\d[ -]?){13,19}\b/iu
+const secrets = /認証コード|確認コード|セキュリティコード|ワンタイム|暗証番号|パスワード|秘密鍵|ログインコード|認証番号|リカバリーコード|验证码|口令|验证代码|动态码|校验码|登录码|重置密码|密钥|助记词|(?:sign[ -]?in|security|login|verification|authentication|access|backup|confirm(?:ation)?|reset|recovery|one[ -]?time|2fa|mfa)[ -]?(?:codes?|pins?|links?|tokens?|passwords?)\b|\b(?:otp|passcode|password|one[ -]?time|api[ -]?key|private key|magic link|seed phrase|bearer\s+\S+)\b|(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|(?:\d[ -]?){13,19}\b/iu
 const hideContacts = (s:string) => s.replace(/(?:https?:\/\/|www\.|mailto:)\S+/gi,'[link]')
   .replace(/[^\s<>]+/g,word=>word.includes('@')?'[address]':word)
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'')
@@ -44,7 +45,7 @@ export function excerpt(raw:unknown):MailExcerpt|undefined {
   if(!raw || typeof raw!=='object')return
   const {subject,text}=raw as MailExcerpt
   if(typeof text!=='string'||typeof subject!=='string'||subject.length>320||text.length>120_000)return
-  const current=text.split(/(?:\n\s*>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：]|\n-- \r?\n)/im,1)[0]
+  const current=text.split(/(?:\n\s*>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：]|\n差出人[:：]|\n-- \r?\n)/im,1)[0]
   const input={subject:hideContacts(subject).slice(0,300),text:hideContacts(current).slice(0,6000)}
   if(!input.text && !input.subject || secrets.test(subject+'\n'+current))return
   return input
@@ -137,7 +138,7 @@ export function checkCard(raw:unknown,mail:MailExcerpt):Preparation {
   if(code)add('copy','Reference',[code])
   const options=verified(choices)
   const template=draft.trim()
-  const alternative=/\b(?:or|choose|choice|which|prefer|pick|select|either|one of|options?)\b|选|或|还是|哪(?:个|天|一)|二者其一/iu.test(source)
+  const alternative=/\b(?:or|choose|choice|which|prefer|pick|select|either|one of|options?)\b|选|或|还是|哪(?:个|天|一)|二者其一|どちら|いずれ|どれ|または|あるいは|もしくは|を選|から選/iu.test(source)
   const combined=!alternative&&options.length>1&&options.some((v,i)=>{
     const next=options[i+1]
     if(!next)return false

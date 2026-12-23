@@ -1,3 +1,4 @@
+import { translate, type Language } from '../../src/i18n.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -15,7 +16,7 @@ const random=()=>randomBytes(32).toString('base64url')
 const callbackPath='/auth/callback'
 const dynamic='dynamic_agent_client'
 
-async function authorize(open:Open,signal:AbortSignal,host:string,previous?:Registration,consent=false) {
+async function authorize(open:Open,signal:AbortSignal,host:string,previous?:Registration,consent=false,lang:Language='en') {
   const state=random(),nonce=random(),verifier=random()
   const server=createServer({requestTimeout:10_000,headersTimeout:8_000,keepAliveTimeout:1_000})
   const {promise,resolve,reject}=Promise.withResolvers<{code:string,client:string}>()
@@ -47,16 +48,16 @@ async function authorize(open:Open,signal:AbortSignal,host:string,previous?:Regi
       }).end(text)
       if(req.method!=='GET'||req.headers.host!==base||!req.url?.startsWith(callbackPath+'?'))return end(404,'Not found')
       const args=new URLSearchParams(req.url.slice(callbackPath.length+1))
-      if(args.getAll('state').length!==1||args.get('state')!==state)return end(400,'This sign-in link is not valid.')
+      if(args.getAll('state').length!==1||args.get('state')!==state)return end(400,translate(lang,'This sign-in link is not valid.'))
       const code=args.get('code')
       const client=args.get('client_id')??previous?.client
       if(args.has('error')||!code||args.getAll('code').length!==1||!client||client===dynamic||
         args.getAll('client_id').length>1||client.length>512||previous&&client!==previous.client) {
-        end(400,'Sign-in was not completed. Return to Breeze Mail.')
+        end(400,translate(lang,'Sign-in was not completed. Return to Breeze Mail.'))
         reject(args.get('error')==='access_denied'?new Denied():new AIError('connection'))
         return
       }
-      end(200,'You can close this tab and return to Breeze Mail to finish connecting.')
+      end(200,translate(lang,'You can close this tab and return to Breeze Mail to finish connecting.'))
       resolve({code,client})
     })
     signal.throwIfAborted()
@@ -84,8 +85,8 @@ function parseGrant(json:Record<string,unknown>,prior?:Grant):Grant {
     throw new AIError('login')
   return {access,refresh,scopes,expires:Date.now()+1000*seconds}
 }
-export async function signIn(http:Transport,open:Open,signal:AbortSignal,host:string,previous?:Registration,consent=false){
-  const {code,client,redirect,verifier,nonce}=await authorize(open,signal,host,previous,consent)
+export async function signIn(http:Transport,open:Open,signal:AbortSignal,host:string,previous?:Registration,consent=false,lang:Language='en'){
+  const {code,client,redirect,verifier,nonce}=await authorize(open,signal,host,previous,consent,lang)
   const json=await tokenRequest(http,signal,{
     grant_type:'authorization_code',client_id:client,code,code_verifier:verifier,redirect_uri:redirect,
   })

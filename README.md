@@ -25,6 +25,12 @@ The first launch opens Alex’s demo inbox. Select the account in the lower left
 
 The greeting follows your device clock. Click the icon beside your name to switch between light and dark modes, or choose **System** in **Settings → Appearance**.
 
+## Language
+
+Open [**Settings → Language**](./release/previews/language.png) or press **Ctrl+,** and choose **English**, **简体中文** or **日本語**. English is the default. Both inboxes use your selection immediately. It is remembered on this device. [Chinese preview](./release/previews/zh-CN.png) · [Japanese preview](./release/previews/ja.png)
+
+Built-in examples, dates and controls follow the selected language. Imported messages, draft text and saved AI titles stay as they were. New AI requests ask for headings in the selected language and replies in the source language. Switching languages never triggers a new request.
+
 ## Connect AI on Windows
 
 Open **Settings → AI actions** once. Choose a connection and decide whether to include eligible messages already in your local inbox. Existing mail is excluded by default. New mail starts processing when you save it to your local inbox.
@@ -72,7 +78,7 @@ Use a provider-issued app password or authorization code on a personal device wi
 
 ### What happens on this device
 
-- Local rules find requests, codes, offers and newsletters in English and Chinese. If the suggested action is wrong, change the message type in the original. You can use all local rules with AI disconnected.
+- Local rules find requests, codes, offers and newsletters in English, Simplified Chinese and Japanese. If the suggested action is wrong, change the message type in the original. You can use all local rules with AI disconnected.
 - The reader displays plain text and blocks remote images. It keeps up to 120,000 characters of body text, message metadata and attachment names. Keep your original messages and attachments.
 - Demo send, apply and unsubscribe actions are simulations. For real messages, review the destination first. Your default mail app completes sending. Provider sites handle applications and unsubscribe requests. Marking an action done affects your local copy.
 - **Auto-archive** moves selected newsletters and future imports from the same list into Archive. Removing a rule from Settings leaves older messages in Archive. The original mailbox is unchanged.

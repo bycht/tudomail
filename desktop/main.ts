@@ -7,10 +7,14 @@ import { createAssistant } from './ai/service.ts'
 import { vault } from './ai/vault.ts'
 import {MailError,requestPreview} from '../server/imap.ts'
 import {origin,assetPath,policy,externalUrl,mailto,restoreWindow} from './policy.ts'
+import {language, setLanguage, tr, validLanguage} from '../src/i18n.ts'
 import type {PreviewResult} from './bridge.ts'
 
 app.setName('Breeze Mail')
-app.commandLine.appendSwitch('lang','en-US')
+// Use the last selected language for native Chromium controls on startup.
+const windowState=join(app.getPath('userData'),'window.json')
+try {setLanguage(validLanguage(JSON.parse(readFileSync(windowState,'utf8')).lang))} catch { /* first launch */ }
+app.commandLine.appendSwitch('lang',language()==='en'?'en-US':language())
 app.setAppUserModelId('app.breezemail.desktop')
 app.enableSandbox()
 protocol.registerSchemesAsPrivileged([{scheme:'breeze',privileges:{
@@ -39,6 +43,13 @@ async function handoff(e:IpcMainInvokeEvent,uri?:string){
   if(!trusted(e) || !uri || !main?.isFocused())return false
   try {await shell.openExternal(uri);return true} catch {return false}
 }
+function rememberWindow(win:BrowserWindow){
+  if(win.isDestroyed()||win.isMinimized())return
+  try{
+    writeFileSync(windowState,JSON.stringify({...win.getNormalBounds(),maximized:win.isMaximized(),lang:language()}))
+  }catch{ /* Window preferences are optional. */ }
+}
+
 async function setupBridge(){
   ai=await createAssistant(vault(),url=>shell.openExternal(url))
   const focused=(e:IpcMainInvokeEvent)=>trusted(e)&&main?.isFocused()
@@ -55,8 +66,13 @@ async function setupBridge(){
   ipcMain.handle('breeze:ai:resume',e=>focused(e)?ai.resume():trusted(e)?{...ai.status(),error:'connection'}:{})
   ipcMain.on('breeze:ai:cancel',e=>{if(trusted(e))ai.cancel()})
   ipcMain.handle('breeze:ai:prepare',(e,input)=>trusted(e)?ai.prepare(input):{error:'disabled'})
-  ipcMain.on('breeze:theme',(e,theme)=>{
+  ipcMain.on('breeze:theme',(e,theme,locale)=>{
     if(trusted(e) && (theme==='light'||theme==='dark')){
+      const next=validLanguage(locale)
+      if(next!==language()){
+        setLanguage(next)
+        rememberWindow(main!)
+      }
       main!.setTitleBarOverlay(controls(theme==='dark'))
       main!.setBackgroundColor(theme==='dark'?'#141C26':'#FFFFFF')
     }
@@ -97,10 +113,9 @@ function setupProtocol(){
 }
 
 function createWindow(){
-  const file=join(app.getPath('userData'),'window.json')
   const area=screen.getPrimaryDisplay().workArea
   let state:ReturnType<typeof restoreWindow>
-  try {state=restoreWindow(JSON.parse(readFileSync(file,'utf8')),screen.getAllDisplays().map(d=>d.workArea))} catch {}
+  try {state=restoreWindow(JSON.parse(readFileSync(windowState,'utf8')),screen.getAllDisplays().map(d=>d.workArea))} catch {}
   const win=main=new BrowserWindow({
     title:'Breeze Mail',show:false,backgroundColor:'#F7F9FC',
     x:state?.x,y:state?.y,width:state?.width??Math.min(1340,Math.max(960,area.width-92)),
@@ -121,17 +136,14 @@ function createWindow(){
     const items: MenuItemConstructorOptions[] = []
     const flags=params.editFlags
     if(params.isEditable){
-      items.push({role:'undo',enabled:flags.canUndo},{role:'redo',enabled:flags.canRedo},{type:'separator'},
-        {role:'cut',enabled:flags.canCut},{role:'copy',enabled:flags.canCopy},{role:'paste',enabled:flags.canPaste},
-        {type:'separator'},{role:'selectAll',enabled:flags.canSelectAll})
-    }else if(params.selectionText)items.push({role:'copy'})
+      items.push({role:'undo',label:tr('Undo'),enabled:flags.canUndo},{role:'redo',label:tr('Redo'),enabled:flags.canRedo},{type:'separator'},
+        {role:'cut',label:tr('Cut'),enabled:flags.canCut},{role:'copy',label:tr('Copy'),enabled:flags.canCopy},{role:'paste',label:tr('Paste'),enabled:flags.canPaste},
+        {type:'separator'},{role:'selectAll',label:tr('Select all'),enabled:flags.canSelectAll})
+    }else if(params.selectionText)items.push({role:'copy',label:tr('Copy')})
     if(items.length)Menu.buildFromTemplate(items).popup({window:win})
   })
   win.once('ready-to-show',()=>{if(state?.maximized)win.maximize();win.show()})
-  function rememberBounds(){
-    if(win.isDestroyed()||win.isMinimized())return
-    try{writeFileSync(file,JSON.stringify({...win.getNormalBounds(),maximized:win.isMaximized()}))}catch{}
-  }
+  const rememberBounds=()=>rememberWindow(win)
   win.once('show',rememberBounds)
   win.on('resized',rememberBounds)
   win.on('moved',rememberBounds)
@@ -152,7 +164,7 @@ else {
     await setupBridge()
     return createWindow()
   }).catch(()=>{
-    dialog.showErrorBox('Breeze Mail','Unable to open the app. Please reinstall Breeze Mail and try again.')
+    dialog.showErrorBox('Breeze Mail',tr('Unable to open the app. Please reinstall Breeze Mail and try again.'))
     app.quit()
   })
 }

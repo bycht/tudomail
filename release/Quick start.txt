@@ -1,7 +1,10 @@
-Breeze Mail 1.2 · Windows
+Breeze Mail 1.3 · Windows
 
 Open Breeze Mail from Windows. You can also run Breeze Mail.exe in the
 extracted app folder. Keep the files in that folder together.
+
+Open Settings > Language to choose English, 简体中文 or 日本語.
+The change takes effect immediately and stays on this device.
 
 The demo inbox opens first. Try replying to Mia, copying the GitHub
 code or reviewing your subscriptions. Demo actions stay on this device.

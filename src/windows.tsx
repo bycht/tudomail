@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { useState, useEffect } from 'react'
 import { useView, useInbox } from './store.ts'
 import { FocusView } from './today.tsx'
@@ -42,6 +43,6 @@ export function Windows(){
     case 'import':return <ImportDialog files={current.files}/>
     case 'focus':return <FocusView start={current.id} order={current.order}/>
     case 'compose':return <Compose draft={current.draft} key={current.draft.id}/>
-    case 'navigation':return <Sheet title="Main menu" kind="nav-sheet"><Sidebar drawer/></Sheet>
+    case 'navigation':return <Sheet title={tr('Main menu')} kind="nav-sheet"><Sidebar drawer/></Sheet>
   }
 }

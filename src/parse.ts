@@ -55,18 +55,18 @@ export function fromHtml(html: string) {
   })
   parser.end(html)
   return { text:text.join('').replace(/[^\S\n]+/g,' ').replace(/\n\s*\n/g,'\n\n').trim(),
-    unsub:links.find(u=>/取消订阅|退订|unsubscribe/i.test(u.label))?.url,
-    external:links.find(u=>/申请|报名|领取|apply|claim/i.test(u.label))?.url }
+    unsub:links.find(u=>/取消订阅|退订|配信停止|購読解除|登録解除|unsubscribe/i.test(u.label))?.url,
+    external:links.find(u=>/申请|报名|领取|申請|申し込|応募|apply|claim/i.test(u.label))?.url }
 }
 
-const keyword = /验证码|动态码|验证代码|校验码|动态口令|一次性密码|登录码|one[- ]time (?:password|code|passcode)|verif(?:y|ication) code|security code|sign[- ]in code|login code|\bOTP\b/i
+const keyword = /認証コード|確認コード|セキュリティコード|ワンタイム(?:パスワード|コード)|ログインコード|認証番号|验证码|动态码|验证代码|校验码|动态口令|一次性密码|登录码|one[- ]time (?:password|code|passcode)|verif(?:y|ication) code|security code|sign[- ]in code|login code|\bOTP\b/i
 export function getCode(input:string) {
-  const text=strip(input).replace(/https?:\/\/\S+/gi,' ')
+  const text=strip(input).replace(/[０-９]/g,c=>String(c.charCodeAt(0)-0xff10)).replace(/https?:\/\/\S+/gi,' ')
   const key = keyword.exec(text)
   if(!key) return
-  const pattern=/(?<![A-Za-z\d])(\d{3}[- ]\d{3}|\d{4,8})(?![A-Za-z\d]|[ \t]*(?:分钟|秒|年|月|日|小时|元|美元|hours?|minutes?|seconds?|[-/]\d{1,2}[-/]))/gi
+  const pattern=/(?<![A-Za-z\d])(\d{3}[- ]\d{3}|\d{4,8})(?![A-Za-z\d]|[ \t]*(?:分钟|分|秒|年|月|日|小时|時間|円|元|美元|hours?|minutes?|seconds?|[-/]\d{1,2}[-/]))/gi
   const tail=text.slice(key.index+key[0].length,key.index+key[0].length+50)
-  const first=[...tail.matchAll(pattern)].find(m=>!/(?:订单(?:号)?|工单号|编号|热线|电话|尾号|order(?: id)?|ticket|phone)\s*[:：#]?\s*$/i.test(tail.slice(0,m.index)))?.[1]
+  const first=[...tail.matchAll(pattern)].find(m=>!/(?:注文番号|受付番号|電話番号|订单(?:号)?|工单号|编号|热线|电话|尾号|order(?: id)?|ticket|phone)\s*[:：#]?\s*$/i.test(tail.slice(0,m.index)))?.[1]
   const head=text.slice(Math.max(0,key.index-50),key.index)
   const last=[...head.matchAll(new RegExp(pattern.source,'ig'))].at(-1)?.[1]
   return (first||last)?.replace(/[- ]/g,'')
@@ -79,32 +79,32 @@ function fingerprint(input:string) {
   }
   return 'local-'+(first>>>0).toString(36)+(second>>>0).toString(36)
 }
-const newsletter=/取消订阅|退订|不再订阅|unsubscribe|newsletter|订阅周报|邮件订阅/i
+const newsletter=/配信停止|配信解除|購読解除|メールマガジン|メルマガ|ニュースレター|取消订阅|退订|不再订阅|unsubscribe|newsletter|订阅周报|邮件订阅/i
 const receipt=/已(?:经)?(?:成功)?(?:提交|受理|获批|通过|批准|拒绝|发放|到账|激活|开通|领取|用完|收到.{0,8}申请)|申请(?:成功|失败|结果|进度|回执|已结束)|(?:申请|额度).{0,10}(?:审核中|审批中|被拒|已截止|已过期)|application.{0,20}(?:submitted|received|approved|denied|pending|unsuccessful)|credits? (?:have been |were )?(?:added|granted|applied|used)/i
-const noResponse=/请勿(?:直接)?回复|无须回复|无需回复|不(?:需要|必|用)回复|请不要(?:直接)?回复|do not reply|no (?:response|reply|action) (?:is )?(?:needed|required)/i
+const noResponse=/返信(?:は|の必要は)?(?:不要|できません|必要ありません|ありません)|送信専用|返信しないで|请勿(?:直接)?回复|无须回复|无需回复|不(?:需要|必|用)回复|请不要(?:直接)?回复|do not reply|no (?:response|reply|action) (?:is )?(?:needed|required)/i
 const amount=/(?:\d[\d,.]*\s*(?:美金|美元|元|[kKmM]?\s*tokens?|积分|额度|次|GB|credits?|USD)|[¥￥$€]\s*[\d,.]+)/i
-const timeOrPlace=/截止|截至|之前|有效期|前(?:申请|提交|领取|回复)|(?:\d{1,2}月\d{1,2}日)|(?:[今明后]天|周[一二三四五六日天]|星期[一二三四五六日天]|下午|上午|晚上|\d{1,2}:\d{2})|会议室|地点|deadline|until|expires|before|tomorrow|today|\b(?:due|apply|submit|respond|reply) by\b|\b\d{1,2}\s?(?:am|pm)\b|\b(?:room|location)\b|(?:mon|tues|wednes|thurs|fri|satur|sun)day/i
+const timeOrPlace=/会議室|場所|締切|期限|午[前後]|時半|時\d+分|截止|截至|之前|有效期|前(?:申请|提交|领取|回复)|(?:\d{1,2}月\d{1,2}日)|(?:[今明后]天|周[一二三四五六日天]|星期[一二三四五六日天]|下午|上午|晚上|\d{1,2}:\d{2})|会议室|地点|deadline|until|expires|before|tomorrow|today|\b(?:due|apply|submit|respond|reply) by\b|\b\d{1,2}\s?(?:am|pm)\b|\b(?:room|location)\b|(?:mon|tues|wednes|thurs|fri|satur|sun)day/i
 function durationMs(text:string){
-  const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分钟|小时|秒钟?|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
+  const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分钟|小时|秒钟?|時間|分|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
   for(const m of candidates){
     const near=text.slice(Math.max(0,m.index-22),m.index+m[0].length+18)
-    if (!/有效|过期|失效|(?:秒钟?|分钟|小时)内|expire|valid|within/i.test(near)) continue
-    const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小时|hour)/i.test(m[2])?60*minute:minute
+    if (!/有效|有効|以内|期限|过期|失效|(?:秒钟?|分钟|小时)内|expire|valid|within/i.test(near)) continue
+    const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小时|時間|hour)/i.test(m[2])?60*minute:minute
     return Number(m[1])*unit
   }
 }
 function concise(s:string){
   return s.replace(/^(?:(?:hi|hello|hey)(?: [\p{L}'-]{1,30}){0,2}|你好|您好|大家好|各位好|早上好)[！!，,：:]\s*/iu,'').trim() || s
 }
-const offer=/申请.{0,28}(?:额度|试用|资格|试点|内测|名额|福利)|(?:额度|试用|福利|名额|资格|内测|补贴).{0,30}(?:申请|领取|开放)|立即申请|claim (?:your|free)|apply.{0,32}(?:access|credits?|trial|beta)|(?:credits?|trial|beta).{0,30}apply now/i
-const ask=/(?:请(?:问|你|您|在|确认|回复|提供|查看|帮忙|查收后|尽快|于|安排|反馈|审核|告知|把|将|发|审阅)|是否|能否|方便|有空|可否|需要你|麻烦|期待.{0,7}回复|请回信|can you|would you|could you|please (?:reply|confirm|review|send|let me know)|let me know|[?？])/i
+const offer=/(?:クレジット|ベータ版|無料体験).{0,25}(?:を申請|に申し込|に応募)|申请.{0,28}(?:额度|试用|资格|试点|内测|名额|福利)|(?:额度|试用|福利|名额|资格|内测|补贴).{0,30}(?:申请|领取|开放)|立即申请|claim (?:your|free)|apply.{0,32}(?:access|credits?|trial|beta)|(?:credits?|trial|beta).{0,30}apply now/i
+const ask=/(?:ご(?:確認|返信|回答|連絡|検討)(?:を)?(?:お願い|いただ|ください|下さい)|お知らせください|いただけますか|お願いします|请(?:问|你|您|在|确认|回复|提供|查看|帮忙|查收后|尽快|于|安排|反馈|审核|告知|把|将|发|审阅)|是否|能否|方便|有空|可否|需要你|麻烦|期待.{0,7}回复|请回信|can you|would you|could you|please (?:reply|confirm|review|send|let me know)|let me know|[?？])/i
 export function analyze(raw:Incoming, now=Date.now()):Letter {
   const text=strip(raw.text).slice(0,120_000)
   const subject=tidy(raw.subject||'').slice(0,320)
   const address=tidy(raw.address||'').slice(0,260)
   const from=tidy(raw.from||address.split('@')[0]||'Pasted message').slice(0,120)
   if (!text && !subject) throw new Error('No readable subject or message body found.')
-  const clean=text.split(/(?:\n>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：])/im)[0]
+  const clean=text.split(/(?:\n>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：]|\n差出人[:：])/im)[0]
   const full=subject+'\n'+clean
   const relevant=full.replace(/https?:\/\/\S+/gi,' ').slice(0,18_000)
   const code=getCode(full)
@@ -137,7 +137,7 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
     kind==='offer' ? safeUrl(raw.external)||safeUrl(url.find(s=>/apply|claim|trial|credit/i.test(s))) : undefined
   return {
     id:fingerprint(raw.messageId ? address+':'+raw.messageId : JSON.stringify([from,address,subject,text,raw.time,raw.listId,raw.unsub,raw.external,raw.files,raw.replyTo])),
-    from,address,subject:subject||tidy(text).slice(0,58)||'(No subject)',text,kind,
+    from,...(!raw.from&&!address?{fallbackSender:true}:{}),address,subject:subject||tidy(text).slice(0,58)||'(No subject)',text,kind,
     action:line?concise(line).slice(0,148):undefined,extra:context?concise(context):undefined,
     code,expires, link,listId:raw.listId?tidy(raw.listId).slice(0,400):undefined,files:raw.files, time:when,
     replyTo:raw.replyTo && isAddress(raw.replyTo)?raw.replyTo:undefined, folder:'inbox',

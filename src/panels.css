@@ -305,3 +305,13 @@
   .custom-field>span{font-size:12px}
   .custom-field{min-width:176px}
 }
+
+.language-setting .languages{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;gap:0;margin:7px 0;border-radius:10px}
+.languages::before{content:'';position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px)/3);background:var(--raised);box-shadow:0 1px 5px #233f6d14,0 1px 2px #2132550c;border-radius:8px;transition:transform .22s cubic-bezier(.23,1,.32,1);z-index:-1}
+.languages:has(button:nth-child(2)[aria-pressed=true])::before{transform:translateX(100%)}
+.languages:has(button:last-child[aria-pressed=true])::before{transform:translateX(200%)}
+.languages button,.languages button[aria-pressed=true]{box-shadow:none;background:none;font-size:12.5px;font-weight:520;min-width:0;padding:6px 11px;line-height:1.4;white-space:nowrap}
+.languages button[aria-pressed=true]{color:var(--ink)}
+@media(hover:hover){.languages button:not([aria-pressed=true]):hover{color:var(--blue)}}
+@media(max-width:520px){.languages button{padding-inline:7px}}
+@media(max-width:375px){.language-setting,.setting:has(.themes){flex-wrap:wrap;gap:2px;padding-block:5px}.language-setting .languages,.setting .themes{margin:2px 0;max-width:100%}}

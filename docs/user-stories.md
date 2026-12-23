@@ -81,10 +81,20 @@ An email offers me several times. Another lists the documents I need to bring. I
 - When I correct a card, archive a message or start a draft, a delayed model result must respect my work. I can undo a correction.
 - Existing cards and drafts remain usable after I disconnect. Only my decisions trigger external actions.
 
+## 07 · Use my preferred language
+
+As a reader who works across languages, I want to switch the interface without starting over or changing my mail.
+
+- In Settings, English, 简体中文 and 日本語 each appear in their own language. Selecting one updates the open window and keeps my current view.
+- The setting stays on this device across restarts and applies to both inboxes. Existing accounts start in English.
+- Dates, action labels, sample mail, keyboard shortcuts and connection messages use the selected language. Imported mail, saved replies and checked items stay intact.
+- New AI requests ask for a title in the selected language and a reply in the language of the original message. A language change never resubmits mail or spends additional credits.
+
 ## What to check in a usability session
 
 | Task | Observable outcome |
 | --- | --- |
+| Change language | The user can switch languages, find the same draft after restarting, and switch back. |
 | Connect AI | The user can identify who pays for requests before granting access. |
 | Review new cards | Options are ready on arrival and no further inference is needed to edit a reply. |
 | Reply | The user understands the request and controls the final send. |

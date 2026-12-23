@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { useState, useEffect, useRef } from 'react'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { MotionConfig, useReducedMotion } from 'motion/react'
@@ -20,7 +21,7 @@ import './desktop.css'
 export function App(){
   const {section,overlay,editing,saved}=useView()
   const [scrolled,setScrolled]=useState(false)
-  const {theme,motion,folded}=useData()
+  const {theme,motion,folded,lang}=useData()
   const reduce=useReducedMotion()
   const [dark,setDark]=useState(window.matchMedia('(prefers-color-scheme:dark)').matches)
   const [drag,setDrag]=useState(false)
@@ -49,12 +50,12 @@ export function App(){
     return ()=>query.removeEventListener('change',update)
   },[])
   useEffect(()=>{
-    document.title='Breeze Mail · '+sections[section]
+    document.title='Breeze Mail · '+tr(sections[section])
     document.documentElement.dataset.theme=effective
-    window.breeze?.theme(effective)
+    window.breeze?.theme(effective,lang)
     document.documentElement.dataset.motion=motion?'on':'off'
     document.querySelector('meta[name=theme-color]')?.setAttribute('content',effective==='dark'?'#151c27':'#f7f9fc')
-  },[section,effective,motion])
+  },[section,effective,motion,lang])
   useEffect(()=>{
     const tick=()=>view({now:Date.now()})
     const timer=setInterval(tick,10_000)
@@ -94,11 +95,11 @@ export function App(){
   },[])
   useEffect(()=>{
     function enter(ev:DragEvent){
-      if(!ev.dataTransfer?.types.includes('Files')) return
+      if(!ev.dataTransfer?.types.includes(tr('Files'))) return
       ev.preventDefault()
       if(!overlay) {dragLevel.current++;setDrag(true)}
     }
-    function over(ev:DragEvent){if(ev.dataTransfer?.types.includes('Files'))ev.preventDefault()}
+    function over(ev:DragEvent){if(ev.dataTransfer?.types.includes(tr('Files')))ev.preventDefault()}
     function leave(){if(--dragLevel.current<=0){dragLevel.current=0;setDrag(false)}}
     function drop(ev:DragEvent){
       if(!ev.dataTransfer?.files.length)return
@@ -120,14 +121,14 @@ export function App(){
         {window.breeze&&<div className="drag-handle" data-scrolled={scrolled} aria-hidden="true"/>}
         <Sidebar/>
         <main className="workspace" tabIndex={-1} onScroll={e=>setScrolled(e.currentTarget.scrollTop>4)}>
-          {!saved&&<p role="alert" className="storage-notice">Local storage is unavailable. Changes may be lost when you close the app.</p>}
+          {!saved&&<p role="alert" className="storage-notice">{tr('Local storage is unavailable. Changes may be lost when you close the app.')}</p>}
           {section==='today'?<Today dark={effective==='dark'}/>:<OtherViews key={section}/>}
         </main>
         <MobileNav/>
       </div>
       <Windows/>
-      {drag&&<div className="file-cover">Drop to preview messages</div>}
-      <Toaster position="bottom-center" theme={effective} visibleToasts={2} mobileOffset={{bottom:'calc(78px + env(safe-area-inset-bottom))'}} duration={3800}
+      {drag&&<div className="file-cover">{tr('Drop to preview messages')}</div>}
+      <Toaster containerAriaLabel={tr('Notifications')} position="bottom-center" theme={effective} visibleToasts={2} mobileOffset={{bottom:'calc(78px + env(safe-area-inset-bottom))'}} duration={3800}
         icons={{success:<Check size={18}/>,error:<CircleAlert size={18}/>,info:<Info size={18}/>}}/>
     </Tooltip.Provider>
     </IconMotion>
