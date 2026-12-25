@@ -1,18 +1,31 @@
 import type { Language } from './i18n.ts'
 import type { Letter, Inbox } from './model.ts'
+import { latestText } from './brief.ts'
+import {actionsSchema,linkPattern,selectActions,textValue,type MailAction} from './mailActions.ts'
+import {hasSensitiveContent} from './localCodes.ts'
+import {viewSource,type LiveView} from './live/program.ts'
+import {canDesign} from './actionPolicy.ts'
 
-// The model supplies data for a card. Only the client owns interactions and destinations.
-export type PieceKind = 'choices' | 'checklist' | 'change' | 'copy'
+// A native card can combine multiple native pieces. Only the explicit
+// designer response can carry a program.
+export type PieceKind = 'choices' | 'checklist' | 'change' | 'copy' | 'fields' | 'comparison' | 'timeline' | 'deadline'
 export type Piece = { type:PieceKind, label:string, items:{value:string,reply:string}[] }
 export type PreparedCard = {
-  action:'reply'|'complete'
+  action:'reply'|'complete'|'review'
   title:string
+  lead?:string
+  /** 1-based index in Letter.tools, 0 for the built-in action. Absent on older cards. */
+  primary?:number
   detail:string
   draft:string
   blocks:Piece[]
+  provisional?:true
 }
-export type MailExcerpt = {subject:string,text:string,arrived?:number,lang?:Language}
-export type Preparation = {card:PreparedCard|null} | {error:'invalid'|'offline'|'limit'|'login'|'disabled'|'cancelled'|'unavailable'}
+export type MailExcerpt = {subject:string,text:string,arrived?:number,sentAt?:number,lang?:Language,goal?:string,retryView?:true|'click'|'input'}
+export type Preparation = {card:PreparedCard|null,summary?:string,tools?:MailAction[],live?:LiveView} | {error:'invalid'|'offline'|'limit'|'login'|'disabled'|'cancelled'|'unavailable'}
+// One inference target. Older provider names are kept so existing connections
+// can be displayed and explicitly replaced or disconnected without using them.
+export const ASTRA_MODEL='gpt-6.3-astra'
 export type APIProvider = 'openai'|'claude'|'compatible'
 export type Provider = 'chatgpt'|APIProvider
 export const providerNames:Record<Provider,string>={
@@ -31,134 +44,135 @@ export type AccountState = {
   returning?:string
   welcome?:boolean
   revokeWarning?:boolean
-  error?:'denied'|'expired'|'login'|'scope'|'limit'|'storage'|'offline'|'connection'|'unconfirmed'|'unavailable'
+  error?:'denied'|'expired'|'login'|'scope'|'limit'|'storage'|'offline'|'connection'|'unconfirmed'|'unavailable'|'blocked'|'policy'|'catalog'|'legacy'
 }
 
-const secrets = /認証コード|確認コード|セキュリティコード|ワンタイム|暗証番号|パスワード|秘密鍵|ログインコード|認証番号|リカバリーコード|验证码|口令|验证代码|动态码|校验码|登录码|重置密码|密钥|助记词|(?:sign[ -]?in|security|login|verification|authentication|access|backup|confirm(?:ation)?|reset|recovery|one[ -]?time|2fa|mfa)[ -]?(?:codes?|pins?|links?|tokens?|passwords?)\b|\b(?:otp|passcode|password|one[ -]?time|api[ -]?key|private key|magic link|seed phrase|bearer\s+\S+)\b|(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|(?:\d[ -]?){13,19}\b/iu
-const hideContacts = (s:string) => s.replace(/(?:https?:\/\/|www\.|mailto:)\S+/gi,'[link]')
+const secrets = /ワンタイム|暗証番号|パスワード|秘密鍵|リカバリーコード|口令|密[码碼]|密[钥鑰]|私[钥鑰]|助[记記][词詞]|(?:sign[ -]?in|security|login|verification|authentication|access|backup|confirm(?:ation)?|reset|recovery|one[ -]?time|2fa|mfa)[ -]?(?:codes?|pins?|links?|tokens?|passwords?)\b|\b(?:otp|passcode|password|one[ -]?time|api[ -]?key|private key|magic link|seed phrase|bearer\s+\S+)\b|(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|(?:\d[ -]?){13,19}\b/iu
+function protectedInput(text:string){
+  return hasSensitiveContent(text,secrets)
+}
+const hideContacts = (s:string) => s.replace(linkPattern,'[link]')
   .replace(/[^\s<>]+/g,word=>word.includes('@')?'[address]':word)
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'')
   .trim()
+
+// A mention of a password change in a newsletter is ordinary mail. Reserve
+// local handling for codes and actual credential material.
+const keyBlock=/-----BEGIN (?:\w+ )?PRIVATE KEY-----/iu
+const credential=/(?:(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}|\bbearer\s+\S{12,}|(?:password|api[ -]?key|密[码碼]|密[钥鑰]|パスワード)\s*(?::|：|=|is\b|[是为為])\s*(?!\[hidden\])\S{4,})/giu
 
 // Build a fresh allowlisted payload on both sides of IPC. Never forward the Letter object.
 export function excerpt(raw:unknown):MailExcerpt|undefined {
   if(!raw || typeof raw!=='object')return
   const {subject,text}=raw as MailExcerpt
   if(typeof text!=='string'||typeof subject!=='string'||subject.length>320||text.length>120_000)return
-  const current=text.split(/(?:\n\s*>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：]|\n差出人[:：]|\n-- \r?\n)/im,1)[0]
-  const input={subject:hideContacts(subject).slice(0,300),text:hideContacts(current).slice(0,6000)}
-  if(!input.text && !input.subject || secrets.test(subject+'\n'+current))return
+  const current=latestText(text)
+  // Redact a long identifier in place instead of excluding the entire message.
+  const mask=(s:string)=>hideContacts(s).replace(credential,'[hidden]').replace(/(?:\d[ -]?){12,18}\d\b/g,'[number]')
+  const input={subject:mask(subject).slice(0,300),text:mask(current).slice(0,6000)}
+  if(!input.text&&!input.subject||input.text==='[number]')return
+  if(hasSensitiveContent(input.subject+'\n'+input.text,keyBlock))return
   return input
 }
 
 export function eligible(l:Letter,box:Inbox) {
-  return l.folder==='inbox' && (l.kind==='read'||l.kind==='reply') && !l.reviewed && !l.plan &&
-    !l.result && !l.later && !l.code && !box.drafts.some(d=>d.parent===l.id) && !!excerpt(l)
+  // Local classifications are instant fallbacks. An acknowledgement or a
+  // subscription can still contain a task, so only a finished decision wins.
+  return l.folder==='inbox'&&l.kind!=='otp'&&l.kind!=='action'&&!l.code&&!l.reviewed&&
+    (!l.plan||l.plan.provisional===true)&&!l.live&&!l.result&&!l.later&&!box.drafts.some(d=>d.parent===l.id)&&!!excerpt(l)
+}
+
+// Only a deliberate request in the reader can add a goal. No state, prior
+// programs, attachments, recipient lists or draft text go to the provider.
+export function viewGoal(raw:unknown){
+  if(typeof raw!=='string'||raw.length>600||protectedInput(raw))return
+  const goal=hideContacts(raw)
+  return goal&&goal===raw.trim()?goal:undefined
 }
 
 const string={type:'string'}
 const list={type:'array',items:string}
+export const todayFields={title:string,lead:string,primary:{type:'integer'}}
 const fields={
-  action:{type:'string',enum:['reply','complete','none']},title:string,facts:list,choices:list,
-  checklist:list,change:list,reference:string,draft:string,
+  action:{type:'string',enum:['reply','complete','review','none']},summary:string,facts:list,choices:list,
+  checklist:list,change:list,reference:string,draft:string,replyFields:list,comparison:list,timeline:list,deadline:string,tools:actionsSchema,...todayFields,
 }
 export const cardSchema={type:'object',properties:fields,required:Object.keys(fields),additionalProperties:false}
-const defaults={facts:[],choices:[],checklist:[],change:[],reference:'',draft:''}
+export const viewSchema={type:'object',properties:{ui:string},required:['ui'],additionalProperties:false}
 const invalid={error:'invalid'} as const
-const compact=(s:string)=>s.trim().replace(/\s+/g,' ')
-
-function plain(v:unknown,max:number):v is string {
-  return typeof v==='string' && v.length<=max &&
-    !/[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]|(?:\b\w+:\/\/|www\.|mailto:|javascript:|data:|@\w|\[(?:address|link)\])/i.test(v)
-}
-function strings(v:unknown,max:number,size:number):v is string[]{
-  return Array.isArray(v)&&v.length<=max&&v.every(item=>plain(item,size))
-}
-// A quoted "1 PM" cannot be cut out of "11 PM". Words in unspaced languages
-// can still be matched as written. A copy action additionally needs an identifier.
-function quoted(source:string,value:string){
-  if(!value)return false
-  let at=source.indexOf(value)
-  while(at>=0){
-    const left=source[at-1]||'',right=source[at+value.length]||''
-    if(!(/[a-z0-9]/i.test(left)&&/^[a-z0-9]/i.test(value))&&
-      !(/[a-z0-9]/i.test(right)&&/[a-z0-9]$/i.test(value)))return true
-    at=source.indexOf(value,at+1)
-  }
-  return false
+const clean=(v:unknown)=>textValue(v)
+function listOf(value:unknown):string[]{
+  return Array.isArray(value)?[...new Set(value.map(clean).filter(Boolean))]:[]
 }
 
-function qualifyChoice(source:string,value:string) {
-  if(!/^\d{1,2}(?::\d{2}|\s?[ap]m)/i.test(value))return value
-  const at=source.indexOf(value)
-  if(at<0||source.indexOf(value,at+1)>=0)return value
-  // Keep "Tuesday at 9:30" together when several days are proposed.
-  const day=source.slice(0,at).match(/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\s+at)?\s+$/i)?.[0]
-  return day?day+value:value
+export function fieldReply(labels:string[],values:string[]){
+  if(labels.length<2||values.length!==labels.length||new Set(labels).size!==labels.length)return
+  if(!values.every(v=>v.trim()&&v.length<=140&&!/[\x00-\x1f\x7f<>]/.test(v))||
+    !labels.every(v=>v.trim()&&!/[\x00-\x1f\x7f<>]/.test(v)))return
+  return labels.map((label,i)=>label+(/[\u3040-\u30ff\u3400-\u9fff]/u.test(label)?'：':': ')+values[i].trim()).join('\n')
 }
 
-// Keep the complete identifier when a provider extracted only one segment.
-function identifier(source:string,value:string) {
-  if(!/^[\p{L}\p{N}][\p{L}\p{N} ._#/-]{0,63}$/u.test(value)||!/\d/.test(value)||!quoted(source,value))return
-  const tokens=source.match(/[A-Z0-9]+(?:[-_/][A-Z0-9]+)+/gi)||[]
-  const matches=new Set(tokens.filter(id=>id.split(/[-_/]/).includes(value)))
-  if(!matches.size)return value
-  if(matches.size===1){
-    const [match]=matches
-    if(match.length<=64)return match
-  }
+export function replyChoices(l:Letter){
+  if(l.plan?.action!=='reply')return
+  const items=l.plan.blocks.find(b=>b.type==='choices')?.items
+  return items&&items.length>=2?items:undefined
 }
 
-// The wire format has no recipients, URLs, component names or executable fields.
-// Transform verified data into native controls once, before it leaves the main process.
+// The automatic UI consumes plain data. Only a deliberate reader request
+// enters the separate, sandboxed program path.
 export function checkCard(raw:unknown,mail:MailExcerpt):Preparation {
-  if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(key=>!Object.hasOwn(fields,key)))return invalid
-  const {action,title,facts,choices,checklist,change,reference,draft}={...defaults,...raw} as Record<string,unknown>
-  if(!plain(title,110)||!plain(draft,500)||!plain(reference,64)||!strings(choices,5,60)||
-    !strings(checklist,6,100)||!strings(facts,4,100)||!strings(change,6,100))return invalid
-  if(change.length>2&&!change.every(value=>checklist.includes(value)))return invalid
-  if(action==='none')return !title&&!reference&&!choices.length&&!checklist.length&&!facts.length&&!change.length?{card:null}:invalid
-  if((action!=='reply'&&action!=='complete')||!title.trim())return invalid
-  const source=compact(mail.subject+' '+mail.text)
-  const numbers=new Set(source.match(/\d+/g))
-  const grounded=(s:string)=>(s.match(/\d+/g)||[]).every(n=>numbers.has(n))
-  if(!grounded(title)||/[{}]/.test(title))return invalid
-  const verified=(items:string[])=>[...new Set(items.map(compact))].filter(v=>quoted(source,v))
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return invalid
+  if(mail.goal){
+    const source=viewSource((raw as {ui?:unknown}).ui)
+    return canDesign(mail,mail.goal)&&source&&Object.keys(raw).length===1?
+      {card:null,live:{source,goal:mail.goal}}:invalid
+  }
+  const data=raw as Record<string,unknown>
+  const {action}=data
+  if(action!=='reply'&&action!=='complete'&&action!=='review'&&action!=='none')return invalid
+  const summary=clean(data.summary)
+  const {tools,primary}=selectActions(data.tools,mail.text.match(/\[link\]/g)?.length??0,data.primary)
+  const context={...(summary?{summary}:{}),...(tools.length?{tools}:{})}
+  if(action==='none')return {card:null,...context}
+
+  // An optional field cannot invalidate its siblings. Formatting a date,
+  // translating a phrase or using a different word order is up to Astra.
+  const title=clean(data.title)||summary||clean(mail.subject)
+  if(!title)return {card:null,...context}
   const blocks:Piece[]=[]
-  const used:string[]=[]
-  const add=(type:PieceKind,label:string,values:string[],template='')=>{
-    blocks.push({type,label,items:values.map(value=>({value,reply:template.replace('{choice}',()=>value)}))})
-    used.push(...values)
+  const displayed=new Set([title,summary])
+  function add(type:PieceKind,values:string[],label='',template=''){
+    if(!values.length)return
+    blocks.push({type,label,items:values.map(value=>({
+      value,reply:template.replace('{choice}',()=>value),
+    }))})
+    for(const value of values)displayed.add(value)
   }
-  const different=(s:string)=>!used.some(v=>v.includes(s)||s.includes(v))
-  const delta=verified(change)
-  if(delta.length===2&&!delta.includes(mail.subject)&&delta.every(v=>quoted(compact(mail.text),v)))
-    add('change','',delta)
-  const code=identifier(source,reference)
-  if(code)add('copy','Reference',[code])
-  const options=verified(choices)
-  const template=draft.trim()
-  const alternative=/\b(?:or|choose|choice|which|prefer|pick|select|either|one of|options?)\b|选|或|还是|哪(?:个|天|一)|二者其一|どちら|いずれ|どれ|または|あるいは|もしくは|を選|から選/iu.test(source)
-  const combined=!alternative&&options.length>1&&options.some((v,i)=>{
-    const next=options[i+1]
-    if(!next)return false
-    const gap=source.slice(source.indexOf(v)+v.length,source.indexOf(next))
-    return /^[\s,]*(?:and|&|plus|以及|和|与|及|、)\s*(?:(?:the|a|an|your|our)\s+)?$/i.test(gap)
-  })
-  const canChoose=action==='reply'&&alternative&&options.length>=2&&options.length===choices.length&&options.every(different)
-  if(canChoose){
-    // Each option becomes its own draft. Only the exact quoted value is substituted.
-    const safe=grounded(template)&&template.includes('{choice}')&&!/[{}]/.test(template.replace('{choice}',''))
-    add('choices','Reply with a choice',options.map(v=>qualifyChoice(source,v)),safe?template:'{choice}')
+  const due=clean(data.deadline)
+  if(due)add('deadline',[due])
+  const delta=listOf(data.change)
+  if(delta.length===2)add('change',delta)
+  const reference=clean(data.reference)
+  if(reference)add('copy',[reference],'Reference')
+  const choices=listOf(data.choices),fields=listOf(data.replyFields)
+  const draft=textValue(data.draft,true)
+  const select=action==='reply'&&choices.length>=2
+  const form=action==='reply'&&!select&&fields.length>=2
+  if(select){
+    const valid=draft.split('{choice}').length===2&&!/[{}]/.test(draft.replace('{choice}',''))
+    add('choices',choices,'Reply with a choice',valid?draft:'{choice}')
   }
-  const remaining=verified(combined?[...checklist,...options]:checklist).filter(different)
-  const isTime=(v:string)=>/^\d{1,2}(?::\d{2})?\s*(?:am|pm)$/i.test(v)
-  const tasks=remaining.filter(v=>!isTime(v)&&!(code&&/^(?:booking |reservation |tracking )?(?:number|reference|id)$/i.test(v))).slice(0,6)
-  if(tasks.length)add('checklist','Checklist',tasks)
-  const detail=verified([...facts,...remaining.filter(isTime)]).filter(v=>different(v)&&!title.includes(v)&&v!==mail.subject)
-    .reduce((line,v)=>{const next=line?line+' · '+v:v;return next.length>150?line:next},'')
-  // An echoed subject with no grounded control or context gives the recipient nothing to do.
-  if(action==='complete'&&!blocks.length&&!detail&&compact(title)===mail.subject)return invalid
-  const reply=action==='reply'&&!choices.length&&grounded(template)&&!/[{}]/.test(template)?template:''
-  return {card:{action,title:title.trim(),detail,draft:reply,blocks}}
+  if(form)add('fields',fields)
+  for(const kind of ['timeline','comparison'] as const){
+    const values=listOf(data[kind])
+    if(values.length>=2&&!values.every(v=>displayed.has(v)))add(kind,values)
+  }
+  add('checklist',listOf(data.checklist).filter(v=>!displayed.has(v)),'Checklist')
+  const detail=listOf(data.facts).filter(v=>!displayed.has(v)).join(' · ')
+  const reply=action==='reply'&&!select&&!form&&!draft.includes('{choice}')?draft:''
+  const card:PreparedCard={action,title,detail,draft:reply,blocks}
+  const lead=clean(data.lead)
+  if(lead&&lead!==title)card.lead=lead
+  if(data.primary!==undefined)card.primary=primary
+  return {card,...context}
 }

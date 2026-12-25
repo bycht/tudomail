@@ -14,6 +14,43 @@ test('Numeric tokens preserve leading zeroes and ignore URL IDs or phone-length 
   assert.equal(getCode('14:00 返回，订单号 123456。'), undefined)
   assert.equal(get('登录验证码是 037889，5 分钟内有效').expires,now+5*minute)
 })
+test('Traditional Chinese payment codes win over questions, footer links, amounts and card suffixes',async()=>{
+  const subject='一次性付款驗證碼'
+  const text='您的卡片尾號為 0473，交易金額 TWD 1688。付款驗證碼為 ０１２ ４０６，請於 5 分鐘內使用。如有疑問？'
+  const m=analyze({subject,text,unsub:'https://example.org/out'},now)
+  assert.equal(m.kind,'otp')
+  assert.equal(m.code,'012406')
+  assert.equal(m.expires,now+5*minute)
+  assert.equal(m.plan,undefined)
+  const html='<p>尾號為 0473 的卡片</p><p>您的驗證碼為 <b>012406</b></p><p>10 分鐘內有效</p>'
+  const mime=await parseRaw(['Subject: =?UTF-8?B?'+Buffer.from(subject).toString('base64')+'?=',
+    'Content-Type: text/html; charset=utf-8','Content-Transfer-Encoding: base64','',Buffer.from(html).toString('base64')].join('\r\n'),now)
+  assert.equal(mime.kind,'otp')
+  assert.equal(mime.code,'012406')
+  assert.equal(mime.expires,now+10*minute)
+})
+test('Codes in several languages keep leading zeroes and avoid unrelated numeric references',()=>{
+  for(const text of ['０３２９８４ 是您的驗證碼','登入驗證代碼是 032984','您的動態密碼：032984','認證碼 032984','安 全 碼 032984',
+    '一次性密碼為 032984','校驗碼 032984','動態碼 032984','ログインコードは032984です。','驗\u200b證碼 032984',
+    '032984 is your sign-in code','Login PIN: 032984','Verification code 032984. Enter code 032984.'])
+    assert.equal(getCode(text),'032984',text)
+  for(const text of ['一次性付款驗證碼\n您尾號為 0753 的卡片','驗證碼已寄出，訂單編號 041229。','Your OTP was sent to the phone ending in 4533',
+    '驗證碼 011222，驗證碼 067777。','驗證碼 1234567890123456','驗證碼已失效，交易金額 $1258.00。'])
+    assert.equal(getCode(text),undefined,text)
+})
+test('Service and sign-in codes are local without confusing a product name with a credential',()=>{
+  for(const text of ['Your ChatGPT code is 032984','032984 is your OpenAI code','Enter code 032984 to sign in.',
+    'Use the code 032984 to verify your email.','一次性代碼 032984','驗 證 碼 0 3 2 9 8 4','驗證碼 ０３２ ９８４']){
+    const letter=get(text)
+    assert.equal(letter.code,'032984',text)
+    assert.equal(letter.kind,'otp')
+  }
+  for(const text of ['Please review Claude Code 2.1 changes.','Your promo code is 032984','Update to Claude Code is ready.',
+    'Your order code is 032984','验证码 032984 或 032985','OTP 032984 / 032985','Your code is 032984 or 032985.',
+    '驗證碼 032984 已過期','OTP 032984 has expired.','验证码 0 3 2 9 8 4 5','OTP: 032984 or 123456']){
+    assert.equal(getCode(text),undefined,text)
+  }
+})
 test('Questions, offers, newsletters and FYI mail are separated in Chinese and English',()=>{
   assert.equal(get('明天下午的产品评审能参加吗？').kind,'reply')
   assert.equal(get('Please confirm your attendance.').kind,'reply')

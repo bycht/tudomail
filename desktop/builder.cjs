@@ -2,11 +2,12 @@ const path = require('node:path')
 const {rm,stat} = require('node:fs/promises')
 const root = path.resolve(__dirname,'..')
 const {version} = require('electron/package.json')
+const {productName} = require('../package.json')
 
 module.exports = {
   appId:'app.breezemail.desktop',
-  productName:'Breeze Mail',
-  copyright:'Breeze Mail',
+  productName,
+  copyright:productName,
   electronVersion:version,
   electronDist:path.join(root,'node_modules/electron/dist'),
   electronLanguages:['en-US','zh-CN','ja'],
@@ -24,12 +25,12 @@ module.exports = {
   win:{
     icon:path.join(__dirname,'assets/icon.ico'),
     target:[{target:'nsis',arch:['x64']}],
-    artifactName:'Breeze-Mail-Setup-${version}-x64.exe',
+    artifactName:'Tudo-Mail-Setup-${version}-x64.exe',
   },
   nsis:{
     oneClick:false,perMachine:false,allowElevation:false,
     allowToChangeInstallationDirectory:true,runAfterFinish:false,
-    createStartMenuShortcut:true,createDesktopShortcut:true,shortcutName:'Breeze Mail',
+    createStartMenuShortcut:true,createDesktopShortcut:true,shortcutName:productName,
     installerLanguages:['en_US','zh_CN','ja_JP'],multiLanguageInstaller:true,deleteAppDataOnUninstall:false,
     differentialPackage:false,
   },

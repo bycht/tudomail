@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Tudo Mail · 收件箱需要现场写界面吗？</title>
+<style>
+:root{--paper:#fff;--ink:#162942;--mid:#435a73;--soft:#50627b;--line:#dce4ef;--wash:#f4f7fc;--blue:#1856c7;--azure:#eaf2ff;--red:#ac4526;--green:#09654e;--mint:#edf8f4;--radius:17px}
+*{box-sizing:border-box}html{scroll-padding-top:74px}body{margin:0;color:var(--ink);font:15px/1.8 "Segoe UI Variable","Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;background:#fff;-webkit-font-smoothing:antialiased}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #85b6ff;outline-offset:4px}p,h1,h2,h3,ol,ul,figure{margin:0}strong,b,h2,h3{font-weight:650}small,.note{font-size:13px;line-height:1.85;color:var(--soft)}.wrap{width:min(1080px,calc(100% - 76px));margin:auto}.head{border-bottom:1px solid var(--line);background:rgba(255,255,255,.97);position:sticky;top:0;z-index:5}.head .wrap,.brand,nav,.row,.titleline,.legend{display:flex;align-items:center;gap:16px}.head .wrap{height:64px;justify-content:space-between}.brand{white-space:nowrap;gap:9px;font-size:20px;font-weight:730;letter-spacing:-1px}.brand i{display:inline-grid;place-items:center;width:28px;height:23px;border-radius:7px;background:linear-gradient(150deg,#479aff,#1459e7);color:white;font-size:14px;box-shadow:0 3px 7px #095de41c}.brand i:after{content:"";height:8px;width:13px;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-3px) rotate(-45deg);border-radius:1px}.brand small{font-size:13px;letter-spacing:0;font-weight:450;border-left:1px solid var(--line);margin-left:7px;padding-left:14px}nav{gap:24px;font-size:13px}nav>a{color:var(--mid)}.cta{display:inline-flex;align-items:center;gap:10px;background:var(--blue);border-radius:9px;color:white;padding:7px 15px;font-size:13px;font-weight:590;white-space:nowrap}.cta:hover{text-decoration:none;background:#0c46b3}.intro{padding:58px 0 40px}.overline{color:var(--blue);font-weight:650;letter-spacing:.065em;font-size:12px}.intro h1{font-size:clamp(30px,4.2vw,48px);line-height:1.32;letter-spacing:-.04em;margin:12px 0 18px}.lead{max-width:865px;font-size:18px;line-height:1.88;color:var(--mid)}.lead b{color:var(--ink)}.stats{margin-top:30px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:20px 0 0;border-top:1px solid var(--line)}.stats>div{display:flex;align-items:center;gap:14px}.stats b{font-size:32px;letter-spacing:-.055em;font-variant-numeric:tabular-nums;line-height:1.2}.stats>div:last-child b{color:var(--blue)}.stats span{font-size:13px;color:var(--mid);line-height:1.55}.stats+.note{margin-top:18px}
+section{padding:43px 0;border-top:1px solid var(--line)}.section-no{color:var(--blue);font-size:12px;font-weight:680;letter-spacing:.04em}.section-no b{font-variant-numeric:tabular-nums;margin-right:7px}.titleline{justify-content:space-between;align-items:baseline}h2{font-size:clamp(23px,3vw,31px);letter-spacing:-.035em;line-height:1.44;margin:5px 0 12px}h3{font-size:18px;line-height:1.5;margin-bottom:8px}.introtext{max-width:850px;color:var(--mid);margin:0 0 22px}.tabs{display:flex;flex-wrap:wrap;gap:7px;margin:17px 0}.tabs button,.segment button{padding:7px 14px;line-height:1.55;border-radius:9px;font-size:14px;color:var(--mid);background:#f2f5fa;border:1px solid transparent}.tabs button[aria-pressed=true],.segment button[aria-pressed=true]{color:var(--blue);background:var(--azure);border-color:#b4cffb;font-weight:630}.tabs button:hover,.segment button:hover{border-color:#96b7f5}.evidence{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:0 4px 16px #1b3e6608}.mail{padding:17px 24px;display:flex;gap:14px;align-items:baseline;background:var(--wash);font-size:14px;color:var(--mid);border-bottom:1px solid var(--line)}.mail b{white-space:nowrap;font-size:12px;letter-spacing:.07em;color:var(--soft)}.duo{display:grid;grid-template-columns:1fr 1fr}.duo>div{padding:23px 25px}.duo>div+div{border-left:1px solid var(--line)}.duo .section-no{margin-bottom:10px;display:block}.bad{color:var(--red)}.good{color:var(--green)}.duo p,.decision p,.reading p,.sourcegrid p{font-size:14px;line-height:1.85;color:var(--mid)}.sample{border-left:3px solid #eab598;background:#fff7f0;padding:10px 13px;font-size:14px;margin:14px 0 0;border-radius:0 9px 9px 0}.mint{background:var(--mint);border-color:#8ccaba}.foot{padding:15px 24px;background:#f9fbff;border-top:1px solid var(--line);font-size:14px}.foot b{margin-right:12px}
+details{border-bottom:1px solid var(--line);padding:12px 2px}summary{cursor:pointer;color:var(--blue);font-weight:560;font-size:14px}details p{font-size:14px;color:var(--mid);margin:11px 0}.snapshot{display:flex;flex-wrap:wrap;gap:5px;margin:20px 0 8px}.snapshot span{display:inline-grid;place-items:center;min-width:34px;height:34px;border-radius:7px;font-size:12px;font-variant-numeric:tabular-nums;background:var(--wash);color:var(--mid);font-weight:650;flex:1}.snapshot .rejected{color:var(--red);background:#fff1e7}.snapshot .basic{background:#e6f2f1;color:#066858}.snapshot .live{background:var(--blue);color:#fff}.legend{gap:16px;font-size:12px;flex-wrap:wrap;color:var(--mid)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#e4eaf3;margin-right:5px}.legend .live{background:var(--blue)}.legend .rejected{background:#f3c19f}.legend .basic{background:#a6d5ca}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0 18px}.decision,.reading{padding:22px;border-radius:var(--radius);border:1px solid var(--line)}.decision.choice{background:#f2f7ff;border-color:#bdcff3}.decision small{display:block;margin-bottom:9px;font-weight:600;color:var(--blue)}.decision p+p,.reading p+p{margin-top:12px}.decision b,.reading b{color:var(--ink)}.recipe{margin:19px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:23px 25px;border-radius:var(--radius);background:var(--wash)}.recipe label,.prices,.pick{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.recipe label{font-weight:650}.recipe input{accent-color:var(--blue);width:100%;margin:13px 0 15px}.recipe output{font-size:24px;font-weight:700;color:var(--blue);line-height:1.3}.segment{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0}.segment button{padding:4px 12px;background:white;border-color:var(--line);font-size:13px}.costbox{border:1px solid var(--line);border-radius:12px;background:white;padding:20px 22px;font-variant-numeric:tabular-nums}.prices{font-size:14px}.prices span{color:var(--mid)}.bar{height:6px;background:#edf1f7;border-radius:10px;overflow:hidden;margin:7px 0 14px}.bar i{height:100%;background:#5b91e8;display:block;border-radius:10px}.bar.alt i{background:#329288}.pick{border-top:1px solid var(--line);margin-top:18px;padding-top:11px}.pick b{color:var(--green);font-size:17px}.explanation{border-left:3px solid #89b2fa;padding:2px 0 2px 16px;margin:22px 0 4px;font-size:15px;line-height:1.9;color:var(--mid)}
+
+
+.table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.75;table-layout:fixed}.table th{text-align:left;font-weight:550;font-size:12px;color:var(--soft);background:var(--wash)}.table th,.table td{padding:13px 16px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.table td{color:var(--mid)}.table td:first-child{font-weight:610;color:var(--ink)}.table td:first-child a{display:inline-block}.table tr:last-child td{border:0}.table small{display:block;font-size:12px;font-weight:450;margin-top:4px}.tableframe{border:1px solid var(--line);border-radius:13px;overflow:hidden}.sourcegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:25px;margin-top:23px}.sourcegrid>div{padding:5px 0}.sourcegrid h3{font-size:16px}.filterline{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}.filterline input{padding:8px 12px;border:1px solid #b9c8de;border-radius:10px;background:#fff;max-width:100%;min-width:min(260px,100%);font-size:14px}.table .type{font-size:12px;color:var(--blue);display:block;font-weight:500}.table#catalog td{padding-block:11px}.empty{text-align:center;padding:30px}.reviewsteps{padding:0;list-style:none;counter-reset:steps}.reviewsteps li{counter-increment:steps;display:grid;grid-template-columns:32px 1fr;column-gap:13px;padding:16px 0;border-top:1px solid var(--line);color:var(--mid)}.reviewsteps li:before{content:counter(steps);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:14px;color:var(--blue);font-weight:600;background:var(--azure)}.reviewsteps li b{color:var(--ink)}footer{padding:28px 0 45px;border-top:1px solid var(--line);display:flex;gap:20px;justify-content:space-between;align-items:center}.more{font-size:14px;color:var(--mid);margin-top:16px}.more a,.table a,.sourcegrid a{text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:#aec5ef;text-underline-offset:4px}.more a:hover,.table a:hover,.sourcegrid a:hover{text-decoration-color:currentColor}
+@media(max-width:900px){.wrap{width:calc(100% - 48px)}.head nav{gap:15px}.brand small{display:none}.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.recipe{gap:18px;padding:20px}.decision{padding:17px 20px}.intro{padding-top:40px}.duo>div{padding:18px}nav a:nth-child(2){display:none}}
+@media(max-width:680px){.wrap{width:calc(100% - 36px)}.head .wrap{height:56px}.brand{font-size:17px}nav a:not(.cta){display:none}.cta{font-size:12px}.intro{padding:33px 0 26px}.intro h1{font-size:31px;letter-spacing:-1.3px}.lead{font-size:16px}.stats{gap:16px 9px}.stats b{font-size:26px}.stats span{font-size:12px}.stats>div{gap:9px}.tabs{gap:7px}.tabs button{font-size:13px;padding:7px 10px}.duo,.recipe,.sourcegrid{grid-template-columns:1fr}.duo>div+div{border-left:0;border-top:1px solid var(--line)}.mail,.foot{padding:14px 17px}.mail{gap:5px;display:block}.mail b{display:block}.snapshot{display:grid;grid-template-columns:repeat(6,1fr)}.titleline,footer{display:block}footer .cta{margin-top:18px}.sourcegrid{gap:13px}.tableframe{border:0;border-radius:0}.table,.table tbody,.table tr,.table td{display:block}.table tr{border-top:1px solid var(--line);padding:15px 0}.table td,.table#catalog td{border:0;padding:3px 0}.table thead{display:none}.table small,.table .type{display:inline-block;padding-left:10px}.table td:last-child{color:var(--ink)}.table td:last-child:before{content:attr(data-title);font-weight:600;color:var(--blue);font-size:12px;padding-right:8px}section{padding:30px 0}.costbox{padding:16px}.filterline{gap:9px}.filterline input{width:100%}.legend{gap:10px}.pick{gap:7px;flex-wrap:wrap}}
+@media print{.head{position:static}.wrap{width:100%}nav,.cta,.filterline,.tabs,.segment{display:none}body{font-size:12px}.intro,section{padding:18px 0}.intro h1{font-size:28px}h2{font-size:20px}tr,.decision,.evidence,.recipe{break-inside:avoid}.table{font-size:12px}.table td,.table th{padding:6px 8px}a{color:inherit}}
+</style>
+</head><body>
+<header class="head"><div class="wrap"><div class="brand"><i aria-hidden="true"></i>Tudo Mail<small>产品研究与取舍</small></div>
+<nav aria-label="页面导航"><a href="#review">真实重放</a><a href="#methods">方案对比</a><a href="#others">竞品证据</a><a href="#scenes">场景表</a><a class="cta" href="../release/Tudo%20Mail%20-%20预制操作体验.html">体验 1.8 ↗</a></nav></div></header>
+<main class="wrap">
+<div class="intro"><div class="overline">产品决策记录　/　2026.12.25　/　1.8.0</div>
+<h1>收件箱需要 AI 现场写界面吗？</h1>
+<p class="lead"><b>自动收件默认不写界面。</b>让 Astra 先判断这件事是否轮到你，再从现成控件里选出能省步骤的组合。只有你主动提出需要反复试算、排布或验证条件时，才让它为这封信写一个本地工具。</p>
+<div class="stats"><div><b>17</b><span>封真实邮件<br>进入旧版独立试验</span></div><div><b>8</b><span>封尝试生成界面<br>用户未提要求</span></div><div><b>4</b><span>张通过运行检查<br>逐张重放核对</span></div><div><b>0</b><span>张值得自动展开<br>本次产品判断</span></div></div>
+<p class="note">样本以账号授权和扣款通知为主。旧模型为 Qwen3.5 9B，无法据此推断 Astra 的效果，也不能外推到一般收件箱。</p></div>
+<section id="review"><div class="section-no"><b>01</b> 实际发生了什么</div>
+<h2>按钮能点，事情办成了吗？</h2>
+<p class="introtext">四张界面都能运行。选一封，看看控件改变了什么。下方是脱敏后整理的重放记录，原报告和原输出保持不变。</p>
+<div class="tabs" id="cases" role="group" aria-label="切换真实邮件"></div>
+<div class="evidence" id="incident" aria-live="polite"></div>
+
+
+<div id="batch" class="snapshot" aria-label="独立试验中 17 封邮件的原始分类"></div>
+<div class="legend"><span><i class="live"></i>界面可运行 4</span><span><i class="rejected"></i>界面未通过，回到普通卡 4</span><span><i class="basic"></i>普通卡 2</span><span><i></i>校验失败 7</span></div>
+<details><summary>为什么有 40、17、16 三个样本数？</summary>
+<p>旧报告从最近 40 封连续邮件开始。20 封留在本地，另外 20 封准备进入模型。Astra 在第一轮遇到额度限制。旧版后来用小模型做实验，连续 3 份结果校验失败，队列暂停。剩余 17 封另行逐封试验，未给单封指定操作。这里没有把 17 封当作第二批新增邮件。</p>
+<p>17 封中有 10 张操作卡，其中 8 张尝试写界面，4 张运行成功，4 张退回普通显示。另 7 封失败中，6 份返回已选择「无需操作」，但仍携带事实、参考号或变化信息，旧校验将其判为错误。第 35 封缺少可重放的原始返回。</p>
+<p><b>新版离线复核。</b>使用旧报告保留的脱敏主题、最多 280 字符的正文片段和 16 份返回，直接送入 1.8 校验函数。7 份返回曾由原报告遮盖敏感内容。没有补写字段，没有重跑模型。第 1、2、3、4、9、10、16、30、31 封不进待办。第 8、12、18、20、22、34、36 封进入外部核对。后台执行程序数为 0。7 封核对通知可能涉及重复扣款提醒，不能等同于 7 件独立任务。</p>
+<p>这批案例参与了规则设计。它可做回归检查，不可当盲测。4 份界面程序与报告内校验值一致，使用项目的隔离解释器重放。程序能渲染、输入会变化，都不能证明原始判断和外部状态正确。Astra 在此次内置示例联机检查中仍返回额度限制。</p></details>
+</section>
+<section id="methods"><div class="section-no"><b>02</b> 方案对比</div>
+<h2>把常用操作预先做好，让 AI 决定怎么组合</h2>
+<p class="introtext">一封入场通知里可能同时有地点变更、预约编号和需携带的材料。只选一张「活动卡」容易漏掉细节。现场写整页又会重复实现复制、勾选这些早已做好的交互。1.8 让 Astra 选用回复选项、清单、变更、编号、回填、对照、日程和截止时间八种控件，应用按固定顺序排版。</p>
+<div class="grid">
+<div class="decision"><small>A　整张预制卡</small><h3>选一张最像的模板</h3><p>为验证码、取件、退订等固定任务做好完整交互。相同按钮一直在相同位置，用户最容易形成习惯。</p><p><b>代价</b>　不同业务的例外容易堆成一批相似模板。单靠分类也难处理一封信里的多件事。</p></div>
+<div class="decision choice"><small>B　1.8 自动收件</small><h3>让 AI 组合原生控件</h3><p>模型决定是否打扰、任务类型和该展示的原文片段。应用负责选择、对照、复制、填写和打开草稿。没有匹配项时保留摘要或普通回复。</p><p><b>代价</b>　新增能力仍要开发。模型可能误解语义，原文能对上也可能把条件配错。</p></div>
+<div class="decision"><small>C　只按需启用</small><h3>用户提出问题后再写工具</h3><p>适合多次改变输入、结构和约束，尤其是已有控件没有的本地试算或排布。先预览，再决定是否采用。</p><p><b>代价</b>　等待、版式变化、错误公式和额外验证。旧版中的四张可运行界面都没体现必须写程序的收益。</p></div>
+</div>
+<p class="introtext"><b>把预制方案做到足够好，结论会怎样？</b> 上述 16 份可重放结果，实际上只需要「摘要」和「去原服务核对」两种呈现，普通预制方案已经够用。保留组合能力的理由来自一封信同时包含多种要求的场景。若一个完整模板已经允许按需隐藏和显示模块，两种方案在用户眼里可以完全一致。</p>
+<div class="tableframe"><table class="table"><colgroup><col style="width:23%"><col style="width:38%"><col style="width:39%"></colgroup><thead><tr><th>同一个任务</th><th>把整张模板做好</th><th>组合或临场生成带来的增量</th></tr></thead><tbody>
+<tr><td>限时验证码</td><td>命中本机规则，显示唯一可复制的号码和倒计时。</td><td data-title="判断">没有额外收益。让模型选验证码卡还要多等一次。</td></tr>
+<tr><td>报名需回填三项</td><td>做一个能接收多种字段的回复表单，名字和数量由模型提取。</td><td data-title="判断">单表单已经足够。同封还有截止和地点变更时，可以直接复用另外两个控件。</td></tr>
+<tr><td>核对应用授权</td><td>先识别是否需要操作。只有确实需要核对，才给原信入口。</td><td data-title="判断">界面自由度增加不了权限。能否得到服务端回执才决定能不能直接办理。</td></tr>
+<tr><td>临时调整排班与约束</td><td>普通排序模板可处理先后关系。加入依赖条件、时长上限和分组后，需要扩展模板。</td><td data-title="判断">临场程序可以先在本地验证新的约束，但需人工核对算法。反复出现的规则应沉淀为预制能力。</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:15px">同一封中文工作坊样例，1.7.1 与 1.8.0 自动请求体分别为 9,150 和 5,951 字节，减少约 35%。这是本地构造的请求体大小。没有测到 Astra 的响应时间、真实费用或完成率差异。</p>
+</section>
+
+<section id="value"><div class="section-no"><b>03</b> 一个值得交互的例子</div>
+<h2>什么时候值得加计算器？</h2>
+<p class="introtext">印厂报价是数码每本 28 元，胶印每本 16 元加一次性制版费 720 元。只是读报价，两行信息就够。已经确定印 80 本，直接告诉用户胶印省 240 元也够。试着改变印量，看看答案什么时候翻转。</p>
+<div class="recipe">
+<div><label for="copies">预计印量 <output for="copies" id="quantity">80 本</output></label>
+<input id="copies" type="range" min="1" max="160" value="80" step="1">
+<div id="volumes" class="segment" role="group" aria-label="试算印量"><button data-q="30">30 本</button><button data-q="60">60 本</button><button data-q="80">80 本</button><button data-q="120">120 本</button></div>
+<p class="note">产品示例中的假设，价格不含寄送。此处使用固定算式演示，未调用 AI。</p></div>
+<div class="costbox"><div class="prices"><span>数码　28 元 × 本数</span><b id="digital"></b></div><div class="bar"><i id="bar1"></i></div>
+<div class="prices"><span>胶印　16 元 × 本数 + 720 元</span><b id="print"></b></div><div class="bar alt"><i id="bar2"></i></div>
+<div class="pick" aria-live="polite"><b id="winner"></b><small>60 本时同价</small></div></div></div>
+<p class="explanation"><b>有交互价值，不代表必须临场写代码。</b>固定费加单价的比较可以预制。若你接着要求「按两种封面分别算起订量，扣掉已有库存，剩下的按整箱补齐」，这类临时组合才有理由试用定制工具。只要同一种算法经常出现，就值得做成可独立测试的控件。</p>
+</section>
+<section id="others"><div class="section-no"><b>04</b> 竞品与实现证据</div><h2>同行把决定权放在哪一层？</h2>
+<p class="introtext">公开资料能说明用户看得见的流程。除开源实现外，无法据此推断某家内部采用什么模型、提示词或前端技术。下列链接指向产品帮助页、研究原文或项目代码。最后一列是对 Tudo Mail 的判断。</p>
+<div class="tableframe"><table class="table"><colgroup><col style="width:22%"><col style="width:41%"><col style="width:37%"></colgroup><thead><tr><th>产品与来源</th><th>公开可核对的做法</th><th>对我们的意义</th></tr></thead><tbody>
+<tr><td><a href="https://support.google.com/mail/answer/16845247?co=GENIE.Platform%3DDesktop&amp;hl=en">Gmail AI Inbox ↗</a><small>邮箱 · 主动发现</small></td><td>区分建议待办和需要了解的话题。部分符合条件的账号可点按钮委托 Gemini 准备任务，在发送或更改前审核。</td><td>「值得知道」和「现在要做」分开。先给一句有用的结论，再决定要不要按钮。</td></tr>
+<tr><td><a href="https://support.google.com/mail/answer/16865189?hl=en">Gmail 约时间 ↗</a><small>邮箱 · 具体任务</small></td><td>根据人员空闲情况提出候选时间。用户可以改时长、范围，也可以把建议卡改成文本。</td><td>同一个稳定的控件也能显得很聪明。价值来自可用时间和用户语境。Tudo Mail 暂无此类日历空闲查询。</td></tr>
+<tr><td><a href="https://www.filomail.com/docs/core-features/to-dos">FiloMail ↗</a><small>邮箱 · 待办反馈</small></td><td>识别有行动要求的新信，生成关联邮件的待办。用户删除不需要的待办后，可以创建过滤规则，减少同类打扰。</td><td>比增加花样更重要的下一步，是让用户能告诉邮箱「这类以后不用提醒」。该反馈能力待做。</td></tr>
+<tr><td><a href="https://www.shortwave.com/docs/guides/ai-assistant/">Shortwave ↗</a><small>邮箱 · 跨信处理</small></td><td>用户可要求按会话批量整理，也可组合搜索历史来信、约时间和准备草稿。</td><td>能从多封信里找出待解决的问题，比每封提醒都配一张新卡更有用。合并前须分清事项和发件人。</td></tr>
+<tr><td><a href="https://learn.microsoft.com/en-us/outlook/actionable-messages/auto-invoke">Outlook 可操作邮件 ↗</a><small>邮箱 · 有服务端配合</small></td><td>已注册服务可在打开消息时，通过端点取回更新后的操作卡。<a href="https://developers.google.com/workspace/gmail/markup/actions/actions-overview">Gmail Actions</a> 也区分信内办理和跳转到服务。</td><td>成功状态要能追溯到真实服务。普通文本邮件可以提取下一步，模型自行画出的按钮没有审批权限。</td></tr>
+<tr><td><a href="https://github.com/CommiAI/agentic-email-client">CommiAI ↗</a><small>开源原型 · 整页生成</small></td><td>项目说明中，BAML 生成初始 HTML，点击文本发回后端，代理可调用 Gmail 工具，再根据执行结果重写界面。</td><td>这是更激进的同类尝试。它把点击与真实工具联系起来，但频繁点击也可能依赖模型往返。没有公开对照证明此路线更快。</td></tr>
+<tr><td><a href="https://github.com/itsbhavsagar/processity-mail-ai">CommandMail ↗</a><small>开源原型 · 受限操作</small></td><td>项目说明列出 7 类操作，覆盖起草、发送、搜索、打开邮件、回复、转发和切换邮箱。校验后走现有操作路径，发送需明确确认。</td><td>直接借鉴执行边界。用户自己点和 AI 建议做的事情，共享同一套可验证实现。</td></tr>
+<tr><td><a href="https://developers.googleblog.com/introducing-a2ui-an-open-project-for-agent-driven-interfaces/">Google A2UI ↗</a><small>框架 · 动态组合</small></td><td>模型描述要组合的界面，客户端渲染。<a href="https://a2ui.org/concepts/actions-and-functions/">动作与函数</a> 区分发送给代理的事件和可本地执行的逻辑。</td><td>可预制一组小控件，让每封信使用不同组合。1.8 沿用自己的数据结构，没有额外引入这套框架。</td></tr>
+<tr><td><a href="https://json-render.dev/docs/computed-values">Vercel json-render ↗</a><small>框架 · 注册计算</small></td><td>声明式界面可把状态作为输入，调用控件目录中已注册的计算函数。</td><td>即使想要联动，也可以预制日期差、整箱进位或含固定费比价。是否需要写新算法是另一层决定。</td></tr>
+<tr><td><a href="https://support.claude.com/en/articles/13979539-custom-visuals-in-chat-and-cowork">Claude 可视化 ↗</a><small>通用助手 · 按需生成</small></td><td>在回答用户问题时，Claude 能根据问题主动生成交互图，也可以由用户直接要求。该帮助页标注为测试功能。</td><td>支持保留临场生成的正面例子。对话中已经存在用户目标，来信里的发件人要求则不能直接代表收件人意愿。</td></tr>
+</tbody></table></div>
+<div class="sourcegrid">
+<div><h3>支持生成的证据有多强？</h3><p><a href="https://research.google/blog/generative-ui-a-rich-custom-visual-interactive-user-experience-for-any-prompt/">Google Research</a> 的偏好评测里，生成式界面比普通文本和 Markdown 更受欢迎，人工制作的定制网页得分更高。评测忽略了生成时间，也没有比较成熟邮箱的预制操作卡。它能支持探索交互，无法证明收件箱应该默认写程序。</p></div>
+<div><h3>用户付出了什么？</h3><p><a href="https://arxiv.org/abs/2607.17394">TaskArtisan</a> 研究在分析任务中对比了聊天与组合式工具，12 人的对照研究发现可读性和呈现改善，同时也有灵活性受限、提示更难写的问题。样本很小，任务领域也不同。邮箱里更该实测少做了几步、有没有被误导。</p></div>
+</div>
+</section>
+
+<section id="scenes"><div class="section-no"><b>05</b> 逐类判断</div><div class="titleline"><h2>用 <span id="allCount"></span> 个场景检查覆盖面</h2><a href="../release/Tudo%20Mail%20-%20预制操作体验.html">打开 10 封离线演示信 ↗</a></div>
+<p class="introtext">下表是设计和验收用的场景，不代表连接了同等数量的外部服务。前六类可以用现有交互表达，实际识别仍需验证。「按需工具」列出适合主动提出的目标。「尚未接入」标明当前的边界。</p>
+<div id="facets" class="tabs" role="group" aria-label="按用途筛选"></div>
+<div class="filterline"><small id="matches" aria-live="polite"></small><input id="query" type="search" aria-label="搜索场景" placeholder="试搜「投递」「账单」「改期」"></div>
+<div class="tableframe"><table class="table" id="catalog"><colgroup><col style="width:31%"><col style="width:33%"><col style="width:36%"></colgroup><thead><tr><th>发来的内容</th><th>合适的处理</th><th>容易做错的地方</th></tr></thead><tbody id="rows"></tbody></table><div id="nothing" class="empty" hidden>没有匹配的场景，尝试其他关键词。</div></div>
+</section>
+<section id="tests"><div class="section-no"><b>06</b> 什么时候改变决定</div><h2>新邮件要怎样测，才算比旧版好？</h2>
+<ol class="reviewsteps">
+<li><div><b>固定同一批新信。</b>在 Astra 可用且已有处理授权时，按时间连续取样，另建少见任务集。先由收件人标注必须处理、只需知晓和可忽略，以及真正需要完成的下一步。按事项分组，同时保留每封信统计，避免一串重复提醒放大结果。</div></li>
+<li><div><b>保持模型、邮件和可执行权限一致。</b>分别比较单张模板、组合控件、临场程序。随机决定展示顺序。正确的结果可以是沉默，不替模型改稿，也不为某组加额外提示。三组都不能真的发送或更改外部状态。</div></li>
+<li><div><b>看实际任务完成。</b>统计误打扰、漏掉的必要任务、首次能操作的等待时间、中位与长尾完成时间、额外点击、修正草稿次数、放弃率和单个正确任务的成本。出现虚假成功、错误金额、错误对象或无授权提交，单独列为严重失败。</div></li>
+<li><div><b>保留回退条件。</b>只有当某类长尾任务在多批新信上稳定更快、错误没有增加，才考虑默认展开。出现频率高、公式固定的能力，优先变成原生组件。若用户主动生成也省不了步骤，就继续收缩这个入口。</div></li>
+</ol>
+<p class="note">本次已验证本地规则、结构校验、离线页面与 Windows 版交互。联机 Astra 收到用量限制，未做同模型三组盲测。试验计划没有被自动启动。调研依据为公开资料，未登录竞品测试私人邮箱。</p>
+</section>
+<footer><small>Tudo Mail　·　产品决策记录　·　无联网脚本，外部资料只在点击后打开</small><a class="cta" href="../release/Tudo%20Mail%20-%20预制操作体验.html">试用预制操作 ↗</a></footer></main>
+<script>
+const $=id=>document.getElementById(id)
+const incidents=[
+['04　授权变动','权限已更新。如果是你自己批准的，无需采取行动。','勾选「移除」就显示成功','在原程序里选「移除」，画面改变了，账户权限没有改变。','本地状态　已移除','保留条件，收件箱里读完','只提醒未经自己授权时需要到账户设置核对。无需默认创建待办，也没有模拟撤权按钮。','应用权限已更新。如果未经你授权，请到账户设置核查。','核对是否异常有价值。本地选项无法撤回真实授权。'],
+['09　重复授权','第三方应用已获得访问权限。仅在没有批准过时才需要检查。','选择不同，草稿却相同','分别选择「批准」和「移除」，原程序都保持 pending，且给出同一份声称已经处理的草稿。','草稿　我已处理该应用的权限请求。','保留提醒，不替用户表态','不再要求用户批准一次已经发生的授权。保留原信，便于需要时核对具体应用。','只显示条件摘要，不创建待办。','同一类通知出现多次，不应该每次都让用户再表态。'],
+['22　余额不足','这笔交易因余额不足被拒。报告保留的片段里没有交易金额和余额。','用户先找齐两个数，再相减','初始把两个未知值都填成 0。重放时输入测试值 99 与 34，计算结果为 65。算式成立，但用户需要自己查两项关键数据。','初始显示　需入金 0','把注意力留给交易本身','展示扣款失败的原信，让用户确认这笔交易是否需要处理。实际金额和状态以原服务为准。','查看原信　·　标为已核对','如果已有可信金额且用户想试算，可用固定差额组件。缺数据时不能拿 0 冒充答案。'],
+['36　续费失败','付款失败，服务方要求到账单页面更新付款信息。','输入尾号，实际支付方式不变','在本地更改输入框只改变了页面文案。原界面同时给出一份声称付款方式已经更新的英文草稿。','草稿　I have updated my payment method.','只记录核对进度','回到原信确认该去哪里处理。用户标为已核对时，只更新本机待办，不确认扣款或付款方式已改变。','查看原信　·　标为已核对','连接服务并收到明确回执之前，邮箱不能确认变更成功。']
+]
+function selectCase(i){
+ const e=incidents[i]
+ $('incident').innerHTML='<div class="mail"><b>原信要点</b><span>'+e[1]+'</span></div><div class="duo"><div><span class="section-no bad">旧版　/　隔离重放</span><h3>'+e[2]+'</h3><p>'+e[3]+'</p><div class="sample">'+e[4]+'</div></div><div><span class="section-no good">1.8　/　校验旧返回</span><h3>'+e[5]+'</h3><p>'+e[6]+'</p><div class="sample mint">'+e[7]+'</div></div></div><div class="foot"><b>取舍依据</b>'+e[8]+'</div>'
+ Array.from($('cases').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+incidents.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e[0];b.onclick=()=>selectCase(i);$('cases').appendChild(b)})
+selectCase(0)
+for(const id of [1,2,3,4,8,9,10,12,16,18,20,22,30,31,34,35,36]){
+ const chip=document.createElement('span')
+ chip.className=[4,9,22,36].includes(id)?'live':[2,12,20,34].includes(id)?'rejected':[8,18].includes(id)?'basic':'failed'
+ const states={live:'界面可运行',rejected:'界面退回普通显示',basic:'普通卡',failed:'校验失败'}
+ chip.title='第 '+id+' 封 · '+states[chip.className]
+ chip.setAttribute('aria-label',chip.title)
+ chip.textContent=String(id).padStart(2,'0')
+ $('batch').append(chip)
+}
+function calculate(){
+ const n=Number($('copies').value),a=n*28,b=n*16+720,c=Math.max(a,b)
+ $('quantity').textContent=n+' 本'
+ $('digital').textContent='¥'+a.toLocaleString('zh-CN')
+ $('print').textContent='¥'+b.toLocaleString('zh-CN')
+ $('bar1').style.width=100*a/c+'%'
+ $('bar2').style.width=100*b/c+'%'
+ $('winner').textContent=a===b?'两种印法同价':(a<b?'数码':'胶印')+'省 '+Math.abs(a-b).toLocaleString('zh-CN')+' 元'
+ document.querySelectorAll('[data-q]').forEach(el=>el.setAttribute('aria-pressed',Number(el.dataset.q)===n))
+}
+$('copies').oninput=calculate
+document.querySelectorAll('[data-q]').forEach(el=>el.onclick=()=>{$('copies').value=el.dataset.q;calculate()})
+calculate()
+
+const groups=[
+['只需知晓',[
+['简历投递成功，等待结果','留在收件箱，摘要保留反馈日期','没有补交要求就不提醒回复'],
+['申请已受理，无需回信','提示下一次通知时间','保留「无需」这个条件'],
+['同事回复「收到，谢谢」','结束本轮讨论，不生成新卡','主题里的旧问题不能再触发'],
+['已到账的入金提醒','保留到账事实与原信','避免引导重复转账或充值'],
+['电子发票已开具','保留发票和原附件入口','开票完成不等于还有报销任务'],
+['已批准的权限变更通知','摘要保留异常时的核对路径','不要反复要求批准已发生的授权'],
+['一周产品更新','归入订阅简报，提炼变化','不用把所有新功能做成待办'],
+['活动售罄、退款已完成','提示结果及后续条件','移除已过时的报名或缴费意图']
+]],
+['本机捷径',[
+['限时登录验证码','显示剩余时间与复制','不等待 AI，不复制卡号尾数'],
+['繁体中文一次性付款驗證碼','保留前导零并识别分鐘等时间单位','多组号码有歧义时宁可不复制'],
+['快递到站与取件码','展示取件码，可复制','已经取走或失效不重复建议'],
+['餐品取餐码','展示可核对的唯一号码','区分取餐码与订单号'],
+['单纯要求确认收到','准备可编辑的简短回信','提供草稿，不自动发出'],
+['很短的「明天有空吗」','打开普通回复编辑器','避免把肯定和否定都制成按钮'],
+['几封同类订阅一起到达','显示简报，可展开早期内容','管理订阅和阅读简报分别处理']
+]],
+['回复与回填',[
+['面试明确要求选一个时间','按原信时段起草所选回复','没有日历授权就不宣称有空'],
+['要求二选一的颜色或尺寸','具体选项加自由回复','只有明确要求单选才出现按钮'],
+['报名时回复人数、到场时间、停车需求','填写三个原信字段，预览草稿','不预填猜出来的个人信息'],
+['补充作品集链接和可开工日期','按明确字段在本机填写','链接由本人提供，交给编辑器核对'],
+['只问能否参加会议','普通回复入口','不必增加一个投票步骤'],
+['审阅方案并提出建议','展示原信和可编辑回复','没有读过的附件不能声称已审'],
+['请确认报价并给出理由','原文报价对照，保留自由回复','提到两种方案不代表只允许二选一']
+]],
+['核对与准备',[
+['携带护照和邀请函','把两项材料列成同时勾选的清单','不要索取护照号码'],
+['补交发票与报销明细','清单配原文截止时间','不把描述性名词当成任务'],
+['取证要出示预约编号','引用完整编号，支持复制','不从两个相似编号里猜一个'],
+['面试资料须周五前提交','显示明确截止短语，可自行暂缓','没有时区依据就不创建精确日程'],
+['地铁出口改了，还要携带两件材料','新旧地点加材料清单','别把旧出口留成另一个可选项'],
+['收件回执中另有补件要求','保留补件任务，不被开头的回执吞掉','对方要求到网站补件时去原服务核对'],
+['等待对方回信','用现成的发出后跟进提醒','我在等对方与轮到我回复要分开']
+]],
+['对照与安排',[
+['两个工艺的价格和交期不同','保留每份报价的整段条件并排展示','金额、交期不能跨行串错'],
+['面试改期，原时间作废','旧时间划除，新时间突出','变更不能显示成两个候选时间'],
+['登机口由 A12 改为 C05','只展示原信里的变更','无法根据旧信宣称机场实时状态'],
+['合同付款条款出现两种版本','保留原文差异，回到原信核对','不替用户接受任何条款'],
+['多日布展包含三个节点','按原信日期列出阶段安排','只出现三天工期不算三个日期'],
+['预约改地点并给出新编号','地点变更和复制编号可以并存','必须引用正确编号并去重'],
+['工作坊日程和自带材料','日程搭配物品清单','别把同一内容重复显示在两组里']
+]],
+['原服务核对',[
+['申请新的第三方应用权限','核对申请内容和原始通知','允许用户核对，不代替批准'],
+['本月订阅扣款失败','查看原信，回到账单服务核对','不收集或修改银行卡信息'],
+['余额不足，交易被拒','先核对这笔交易是否属于本人','不能把缺失金额写成零，也不自动建议充值'],
+['卡片冻结并带有处理期限','展示原信和可核对期限','标为已核对不等于解冻成功'],
+['账户异常需要本人验证','提示从原服务核查账号','不在邮件内模拟验证表单'],
+['网站上提交申请或修改订单','保留原始办理要求和期限','不生成已提交或已修改的成功状态']
+]],
+['按需工具',[
+['按印量比较两种印刷总价','用户要求后试算固定费与单价','稳定的计算公式可以逐步预制'],
+['按预算倒推最大可订购数量','显示数量上限与取整依据','已经有预算字段时不用重新询问'],
+['墙面尺寸、损耗、箱规和已有库存','整箱进位后扣减可用库存','输入不全时不能凭空给结果'],
+['调整演出顺序并检查时长','重排后重新计算时间，预览回复','需要核对时长和场次是否一一对应'],
+['相邻座位须同时满足偏好','本机试排可行组合','不宣称座位已预留或仍可售'],
+['面包出炉时间倒推开工时间','按取货时刻倒推醒发、烘烤和冷却','跨日时需说明日期变化'],
+['两行字幕分别限制字数','编辑后逐行计数，预览回复','需要核对标点、数字和空格口径']
+]],
+['尚未接入',[
+['自动查所有参会人的共同空档','需可信日历连接与可用时间数据','目前只能基于来信里的候选时间'],
+['从任意来信直接撤权或审批','需服务授权、目标确认和成功回执','当前只支持核对'],
+['自动修改扣款卡和重试支付','需安全的原服务操作路径','不在邮箱中模拟支付结果'],
+['将多次提醒合并成一笔未结交易','需交易标识、后续成功回执与状态更新','同一发件人不代表同一笔交易'],
+['把附件里的表格自动汇总成报价','需用户允许解析对应附件','当前模型请求不含附件内容'],
+['告诉 AI 以后别提醒这类消息','需可见、可撤销的偏好记录','不能把忽略一次当作永久选择']
+]]
+]
+
+
+let chosen='全部'
+const all=groups.flatMap(([category,arr])=>arr.map(row=>[category,...row]))
+$('allCount').textContent=all.length
+function renderRows(){
+ const q=$('query').value.trim().toLocaleLowerCase()
+ const rows=all.filter(([group,...item])=>(chosen==='全部'||chosen===group)&&(!q||[group,...item].join(' ').toLocaleLowerCase().includes(q)))
+ $('matches').textContent='显示 '+rows.length+' / '+all.length+' 个设计场景'
+ $('rows').replaceChildren()
+ $('nothing').hidden=!!rows.length
+ rows.forEach(([group,mail,action,guard])=>{
+   const tr=document.createElement('tr')
+   for(const [i,text] of [mail,action,guard].entries()){
+     const td=document.createElement('td');td.textContent=text
+     if(i===0){const small=document.createElement('span');small.className='type';small.textContent=group;td.append(small)}
+     if(i===2)td.dataset.title='留意'
+     tr.append(td)
+   }
+   $('rows').append(tr)
+ })
+ for(const button of $('facets').children)button.setAttribute('aria-pressed',button.textContent===chosen)
+}
+for(const group of ['全部',...groups.map(g=>g[0])]){
+ const b=document.createElement('button')
+ b.textContent=group;b.onclick=()=>{chosen=group;renderRows()};$('facets').append(b)
+}
+$('query').oninput=renderRows
+renderRows()
+for(const a of document.querySelectorAll('a[href^="https://"]')){a.rel='noopener noreferrer';a.target='_blank'}
+for(const tr of document.querySelectorAll('#others tbody tr'))tr.lastElementChild.dataset.title='对我们'
+</script></body></html>

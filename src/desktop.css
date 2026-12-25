@@ -16,12 +16,15 @@
 @media (max-height:805px){[data-desktop] .identity{padding-block:14px 13px}}
 @media (max-height:655px){[data-desktop] .identity{padding-block:8px}}
 @media (max-width:940px){[data-desktop] .drag-handle{left:78px}}
-@media (max-width:760px){[data-desktop] .mobile-top{top:36px}[data-desktop] .drag-handle{left:0}}
+@media (max-width:760px){
+  [data-desktop] .mobile-top{top:calc(env(titlebar-area-height,34px) + 4px)}
+  [data-desktop] .drag-handle{left:0}
+  [data-desktop] .masthead,[data-desktop] .mail-page{padding-top:calc(env(titlebar-area-height,34px) + 56px)}
+}
 
 /* Names and labels at window and touch sizes. */
 .logo span{font-size:clamp(18px,1.55vw,21px);letter-spacing:-.045em;font-weight:725}
 .logo{gap:6px}
-.logo .brand-mark{flex-shrink:0}
 .account-btn b,.account-btn small{white-space:nowrap}
 .welcome h1{letter-spacing:-.042em;gap:.23em;max-width:100%;white-space:nowrap}
 .welcome h1 .greeting-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:1ch;padding-right:.03em}

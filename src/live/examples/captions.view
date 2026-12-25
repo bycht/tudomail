@@ -1,0 +1,27 @@
+const lines = ['树下那个骑车的少年是我', '那时候没有人知道他会去哪里']
+const compact = ['树下骑车的少年是我', '没人知道他将去哪儿']
+if (event?.name === 'tighten') {
+  state.first = compact[0]
+  state.second = compact[1]
+}
+const current = [String(state.first ?? lines[0]), String(state.second ?? lines[1])]
+let valid = true
+function edit(t,i) {
+  let count = 0
+  const preview = [...t].map(c => {
+    if (/\p{Script=Han}/u.test(c)) count++
+    return count > 9 ? '<mark class="warn">'+esc(c)+'</mark>' : esc(c)
+  }).join('')
+  const ok = count>0 && count<=9
+  if(!ok)valid=false
+  return `<div class="stack" style="gap:4px">
+    <div class="spread"><small>第${i===0?'一':'二'}句</small><b class="${ok?'good':'warn'}">${count>9?'超出 '+(count-9)+' 字':count+' / 9 字'}</b></div>
+    <input name="${i===0?'first':'second'}" value="${esc(t)}" maxlength="90" aria-label="第${i===0?'一':'二'}句字幕">
+    ${count>9?'<small>'+preview+'</small>':''}
+  </div>`
+}
+const fields=current.map(edit).join('')
+return `<div class="grid">${fields}</div>
+${valid?
+  '<div class="panel stack" style="text-align:center;gap:2px"><small>字幕预览</small><b>'+current.map(esc).join('<br>')+'</b></div><reply label="把两行字幕放进回信">你好，两行对白已调整，请看这个版本。\n\n'+current.map(esc).join('\n')+'</reply>':
+  '<div class="spread"><small>只计汉字，标点不计。</small><button name="tighten">试用精简稿</button></div>'}`

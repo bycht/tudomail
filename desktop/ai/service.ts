@@ -1,20 +1,26 @@
 import {randomUUID} from 'node:crypto'
-import { excerpt } from '../../src/prepared.ts'
+import { ASTRA_MODEL,excerpt,viewGoal } from '../../src/prepared.ts'
 import type { AccountState, APIInput, APIResult, Connection, MailExcerpt, Preparation } from '../../src/prepared.ts'
 import { endpoint, inspectKey, validKey } from './api.ts'
+import { canDesign } from '../../src/actionPolicy.ts'
 import type { CheckedKey, ProviderKey } from './api.ts'
 import { validLanguage } from '../../src/i18n.ts'
 import { canUsePlan, Denied, refresh, revoke, signIn } from './oauth.ts'
 import type { Grant, Registration } from './oauth.ts'
 import { planModel, generate } from './generate.ts'
-import { AIError, failure } from './http.ts'
+import { AIError, failure,resource } from './http.ts'
 import type { Transport } from './http.ts'
 
 type Active={provider:'chatgpt',grant:Grant,model:string}|(ProviderKey & {model:string})
+// Do not silently send an old key to a new destination or upgrade a metered
+// API connection. An existing ChatGPT grant can rediscover Astra in its own catalog.
+function needsSwitch(active:Active){
+  return active.provider!=='chatgpt'&&(active.provider!=='openai'||active.base!==resource||active.model!==ASTRA_MODEL)
+}
 type RecordData={host:string,since?:number,profile?:Registration,active?:Active,welcomed?:boolean,pause?:'login'|'limit'|'unavailable'}
 export type Persistence={read:()=>Promise<RecordData|undefined>,write:(value:RecordData,signal?:AbortSignal)=>Promise<void>}
 
-export async function createAssistant(storage:Persistence,open:(url:string)=>Promise<void>,http:Transport=fetch){
+export async function createAssistant(storage:Persistence,open:(url:string)=>Promise<void>,http:Transport=fetch,planHttp:Transport=http){
   let saved:RecordData={host:'urn:uuid:'+randomUUID()}
   let storageFailed=false
   let operation:AbortController|undefined
@@ -27,11 +33,12 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
   async function checkKey(input:APIInput):Promise<APIResult>{
     clearKey()
     if(storageFailed||operation||!input||!!saved.active!==(input.replace===true))return {error:'cancelled'}
+    if(input.provider!=='openai')return {error:'endpoint'}
     let account:ProviderKey
     if(input.reuse===true){
       // The saved secret can only be used with its original provider and endpoint.
       const current=saved.active
-      if(!current||current.provider==='chatgpt'||current.provider!==input.provider)return {error:'key'}
+      if(!current||current.provider!=='openai'||current.base!==resource)return {error:'key'}
       account={provider:current.provider,base:current.base,key:current.key}
     }else{
       const base=endpoint(input)
@@ -66,8 +73,9 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
     if(storageFailed)return {error:'storage'}
     const returning=profile?.email||(profile?'Saved account':undefined)
     if(!active)return {returning}
+    if(needsSwitch(active))return {provider:active.provider,since:saved.since,error:'legacy'}
     const error=active.provider==='chatgpt'&&!canUsePlan(active.grant)?'scope':pause
-    return {provider:active.provider,base:active.provider==='chatgpt'?undefined:active.base,since:saved.since,account:active.provider==='chatgpt'?returning:undefined,model:active.model,error}
+    return {provider:active.provider,base:active.provider==='chatgpt'?undefined:active.base,since:saved.since,account:active.provider==='chatgpt'?returning:undefined,model:ASTRA_MODEL,error}
   }
   function cancel(){
     clearKey()
@@ -76,7 +84,7 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
   }
   async function connect(input:Connection):Promise<AccountState>{
     if(storageFailed)return {error:'storage'}
-    if(operation||!input||typeof input.includeExisting!=='boolean'||!['chatgpt','claude','openai','compatible'].includes(input.provider))return {error:'connection'}
+    if(operation||!input||typeof input.includeExisting!=='boolean'||!['chatgpt','openai'].includes(input.provider))return {error:'connection'}
     const prior=saved.active
     const registration=saved.profile
     if(prior&&!input.replace&&(input.provider!=='chatgpt'||!status().error||prior.provider!==input.provider))return {error:'connection'}
@@ -86,7 +94,7 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       const state=status()
       const signOut=prior?.provider==='chatgpt'&&registration&&
         (saved.active?.provider!=='chatgpt'||saved.profile?.client!==registration.client)
-      const revokeWarning=signOut?!await revoke(http,registration,prior.grant):false
+      const revokeWarning=signOut?!await revoke(planHttp,registration,prior.grant):false
       return {...state,welcome,revokeWarning}
     }
     const controller=operation=new AbortController()
@@ -95,11 +103,11 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       if(input.provider==='chatgpt'){
         await commit(saved,signal) // Persist the installation identity before starting registration.
         const previous=input.returning?saved.profile:undefined
-        const {profile,grant}=await signIn(http,open,signal,saved.host,previous,status().error==='scope',validLanguage(input.lang))
+        const {profile,grant}=await signIn(planHttp,open,signal,saved.host,previous,status().error==='scope',validLanguage(input.lang))
         signal.throwIfAborted()
         const allowed=canUsePlan(grant)
         if(!allowed&&prior&&input.replace)return {error:'scope'}
-        const model=allowed?await planModel(http,signal,grant.access):''
+        const model=allowed?await planModel(planHttp,signal,grant.access):''
         const welcome=allowed&&!saved.welcomed
         await commit({...saved,since,profile,welcomed:allowed||saved.welcomed,
           active:{provider:'chatgpt',model,grant},pause:undefined},signal)
@@ -108,13 +116,14 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       const item=checked
       clearKey()
       if(!item||item.view.id!==input.id||item.expires<=Date.now()||item.account.provider!==input.provider||
-        !item.view.models.includes(input.model))return {...status(),error:'expired'}
-      await commit({...saved,since:item.reuse?saved.since:since,active:{...item.account,model:input.model},pause:undefined},signal)
+        input.model!==ASTRA_MODEL||!item.view.models.includes(ASTRA_MODEL))return {...status(),error:'expired'}
+      await commit({...saved,since:item.reuse?saved.since:since,active:{...item.account,model:ASTRA_MODEL},pause:undefined},signal)
       return finish()
     }catch(err){
       const reason=failure(err,controller.signal)
       if(reason==='cancelled')return {error:'connection'}
       if(err instanceof Denied)return {...status(),error:'denied'}
+      if(input.provider==='chatgpt'&&err instanceof AIError&&err.setupError)return {...status(),error:err.setupError}
       return {...status(),error:reason==='invalid'?'connection':reason}
     }finally{if(operation===controller)operation=undefined}
   }
@@ -123,17 +132,30 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
     const {profile,active}=saved
     try{await commit({host:saved.host,welcomed:saved.welcomed,profile})}
     catch{return {error:'storage'}}
-    if(active?.provider==='chatgpt'&&profile && !await revoke(http,profile,active.grant))
+    if(active?.provider==='chatgpt'&&profile && !await revoke(planHttp,profile,active.grant))
       return {...status(),error:'unconfirmed'}
     return status()
   }
   async function prepare(raw:unknown):Promise<Preparation>{
     const input=excerpt(raw)
     if(!input)return {error:'invalid'}
+    const goal=(raw as MailExcerpt).goal
+    if(goal!==undefined){
+      input.goal=viewGoal(goal)
+      if(!input.goal||!canDesign(input,input.goal))return {error:'invalid'}
+      // A fixed diagnostic only. Never forward a program, exception or local field contents.
+      const {retryView}=raw as MailExcerpt
+      if(retryView===true||retryView==='click'||retryView==='input')input.retryView=retryView
+    }
     const arrived=(raw as MailExcerpt).arrived
+    if(!input.goal){
+      const sent=(raw as MailExcerpt).sentAt
+      if(typeof sent==='number'&&Number.isFinite(sent))input.sentAt=sent
+      if(typeof arrived==='number'&&Number.isFinite(arrived))input.arrived=arrived
+    }
     if(saved.since&&(typeof arrived!=='number'||!Number.isFinite(arrived)||arrived<saved.since))return {error:'disabled'}
     const {active,profile}=saved
-    if(!active||storageFailed)return {error:'disabled'}
+    if(!active||storageFailed||needsSwitch(active))return {error:'disabled'}
     if(operation)return {error:'offline'}
     if(saved.pause)return {error:saved.pause}
     const controller=operation=new AbortController()
@@ -144,17 +166,23 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
         if(!profile||!canUsePlan(active.grant))return {error:'disabled'}
         let grant=active.grant
         if(grant.expires<=Date.now()+90_000){
-          grant=await refresh(http,signal,profile.client,grant)
+          grant=await refresh(planHttp,signal,profile.client,grant)
           signal.throwIfAborted()
           await commit({...saved,active:{...active,grant}},signal)
           if(!canUsePlan(grant))return {error:'disabled'}
         }
         credential=grant.access
       }else credential=active.key
-      const model=active.model||await planModel(http,signal,credential)
+      const network=active.provider==='chatgpt'?planHttp:http
+      if(active.provider==='chatgpt'&&active.model!==ASTRA_MODEL){
+        const model=await planModel(network,signal,credential)
+        signal.throwIfAborted()
+        // Preserve any freshly rotated grant, the history boundary and consent.
+        if(saved.active?.provider!=='chatgpt')return {error:'disabled'}
+        await commit({...saved,active:{...saved.active,model}},signal)
+      }
       signal.throwIfAborted()
-      if(!active.model&&saved.active)await commit({...saved,active:{...saved.active,model}},signal)
-      const result=await generate(http,signal,active.provider,credential,model,{...input,lang:validLanguage((raw as MailExcerpt).lang)},active.provider==='chatgpt'?undefined:active.base)
+      const result=await generate(network,signal,credential,{...input,lang:validLanguage((raw as MailExcerpt).lang)})
       signal.throwIfAborted()
       return result
     }catch(err){
@@ -166,6 +194,7 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
     }finally{if(operation===controller)operation=undefined}
   }
   async function resume():Promise<AccountState>{
+    if(saved.active&&needsSwitch(saved.active))return status()
     if(saved.pause && saved.pause!=='login'){
       try {await commit({...saved,pause:undefined})}catch{return {error:'storage'}}
     }

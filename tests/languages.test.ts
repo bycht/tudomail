@@ -7,6 +7,7 @@ import {actions} from '../src/locale/actions.ts'
 import {assistant} from '../src/locale/assistant.ts'
 import {client} from '../src/locale/client.ts'
 import {imports} from '../src/locale/imports.ts'
+import {mailTools} from '../src/locale/mailTools.ts'
 import {analyze} from '../src/parse.ts'
 import {checkCard,excerpt} from '../src/prepared.ts'
 import {demoInbox} from '../src/seed.ts'
@@ -20,7 +21,7 @@ test.afterEach(()=>setLanguage('en'))
 test('Every translation retains the source placeholders, including reordered slots',()=>{
   const seen=new Set<string>()
   const slots=(s:string)=>s.match(/\{\d+\}/g)?.sort()||[]
-  for(const group of [workspace,mail,actions,assistant,imports,client]){
+  for(const group of [workspace,mail,actions,assistant,imports,client,mailTools]){
     for(const [key,pair] of Object.entries(group)){
       assert(!seen.has(key),key)
       seen.add(key)
@@ -117,15 +118,17 @@ test('New card headings follow display preferences and replies use the source la
   for(const {id} of languages){
     const subject='Lunch',text='Pick red or blue and reply.'
     const result=await generate(async(_url,init)=>{
-      const [instructions,mail]=JSON.parse(String(init.body)).messages
+      const {instructions,input:[mail],model}=JSON.parse(String(init.body))
+      assert.equal(model,'gpt-6.3-astra')
       const expected={en:'English','zh-CN':'Simplified Chinese',ja:'Japanese'}[id]
-      assert.ok(instructions.content.includes('Write the title in '+expected+'.'))
-      assert.match(instructions.content,/draft replies in the language of the original email/)
+      assert.ok(instructions.includes('Write the title in '+expected+'.'))
+      assert.match(instructions,/draft replies in the language of the original email/)
       assert.ok(mail.content.includes(text))
-      return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({
-        action:'reply',title:'Choose',choices:['red','blue'],draft:'I prefer {choice}.',
-      })}}]})
-    },new AbortController().signal,'compatible','synthetic','test',{subject,text,lang:id},'http://localhost/v1')
+      const reply=JSON.stringify({action:'reply',title:'Choose',choices:['red','blue'],draft:'I prefer {choice}.'})
+      const event={type:'response.completed',response:{status:'completed',model,output:[
+        {type:'message',content:[{type:'output_text',text:reply}]}]}}
+      return new Response('data: '+JSON.stringify(event)+'\n\n')
+    },new AbortController().signal,'synthetic',{subject,text,lang:id})
     assert('card' in result)
     assert.equal(result.card?.blocks[0].items[0].reply,'I prefer red.')
   }

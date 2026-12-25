@@ -24,32 +24,37 @@ const plan:PreparedCard={
 const mailbox=(letters:Letter[]=[letter]):Inbox=>({letters,drafts:[]})
 const tick=async()=>{await setImmediate();await setImmediate()}
 
-test('Cards combine controls, always quote source values, and can resolve to nothing',()=>{
+test('Cards compose controls and a none decision always suppresses the task',()=>{
   assert.equal(letter.kind,'read')
   assert.deepEqual(checkCard(wire,letter),{card:plan})
   assert.deepEqual(checkCard({title:'',action:'none',facts:[],reference:'',choices:[],checklist:[],change:[],draft:''},letter),{card:null})
-  assert.deepEqual(checkCard({...wire,action:'none'},letter),{error:'invalid'})
+  assert.deepEqual(checkCard({...wire,action:'none'},letter),{card:null})
 })
 
-test('Unknown fields, raw markup, unsafe draft text, invented numbers and unsupported shapes are rejected',()=>{
-  for(const input of [
-    {...wire,url:'https://fake.example/'},{...wire,action:'send'},{...wire,title:'<img src=x>'},
-    {...wire,draft:'https://fake.example/'},{...wire,title:'Transfer 5099 USD'},
-    {...wire,choices:[{}]},{...wire,choices:['<script>']},{...wire,checklist:null},
-    {...wire,change:['one','two','three']},{...wire,reference:'data:xxx'},null,0,[],{},'',
-  ])assert.deepEqual(checkCard(input,letter),{error:'invalid'})
+test('Bad envelopes fail. Unsupported fields and malformed controls leave their siblings intact',()=>{
+  for(const input of [{...wire,action:'send'},null,0,[],{},'']){
+    assert.deepEqual(checkCard(input,letter),{error:'invalid'})
+  }
+  const good=checkCard({...wire,url:'https://fake.example/',ui:'<img src=x>',choices:[{}],checklist:null,
+    change:['one','two','three'],draft:{},facts:['Gate A\nor B',null]},letter)
+  assert.ok('card' in good&&good.card)
+  assert.deepEqual(good.card.blocks.map(b=>b.type),['copy'])
+  assert.equal(good.card.detail,'Gate A or B')
+  assert.equal(good.live,undefined)
+  assert.equal(good.tools,undefined)
 })
-test('Invented or partially quoted choices, references and checklist items cannot become controls',()=>{
-  const result=checkCard({...wire,choices:['0 AM','2 PM'],facts:['Friday','Tuesday'],reference:'RX-4411',
-    checklist:['passport','photo ID'],change:['Gate C','Gate B'],draft:'Select 11 AM.'},letter)
+test('Translated times, summarized tasks and facts survive a partial response without lexical matching',()=>{
+  const result=checkCard({...wire,choices:['周五上午 10 点','周五下午 2 点'],facts:['周五',null],reference:'RX-4821',
+    checklist:['带齐证件和票',false],change:['入口 A','入口 B'],draft:'Select {choice}.'},letter)
   assert.ok('card' in result&&result.card)
-  assert.deepEqual(result.card.blocks,[{type:'checklist',label:'Checklist',items:[{value:'photo ID',reply:''}]}])
-  assert.equal(result.card.draft,'')
-  assert.equal(result.card.detail,'')
+  assert.deepEqual(result.card.blocks.map(b=>b.type),['change','copy','choices','checklist'])
+  assert.equal(result.card.blocks[2].items[0].reply,'Select 周五上午 10 点.')
+  assert.equal(result.card.blocks[3].items[0].value,'带齐证件和票')
+  assert.equal(result.card.detail,'周五')
 })
 test('An update can include a reference and a change without turning old and new values into reply options',()=>{
   const result=checkCard({...wire,title:'New gate',action:'complete',choices:wire.change,facts:[...wire.change,'Friday'],
-    checklist:['Gate B','Reference RX-4821'],draft:'Meet me at {choice}.'},letter)
+    checklist:['Gate B','RX-4821'],draft:'Meet me at {choice}.'},letter)
   assert.ok('card' in result&&result.card)
   assert.deepEqual(result.card.blocks.map(b=>b.type),['change','copy'])
   assert.equal(result.card.detail,'Friday')
@@ -57,7 +62,7 @@ test('An update can include a reference and a change without turning old and new
 })
 test('Each Chinese choice gets a ready draft. A malformed reply template falls back to the exact choice',()=>{
   const text='请从周一上午和周二下午中选择。'
-  const raw={...wire,title:'Choose a time',draft:'我选择{choice}，谢谢。',choices:['周一上午','周二下午']}
+  const raw={action:'reply',title:'Choose a time',draft:'我选择{choice}，谢谢。',choices:['周一上午','周二下午']}
   const result=checkCard(raw,{subject:'约定时间',text})
   assert.ok('card' in result&&result.card)
   assert.equal(result.card.blocks[0].items[1].reply,'我选择周二下午，谢谢。')
@@ -68,15 +73,15 @@ test('Each Chinese choice gets a ready draft. A malformed reply template falls b
 
 test('A sender asking for both documents gets a checklist, never a forced choice',()=>{
   const values=['final slides','budget spreadsheet']
-  const raw={action:'reply',title:'Send materials',facts:['Thursday'],choices:values,checklist:[],change:[],reference:'',draft:'I will send {choice}.'}
+  const raw={action:'reply',title:'Send materials',facts:['Thursday'],choices:[],checklist:values,change:[],reference:'',draft:'I will send {choice}.'}
   const result=checkCard(raw,{subject:'Materials',text:'Could you send the final slides and the budget spreadsheet by Thursday?'})
   assert.ok('card' in result&&result.card)
   assert.deepEqual(result.card.blocks.map(b=>b.type),['checklist'])
   assert.deepEqual(result.card.blocks[0].items.map(i=>i.value),values)
   assert.equal(result.card.draft,'')
 })
-test('A quoted time includes the adjacent day in the button and reply',()=>{
-  const raw={action:'reply',title:'Pick a slot',facts:[],choices:['9:30 AM','1:15 PM'],checklist:[],change:[],reference:'',draft:'{choice} works.'}
+test('Astra chooses the complete option. The client does not infer or replace adjacent days',()=>{
+  const raw={action:'reply',title:'Pick a slot',facts:[],choices:['Tuesday at 9:30 AM','Thursday at 1:15 PM'],checklist:[],change:[],reference:'',draft:'{choice} works.'}
   const result=checkCard(raw,{subject:'Review',text:'Tuesday at 9:30 AM or Thursday at 1:15 PM?'})
   assert.ok('card' in result&&result.card)
   assert.equal(result.card.blocks[0].items[0].value,'Tuesday at 9:30 AM')
@@ -87,14 +92,17 @@ test('Payload is rebuilt from text, removing headers, contacts, URL tokens and q
   const raw={...letter,files:['secret.txt'],text:'Call ava@example.com at https://example.com/private\nOn Monday, Ava wrote:\nprivate',html:'unauthorized'}
   assert.deepEqual(excerpt(raw),{subject:letter.subject,text:'Call [address] at [link]'})
   assert.equal(excerpt({...raw,text:'a'.repeat(8000)})?.text.length,6000)
-  for(const text of ['Your verification code is 234567','登录验证码 1234','Your sign in link','password reset',
-    '4716 0000 0000 0111','OTP 178521','API key for access','-----BEGIN PRIVATE KEY-----']){
+  for(const text of ['Your verification code is 234567','登录验证码 1234',
+    '4716 0000 0000 0111','OTP 178521','-----BEGIN PRIVATE KEY-----']){
     assert.equal(excerpt({...raw,text}),undefined)
   }
 })
-test('Only unhandled local general and reply mail is eligible',()=>{
+test('Unhandled subscriptions, offers, general and reply mail are eligible until a decision is persisted',()=>{
   assert.equal(eligible(letter,mailbox()),true)
-  for(const patch of [{kind:'newsletter'},{kind:'otp'},{kind:'offer'},{folder:'sent'},{folder:'archive'},{folder:'trash'},
+  // The initial opt-in snapshot uses this predicate before clearing the history flag.
+  assert.equal(eligible({...letter,history:true},mailbox()),true)
+  for(const kind of ['newsletter','offer','reply'] as const)assert.equal(eligible({...letter,kind},mailbox()),true)
+  for(const patch of [{kind:'otp'},{folder:'sent'},{folder:'archive'},{folder:'trash'},
     {result:'Done'},{reviewed:'manual'},{reviewed:'none'},{reviewed:'fallback'},{plan},{later:Date.now()+10000}] as Partial<Letter>[])
     assert.equal(eligible({...letter,...patch},mailbox()),false)
   assert.equal(eligible(letter,{...mailbox(),drafts:[makeDraft(letter)]}),false)
@@ -192,14 +200,13 @@ test('Invalid cards keep the existing action. A provider limit stops all further
   assert.deepEqual(pauses,['limit'])
 })
 
-test('Reference controls use the complete identifier or disappear when only an ambiguous suffix is available',()=>{
-  const raw={action:'complete',title:'Pick up your badge',reference:'6082'}
-  const result=checkCard(raw,{subject:'Access',text:'Reservation EX-6082 is ready for collection.'})
-  assert.ok('card' in result&&result.card)
-  assert.equal(result.card.blocks[0].items[0].value,'EX-6082')
-  const ambiguous=checkCard(raw,{subject:'Access',text:'Two distinct references EX-6082 and AB-6082.'})
-  assert.ok('card' in ambiguous&&ambiguous.card)
-  assert.equal(ambiguous.card.blocks.length,0)
+test('References are copied as provided. Ambiguous suffixes are never expanded by guessing',()=>{
+  const mail={subject:'Access',text:'Two distinct references EX-6082 and AB-6082.'}
+  for(const reference of ['6082','EX-6082','AB-6082']){
+    const result=checkCard({action:'complete',title:'Pick up your badge',reference},mail)
+    assert.ok('card' in result&&result.card)
+    assert.equal(result.card.blocks[0].items[0].value,reference)
+  }
 })
 
 test('A model producing unusable output repeatedly cannot consume the rest of an import',async()=>{

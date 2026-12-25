@@ -2,16 +2,38 @@ import { day, hour, minute, dateLabel, complete } from './model.ts'
 import type { Inbox, Letter, Stamp, Result } from './model.ts'
 
 export const demoName = 'Alex'
+export const demoAddress = 'demo@tudo.example'
 
-const subscriptions: [Stamp,string,string,string][] = [
-  ['figma','Figma','Five ideas from the design community','Explore new ways to use component properties, shared libraries and variables in this week’s community files.'],
-  ['notion','Notion','A simpler way to plan your week','Try these calendars for keeping projects, meetings and personal plans in one place.'],
-  ['linear','Linear','Product updates for your team','Catch up on new project views, progress reports and ways to automate your workflow.'],
-  ['dribbble','Dribbble','12 designs worth a closer look','This week, independent designers share new work in type, illustration and sound.'],
-  ['producthunt','Product Hunt','Three tools to try today','Meet a new note-taking app and two developer tools. We spoke to the people behind them.'],
-  ['medium','Medium','Your weekly reading list','Set aside some time for three essays on products, engineering and design.'],
-  ['substack','Substack','A month of new voices','Discover the latest essays and conversations from writers you follow.'],
+const subscriptions: [Stamp,string,string,string,string][] = [
+  ['figma','Figma','Five ideas from the design community','In this week’s community file, switch between light and dark mode with one variable instead of duplicating every screen. The file includes five examples you can remix.','Switch themes with one variable and keep a single set of screens. Includes five editable examples.'],
+  ['notion','Notion','A simpler way to plan your week','This week’s template combines project deadlines, meetings and personal plans in one calendar. Filter it by team to see what is due before Friday.','See meetings and deadlines on one calendar. Filter by team to find what is due this week.'],
+  ['linear','Linear','Product updates for your team','A new weekly report lists projects that slipped and flags tasks without an owner. You can schedule it for Friday afternoon.','Schedule a Friday report of delayed projects and tasks without owners.'],
+  ['dribbble','Dribbble','12 designs worth a closer look','Our picks include a transit team’s solution to confusing characters on small subway signs. They added a slash to the zero and drew a rounder letter O. See all 12 designs inside.','A subway team made small signs easier to read with a slashed zero and a rounder letter O.'],
+  ['producthunt','Product Hunt','Three tools to try today','One offline notebook lets you tap a sentence to hear what was recorded as you typed it. Two developer tools compare API responses and detect duplicate requests. Meet the makers in today’s interviews.','Tap a note to replay the matching audio. Two other tools compare API responses and flag duplicate requests.'],
+  ['medium','Medium','Your weekly reading list','This week’s three essays cover product, engineering and design. One team moved sign-up to the first save. The share of new users who created a project rose from 32% to 41%.','After a team moved sign-up to the first save, project creation among new users rose from 32% to 41%.'],
+  ['substack','Substack','A month of new voices','We interviewed two independent writers who split their weekly newsletter into a short Wednesday column and a long weekend essay. Both shared their editorial calendars at the end.','Two writers split one weekly edition into a Wednesday column and a weekend essay. Both shared their calendars.'],
 ]
+
+// Reserved domains keep every demo exchange fictional, including the
+// domain-based brand lookup used by real imported and synced messages.
+function exchanges(time:number):Letter[]{
+  function incoming(id:string,from:string,address:string,ago:number,subject:string,text:string,stamp?:Stamp):Letter{
+    return {id,from,address,subject,text,time:time-ago,folder:'archive',kind:'read',read:true,stamp}
+  }
+  function outgoing(id:string,parent:Letter,ago:number,text:string):Letter{
+    return {id,from:'Me',address:demoAddress,to:parent.address,subject:'Re: '+parent.subject,text,time:time-ago,folder:'sent',kind:'read',read:true,reference:parent.id}
+  }
+  const support=incoming('support-1','Claude Support','support@claude.example',day+2*hour,'Invoice details','We can add your studio name to the invoice. What name should we use?')
+  const payment=incoming('billing-1','Anthropic Billing','billing@anthropic.example',day+hour,'Updated invoice','The new invoice for Harbor Studio is ready. You can find it in Billing under your workspace settings.')
+  const mia=incoming('mia-1','Mia Chen','mia@studio.example',2*day,'First sign-in','I’ve put the two home page drafts on the board. Where do you think a new user will get stuck?','jia')
+  return [mia,outgoing('mia-2',mia,2*day-hour,'The first screen asks for too many decisions. I’d show one next step and let people explore the rest.'),
+    incoming('mia-3','Mia Chen',mia.address,day,'Re: First sign-in','Good point. I’ll try that in the next version. Let’s look at it together on Friday.','jia'),
+    support,outgoing('support-2',support,day+95*minute,'Please use Harbor Studio. Could you also update the last invoice?'),
+    payment,outgoing('support-3',support,28*minute,'I found the new invoice, thanks! Will the same name appear next month?'),
+    incoming('support-4','Claude Support',support.address,minute,'Re: Invoice details','Yes, future invoices will use Harbor Studio automatically. You won’t need to change it again.'),
+    incoming('openai-1','OpenAI','receipts@openai.example',day,'Your receipt','Your monthly plan has renewed. The receipt is available in your billing history.'),
+    incoming('openai-2','ChatGPT','updates@chatgpt.example',35*minute,'Shared project','Your invitation was accepted. Your teammate can now see the project files.')]
+}
 
 export function demoInbox(time = Date.now()): Inbox {
   const friday = new Date(time)
@@ -29,25 +51,25 @@ export function demoInbox(time = Date.now()): Inbox {
       id:'jia', from:'Mia Chen', address:'mia@studio.example', subject:'Friday’s product review',
       text:`Hi ${demoName},\n\nWe’re meeting in the Harbor Room on Friday, ${dateLabel(+friday,'en')}, from 2 to 3 PM for a review of the new home page.\n\nI’d love your take on what people see right after they sign in for the first time. Can you join us? If another time works better, let me know.\n\nThanks,\nMia`,
       kind:'reply',time:time-12*minute,stamp:'jia',folder:'inbox',
-      action:'Can you join Friday’s product review?',extra:meet+'  ·  Harbor Room',
+      action:'Confirm attendance at Friday’s review',summary:'Mia wants feedback on the first screen new users see after signing in.',extra:meet+'  ·  Harbor Room',
       suggestions:['Friday at 2 works for me. See you there!','Could we move it to 3 PM? I have a conflict at 2.','I can’t make it this time. Could you send me the notes?']
     },
     {
       id:'claude', from:'Claude', address:'updates@anthropic.example',stamp:'claude',
       subject:'Developer invitation · $50 in Claude API credits',
-      action:'Apply for $50 in Claude API credits?',
+      action:'$50 in Claude API credits',summary:'No credit card required. Expect a decision within three business days.',
       extra:`Apply by ${until}  ·  Valid for 30 days after approval`,
       text:`Hi ${demoName},\n\nWe’re inviting developers to try our API with $50 in credits. No credit card is required.\n\nApply by ${until}. We’ll email you a decision within three business days. Credits expire 30 days after approval.\n\nThe Claude team\n\nThis invitation is fictional. No real credits are available through this demo.`,
       kind:'offer',time:time-42*minute,folder:'inbox',
     },
-    ...subscriptions.map(([stamp,from,subject,text],i):Letter=>({
-      id:'news-'+i, from, stamp, address:'news@'+stamp+'.example', subject,
+    ...subscriptions.map(([stamp,from,subject,text,summary],i):Letter=>({
+      id:'news-'+i, from, stamp, address:'news@'+stamp+'.example', subject,summary,
       text:text+'\n\nYou can unsubscribe in your email preferences.\n\n'+from,
       time:time-(76+i*24)*minute, kind:'newsletter',folder:'inbox',
     })),
     {
       id:'more-figma', from:'Figma', address:'news@figma.example', stamp:'figma', kind:'newsletter',
-      subject:'A workshop on design systems',text:'Join our online workshop on managing shared components and design tokens across teams.\n\nUnsubscribe · Figma',time:time-5*hour,folder:'inbox',
+      subject:'A workshop on design systems',summary:'Online workshop on sharing design tokens and components across teams.',text:'Join our online workshop on managing shared components and design tokens across teams.\n\nUnsubscribe · Figma',time:time-5*hour,folder:'inbox',
     },
     {
       id:'lin', from:'Noah Park', address:'noah@studio.example', subject:'Interview guide for next week',
@@ -78,11 +100,11 @@ export function demoInbox(time = Date.now()): Inbox {
       text:'Your subscription has renewed. Here’s a copy of this month’s receipt.',kind:'read',folder:'archive',time:time-2*day,read:true
     },
     {
-      id:'out1',from:'Me',address:'demo@breeze.example',to:'noah@studio.example',subject:'Interview plan',
+      id:'out1',from:'Me',address:demoAddress,to:'noah@studio.example',subject:'Interview plan',
       text:'Hi Noah,\n\nNext week’s interview plan is ready. Could you take another look at the questions?\n\nThanks!',kind:'read',folder:'sent',time:time-day,read:true
     }
   ]
-  return {letters:inbox,drafts:[]}
+  return {letters:[...inbox,...exchanges(time)],drafts:[]}
 }
 
 // Keep legacy on-disk statuses readable without touching the contents of imported mail.
@@ -110,7 +132,8 @@ export function refreshDemoProfile(name:string, demo:Inbox) {
   const start = sentAt ? sentAt+12*minute : Math.max(0,...demo.letters.map(l=>l.time)) || Date.now()
   const samples = new Map(demoInbox(start).letters.map(l=>[l.id,l]))
   let useDefault=!name
-  const letters=migrateResults(demo).letters.map(l=>{
+  const letters=migrateResults(demo).letters.map(letter=>{
+    const l=letter.address==='demo@breeze.example' ? {...letter,address:demoAddress} : letter
     const fresh = samples.get(l.id)
     if (!fresh) return l
     const greeting = ['jia','claude','lin'].includes(l.id) ?

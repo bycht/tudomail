@@ -51,6 +51,15 @@ test('Domain settings require secure mail transports, validate identity and bloc
     assert.throws(()=>validateDelivery({...body,...invalid}),MailFailure)
   }
 })
+test('Gmail app passwords accept pasted groups without changing other providers’ passwords',()=>{
+  const password='abcd efgh\u00a0ijkl\u202fmnop '
+  const gmail=newAccount({...sample,imapHost:'imap.gmail.com',smtpHost:'smtp.gmail.com',password},'a')
+  assert.equal(imapOptions(gmail).auth?.pass,'abcdefghijklmnop')
+  assert.equal(smtpOptions(gmail).auth.pass,'abcdefghijklmnop')
+  const other=newAccount({...sample,password},'b')
+  assert.equal(imapOptions(other).auth?.pass,password)
+  assert.equal(smtpOptions(other).auth.pass,password)
+})
 test('Accounts survive restart. A failed verification or vault write cannot replace the last good settings.',async()=>{
   const storage=store()
   const {api}=await createMailbox(storage,{...wire,verify:async a=>{if(a.password==='bad')throw new MailFailure('smtpLogin')}})

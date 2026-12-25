@@ -1,6 +1,6 @@
 {
-  "name": "Breeze Mail",
-  "short_name": "Breeze Mail",
+  "name": "Tudo Mail",
+  "short_name": "Tudo Mail",
   "description": "Turn messages into actions.",
   "display": "standalone",
   "start_url": "./",

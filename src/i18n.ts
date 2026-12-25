@@ -4,6 +4,7 @@ import { actions } from './locale/actions.ts'
 import { assistant } from './locale/assistant.ts'
 import { client } from './locale/client.ts'
 import { imports } from './locale/imports.ts'
+import { mailTools } from './locale/mailTools.ts'
 
 export const languages = [
   {id:'en',name:'English'},
@@ -15,7 +16,7 @@ export function validLanguage(value:unknown):Language {
   return languages.find(l=>l.id===value)?.id ?? 'en'
 }
 
-const messages = {...workspace,...mail,...actions,...assistant,...imports,...client}
+const messages = {...workspace,...mail,...actions,...assistant,...imports,...client,...mailTools}
 export type Message = keyof typeof messages
 type Value = string|number
 let current:Language='en'

@@ -4,16 +4,20 @@ import {tr,known} from './i18n.ts'
 import {clock,isAddress} from './model.ts'
 import {defaultSender,detectService,needsMicrosoftLogin,services,type Alias,type MailAccount,type Sender,type MailProblem,type Service} from './mailAccounts.ts'
 import {useMail,saveAccount,saveAlias,changeAccount,mailProblem,refreshMail} from './sync.ts'
-import {dismiss,go,pref,show,switchBox,useAI,useDemo,useView} from './store.ts'
+import {dismiss,go,pref,show,switchBox,useAI,useData,useDemo,useView} from './store.ts'
+import {identityFor} from './identities.ts'
+import {Dot,LabelEditor} from './mailboxLabel.tsx'
 import {providerNames} from './prepared.ts'
 import {Button,Field,IconButton,Options,Sheet,SelectBox} from './ui.tsx'
-import {ArrowLeft,ArrowRight,Send,Check,ChevronRight,MailPlus,Plus,Pencil,RotateCcw,Tray,Trash,Spinner,Mail,Sliders} from './icons.ts'
+import {ArrowLeft,ArrowRight,Send,Check,ChevronRight,ExternalLink,MailPlus,Plus,Pencil,RotateCcw,Tray,Trash,Spinner,Mail,Sliders} from './icons.ts'
 
 export function MailAccounts(){
   const {accounts,status,error,changing}=useMail()
   const demo=useDemo()
   const [remove,setRemove]=useState<Sender>()
   const [edit,setEdit]=useState<{owner:MailAccount,alias?:Alias}>()
+  const labels=useData(s=>s.labels)
+  const [editingLabel,editLabel]=useState<string>()
   const primary=defaultSender(accounts)
   const isAlias=!!remove&&!accounts.some(item=>item.id===remove.id)
   const active=accounts.some(a=>status[a.id]?.busy)
@@ -33,16 +37,21 @@ export function MailAccounts(){
       {error&&<p role="alert" className="notice danger-text">{mailProblem(error)}</p>}
       {accounts.map(a=>{
         const state=status[a.id]
+        const {color,name}=identityFor(a,labels)
         return <Fragment key={a.id}><div className="mail-account">
-          <span className={'identity-mark'+(a.paused?' muted':'')}><Mail size={20}/></span>
+          <button type="button" className="identity-mark edit-label" title={tr('Mailbox label and color')} aria-label={tr('Mailbox label and color')+' · '+a.email}
+            style={{color,backgroundColor:'color-mix(in srgb, '+color+' 12%, var(--raised))'}} aria-expanded={editingLabel===a.id}
+            onClick={()=>editLabel(editingLabel===a.id?undefined:a.id)}><Mail size={20}/></button>
           <div className="identity-copy">
-            <b title={a.email}>{a.email}</b>
+            <b title={a.email}>{name}</b>
+            {name!==a.email&&<small className="identity-email" title={a.email}>{a.email}</small>}
             <small className={state?.error?'danger-text':''}>
               {a.paused?tr('Paused'):state?.error?mailProblem(state.error):state?.busy?tr('Syncing…'):state?.at?tr('Synced {0}',clock(state.at)):tr('Connected')}
             </small>
           </div>
           {primary===a&&<span className="default-address">{tr('Default sender')}</span>}
           <Options label={a.email+' · '+tr('More actions')} items={[
+            {name:tr('Mailbox label and color'),icon:<Dot color={color}/>,run:()=>editLabel(a.id)},
             ...(!a.paused&&primary!==a?[{name:tr('Set as default sender'),icon:<Check size={16}/>,run:()=>void changeAccount(a.id,'default')}]:[]),
             ...(!a.paused?[{name:tr('Add sending address'),icon:<Plus size={16}/>,run:()=>setEdit({owner:a})}]:[]),
             {name:tr('Edit account'),icon:<Pencil size={16}/>,run:()=>show({type:'mailSetup',id:a.id})},
@@ -50,8 +59,9 @@ export function MailAccounts(){
             {name:tr('Remove account'),icon:<Trash size={16}/>,danger:true,divider:true,run:()=>setRemove(a)},
           ]}/>
         </div>
+        {editingLabel===a.id&&<LabelEditor account={a} back={()=>editLabel(undefined)}/>}
         {a.aliases?.map(item=><div key={item.id} className="mail-account mail-alias">
-          <span className="identity-mark muted"><Send size={16}/></span>
+          <span className="identity-mark muted" style={{color}}><Send size={16}/></span>
           <div className="identity-copy"><b title={item.email}>{item.email}</b></div>
           {primary===item&&<span className="default-address">{tr('Default sender')}</span>}
           <Options label={item.email+' · '+tr('More actions')} items={[
@@ -106,6 +116,9 @@ export function MailSetupDialog({id}:{id?:string}){
   const valid=isAddress(address)
   const open=details
   const config=manual?{imapHost:host.trim(),smtpHost:smtp.trim(),smtpPort}:services[service]
+  const gmail=config.imapHost===services.gmail.imapHost
+  const passwordLabel=gmail?tr('Google app password (16 characters)'):
+    valid&&manual?tr('Password or app password'):tr('App password or authorization code')
   const domain=address.trim().split('@')[1]||'example.com'
   const unsupported=!initial&&!choice&&needsMicrosoftLogin(domain)
   const servers=Array.from(new Set([config.imapHost,config.smtpHost])).filter(Boolean)
@@ -149,7 +162,7 @@ export function MailSetupDialog({id}:{id?:string}){
     setSeparate(different)
     if(different)setSMTPLogin(hint.localSMTP?local:address.trim())
   }
-  const destination=ai.provider&&(ai.base||known(providerNames[ai.provider]))
+  const destination=ai.provider&&ai.error!=='legacy'&&(ai.base||known(providerNames[ai.provider]))
   function close(){
     attempt.current++
     if(submitting)window.breeze?.mail.cancel()
@@ -189,10 +202,13 @@ export function MailSetupDialog({id}:{id?:string}){
           <input type="email" name="address" data-focus={id?undefined:''} spellCheck={false} inputMode="email" placeholder="you@example.com" readOnly={!!id}
             autoComplete="off" required value={address} onChange={e=>editAddress(e.target.value)} onBlur={()=>void suggest()} maxLength={254}/>
         </Field>
-        {unsupported?<p className="notice" role="status">{tr('Outlook requires Microsoft sign-in. It isn’t available in Breeze Mail yet.')}</p>:<Field label={valid&&manual?tr('Password or app password'):tr('App password or authorization code')}>
+        {unsupported?<p className="notice" role="status">{tr('Outlook requires Microsoft sign-in. It isn’t available in Tudo Mail yet.')}</p>:<Field label={passwordLabel}>
           <input ref={secret} data-focus={id?'':undefined} name="password" type="password" autoComplete="new-password" spellCheck={false}
             placeholder="••••••••••••" required maxLength={512} onChange={e=>ready(!!e.target.value.trim())}/>
         </Field>}
+        {gmail&&!unsupported&&window.breeze&&<button type="button" className="google-password" onClick={()=>void window.breeze!.visit('https://myaccount.google.com/apppasswords').then(ok=>{
+          if(!ok)toast.error(tr('Couldn’t open your browser.'))
+        })}>{tr('Create an app password at Google')}<ExternalLink size={14}/></button>}
         <button type="button" className="server-switch" onClick={toggleServers} aria-expanded={open} aria-controls="mail-servers">
           <Sliders size={16}/><span>{tr('Server settings')}</span><i/>
           <small role="status">{finding?<><Spinner className="spinner" size={13} trigger="none"/>{tr('Finding settings…')}</>:
@@ -241,9 +257,10 @@ export function MailSetupDialog({id}:{id?:string}){
         </div>
         {destination&&!id&&<details className="mail-details">
           <summary>{tr('Generate actions with {0}',destination)}<ChevronRight size={14}/></summary>
-          <p>{tr('{0} will receive email subjects and text for AI actions.',destination)} {tr('Up to 6,000 characters per message. Attachments and detected codes stay on this device.')}</p>
+          <p>{tr('{0} will receive email subjects and text for summaries and actions.',destination)} {tr('Up to 6,000 characters per message. Attachments and detected codes stay on this device.')}</p>
         </details>}
-        {error&&<p className="notice danger-text" role="alert" ref={message}>{mailProblem(error)}</p>}
+        {error&&<p className="notice danger-text" role="alert" ref={message}>{gmail&&error==='login'?
+          tr('Gmail sign-in failed. Check the account and use a 16-character app password generated with 2-Step Verification enabled.'):mailProblem(error)}</p>}
       </fieldset>
     </form>
     <footer className="sheet-foot">

@@ -1,4 +1,4 @@
-# Breeze Mail · Product brief and user stories
+# Tudo Mail · Product brief and user stories
 
 ## A day in the inbox
 
@@ -8,7 +8,9 @@ Later, I have ten minutes between meetings. I need to know who is waiting for me
 
 Some decisions take more work. Before I apply for a trial, I need to check the amount and deadline. After I apply, I need to know if the request went through and whether I have anything left to do.
 
-Then there are the newsletters. I want to review each subscription once, keep the ones I enjoy and deal with the rest together. When I close my inbox, I want to know which decisions are finished and which will come back later.
+I also want to catch up on newsletters without opening every issue. If I find a story worth reading, I can go straight to it. I only need subscription controls when I decide to change what I receive.
+
+When support tells me that an invoice was fixed, I want to see what I asked for and what the billing team sent back, even if those messages used different addresses and subjects.
 
 ## Core story
 
@@ -36,16 +38,18 @@ As someone considering a trial, I want to verify the benefit, terms and deadline
 - A receipt distinguishes submission from approval. An incomplete request explains what remains to be done.
 - The demo models a completed submission awaiting review. For imported mail, the user inspects the URL and continues on the provider’s site. Marking the local task done makes no claim about the provider’s decision.
 
-## 03 · Review several subscriptions together
+## 03 · Catch up on newsletters and manage subscriptions
 
-As a newsletter reader, I want to choose what to stop receiving without losing the publications I still read.
+As a newsletter reader, I want to understand what is new and decide which issues to read. I also want to stop receiving specific publications without losing their past issues.
 
 **Acceptance criteria**
 
-- Multiple messages from one list appear as a single choice. Different lists using the same sender remain separate when list identifiers are available.
+- Today shows highlights from unread publications separately from the task count. Briefing lets me search, open the original, read earlier issues and mark the visible results as read. None of these actions starts an unsubscribe request.
+- In Manage subscriptions, multiple messages from one list appear as a single choice. Different lists using the same sender remain separate when list identifiers are available.
 - I can review the selected lists and leave individual publications unchecked before confirming.
 - The demo reports each outcome. A subscription that requires another confirmation stays open until resolved.
-- For imported mail, the app can automatically archive selected lists on this device. Actual unsubscribe requests go through the publisher’s site.
+- In the Windows reader I can send a one-click request for an eligible list. In Briefing I can select several lists and send one verified request per list and receiving address. My original messages stay available.
+- Each accepted request is labeled as submitted. Failed, unverified and uncertain requests stay open. I can use a publisher link if available. Auto-archive remains a separate local choice.
 
 ## 04 · Copy a sign-in code
 
@@ -54,12 +58,13 @@ As someone in the middle of signing in, I want to copy the latest valid code wit
 **Acceptance criteria**
 
 - Show the sender, arrival time and code on the card. Show expiry when the message states it.
+- With Tudo Mail running on Windows, I can copy a newly received code directly from a notification and keep typing in my browser. The notification hides the digits. A newer code from the same sender replaces the previous shortcut.
 - One click copies the digits, including leading zeroes. Confirm only after the copy succeeds.
 - Expired codes lose priority and cannot be copied from the card. Demo codes can be regenerated locally.
 
 ## 05 · Connect once and choose how usage is billed
 
-I already pay for AI. I want to choose which account or API key Breeze Mail uses, understand what it will read and keep control of spending.
+I already pay for AI. I want to choose which account or API key Tudo Mail uses, understand what it will read and keep control of spending.
 
 **Acceptance criteria**
 
@@ -76,7 +81,8 @@ An email offers me several times. Another lists the documents I need to bring. I
 **Acceptance criteria**
 
 - After I connect, the desktop app prepares incoming local messages in the background. I can keep reading mail or switch inboxes.
-- A time choice opens its prepared draft immediately. A request for several things shows them together. A change can include the previous and current values and a copyable reference.
+- A message leads with the outcome, change or next step and retains relevant dates, amounts and conditions. An informational message can have a summary without a task. The original stays available.
+- A time choice opens its prepared draft when the sender explicitly asks me to pick one. I get a normal reply editor for open questions. A request for several required items shows them together. A change can include the previous and current values and a copyable reference.
 - A notification can stay in Inbox. A detected login code is handled on this device.
 - When I correct a card, archive a message or start a draft, a delayed model result must respect my work. I can undo a correction.
 - Existing cards and drafts remain usable after I disconnect. Only my decisions trigger external actions.
@@ -94,8 +100,9 @@ As a reader who works across languages, I want to switch the interface without s
 
 I use a personal mailbox and an address on my website. I want one place to find mail and decide what needs my attention.
 
-- I can connect a mailbox using its full address. If Breeze finds no configuration, I can choose a host or enter my IMAP and SMTP details separately.
+- I can connect a mailbox using its full address. If Tudo Mail finds no configuration, I can choose a host or enter my IMAP and SMTP details separately.
 - Inbox, Today, search and unread counts combine all active mailboxes. Reading a message requires no account switch.
+- I can name and color a mailbox directly in the accounts list. I see the same label on messages and when I choose a sender. A local label never changes my outgoing name.
 - When two providers deliver the same message, I see one item and one decision. A second message with different content stays separate.
 - Pausing a mailbox stops its network activity. Other accounts keep receiving messages. Removing it leaves the original mailbox alone and preserves shared items, drafts and sent records.
 - After I restart, new mail can arrive without another sign-in. Adding a mailbox does not automatically spend AI credits on its initial history.
@@ -116,19 +123,55 @@ I want to defer a decision without losing its context or copying a date into ano
 
 - I can choose a preset or pick a date on the calendar, adjust the time with the keyboard and check the result before saving.
 - I can move across months and years. Past or impossible times cannot be saved.
-- Snoozing keeps the message and its draft together. The action returns when due or when I next open Breeze Mail.
+- Snoozing keeps the message and its draft together. The action returns when due or when I next open Tudo Mail.
+
+## 11 · Follow up if nobody replies
+
+While writing, I can choose a reminder for 1, 3 or 7 days after sending. I can leave it off for routine messages.
+
+- The timer starts after my provider accepts the message. In Sent, I can change the time or cancel the reminder.
+- A matching reply from a recipient clears the task. A vacation response or another email with the same subject keeps it active.
+- When the deadline passes, I can review the sent message from Today or a desktop alert. Writing a follow-up opens a draft for me to review and send.
+
+## 12 · Read a conversation across addresses and subjects
+
+As someone who keeps in touch by email, I want to follow the conversation with a person or organization without rebuilding it from separate folders.
+
+**Acceptance criteria**
+
+- Chats places incoming and locally archived messages on the left and my sent replies on the right. Dates, subjects, addresses and attachments provide context. I can search, read the original and answer an earlier message.
+- A known service can have several addresses under one name and logo. A matching display name alone cannot merge contacts. I can rename, merge and separate contacts locally without changing the original messages.
+- My visible recipients determine where a sent copy appears. Bcc never becomes a chat contact. The reply editor shows its actual destination. A different Reply-To or a group of recipients requires review.
+- On Windows, a provider’s readable Sent folder supplies earlier replies in pages. On file import I can identify my sending addresses for that batch. Drafts remain available after restart.
+
+## 13 · Turn an unusual email into the tool I need
+
+The print shop lists two prices. I want to see which costs less at my quantity, then work backwards from the money I have left. I can describe that goal in the reader without choosing an action category.
+
+**Acceptance criteria**
+
+- A pure receipt stays in Inbox. A request for outstanding documents inside a receipt is still considered. Codes and clear requests to acknowledge receipt can be handled locally.
+- A connected model can supply a new layout and interaction logic with an eligible message. There is no required business category. A useful summary alone is sufficient for informational mail.
+- A custom preview works before I apply it. Trying an input, cancelling or keeping the current version preserves the original message, current action and existing draft. The host displays which provider will receive my request and discloses the possible retry.
+- Edits recalculate locally. I can change a value, reset it or return to saved values after a restart. If an edit fails I can correct it using the last working view. An unfinished calculation cannot be adopted.
+- I can inspect a proposed reply before sending. The tool cannot change recipients, automatically submit a form or open an external page. I can still reply or finish the task using the mailbox controls.
 
 ## What to check in a usability session
 
 | Task | Observable outcome |
 | --- | --- |
+| Reorder the music program | Move an act up one place. Its performer, program and position match the editable draft. |
+| Account for stock | With five full boxes available, the example requires another 16 boxes and has ten pieces left over. |
+| Read a routine receipt | The acknowledgement is in Inbox and creates no task. |
 | Connect two accounts | One inbox shows new messages from each address, including a single copy of one shared delivery. |
 | Reply to a forwarded message | The expected domain address appears in From and stays selected after a restart. |
 | Fix one rejected address | The next submission includes only the previously rejected address. |
 | Schedule a reminder | The user selects a date next month and the action returns at the chosen local time. |
 | Change language | The user can switch languages, find the same draft after restarting, and switch back. |
 | Connect AI | The user can identify who pays for requests before granting access. |
-| Review new cards | Options are ready on arrival and no further inference is needed to edit a reply. |
+| Review new cards | The user can explain what changed and answer an open question without picking an option. |
+| Find an invoice | The user can see their request and the revised invoice in a single conversation and reply to the right address. |
+| Read a briefing | The user can find the latest update and a prior issue without entering subscription management. |
 | Reply | The user understands the request and controls the final send. |
 | Apply | The user can tell whether the next step belongs to them or the provider. |
 | Review subscriptions | The intended lists are kept and any pending confirmation remains visible. |

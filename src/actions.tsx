@@ -1,16 +1,26 @@
 import { tr, qty } from './i18n.ts'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import clsx from 'clsx'
-import { getPhase, makeDraft, minute, clock, resultText, timeLabel, uniqueSources } from './model.ts'
+import { getPhase, makeDraft, minute, clock, resultText, timeLabel } from './model.ts'
+import { briefings, cardCopy, todayCopy } from './brief.ts'
+import { replyChoices } from './prepared.ts'
+import { openChat, go, useAI } from './store.ts'
+import { Chats } from './icons.ts'
 import type { Letter, Task } from './model.ts'
 import { useData, useDemo, useInbox, useView, openLetter, finish, move, restore, show, updateLetters, saveDraft, view, dismiss } from './store.ts'
 import { Avatar, Button, CopyButton, IconButton, Options } from './ui.tsx'
 import type { Choice } from './ui.tsx'
-import { CardParts } from './cardParts.tsx'
+import { ReplyFields } from './cardParts.tsx'
+import { ActionTools } from './actionTools.tsx'
+import { visibleView } from './actionPolicy.ts'
+import { todayToolIndex } from './mailActions.ts'
 import { InlineReply } from './compose.tsx'
-import { Archive, CheckCheck, ChevronRight, CircleCheck, Clock, Eye, LayersIcon, MailOpen, More, Reply, RotateCcw, Star, Trash, Undo, Zap } from './icons.ts'
+import { waiting } from './followUp.ts'
+import { FollowUpCard } from './followUpControls.tsx'
+import { MailboxLabel } from './mailboxLabel.tsx'
+import { Archive, CheckCheck, ChevronRight, CircleCheck, Clock, LayersIcon, MailOpen, More, Reply, RotateCcw, Star, Trash, Undo, Zap } from './icons.ts'
 
 export function StarButton({l}:{l:Letter}) {
   return <IconButton label={l.star?tr('Remove star'):tr('Add star')} className={clsx('star-btn',l.star&&'starred')} aria-pressed={!!l.star} onClick={()=>updateLetters([l.id],{star:!l.star})}>
@@ -25,11 +35,14 @@ export function TaskMenu({task}:{task:Task}){
     {name:l.star?tr('Remove star'):tr('Add star'),icon:<Star size={16} trigger="parent"/>,run:()=>updateLetters(ids,{star:!l.star},l.star?tr('Star removed'):tr('Star added'))},
   ]
   if(phase!=='done'){
+    if(l.kind==='reply'||l.plan?.action==='reply')actions.push({name:tr('No reply needed'),icon:<CircleCheck size={16}/>,run:()=>finish(ids,'No reply needed',tr('Marked as no reply needed'))})
+    if(l.kind==='offer')actions.push({name:tr('Skip'),icon:<CircleCheck size={16}/>,run:()=>finish(ids,'Skipped',tr('Offer skipped'))})
     if(!l.result) actions.push({name:tr('Snooze'),icon:<Clock size={16} trigger="parent"/>,run:()=>show({type:'snooze',ids})})
     actions.push({name:tr('Mark as done'),icon:<CircleCheck trigger="parent" size={16}/>,run:()=>finish(ids,'Done',tr('Marked as done'))})
   }
-  if(l.plan&&phase!=='done')actions.push({name:tr('Not an action'),icon:<MailOpen size={16} trigger="parent"/>,run:()=>{
-    updateLetters([l.id],{kind:'read',reviewed:'manual',plan:undefined,checked:undefined,action:undefined,extra:undefined,later:undefined},tr('Removed from Today. Kept in Inbox.'))
+  if(l.kind!=='newsletter'&&l.address)actions.push({name:tr('Open chat'),icon:<Chats size={16}/>,run:()=>openChat(l)})
+  if((l.plan||l.kind==='reply')&&phase!=='done')actions.push({name:tr('Not an action'),icon:<MailOpen size={16} trigger="parent"/>,run:()=>{
+    updateLetters([l.id],{kind:'read',reviewed:'manual',tools:undefined,watch:undefined,plan:undefined,live:undefined,checked:undefined,action:undefined,extra:undefined,later:undefined},tr('Removed from Today. Kept in Inbox.'))
     view({editing:undefined})
   }})
   if(phase!=='pending')actions.push({name:tr('Move to To do'),icon:<Undo size={16} trigger="parent"/>,run:()=>restore(ids)})
@@ -67,17 +80,20 @@ export function CodeBlock({l,after}:{l:Letter,after?:()=>void}){
 }
 
 export function actionTitle(l: Letter){
-  return l.kind==='otp'?tr('{0} code',l.from):l.action || l.subject
+  return l.kind==='otp'?tr('{0} code',l.from):cardCopy(l).title
 }
 function LaterLabel({l}:{l:Letter}){
   const now=useView(s=>s.now)
   return <span className="later-info"><Clock size={14}/>{timeLabel(l.later!,now,true)}</span>
 }
 export function ActionButtons({l,location='feed'}:{l:Letter,location?:'feed'|'letter'|'focus'}){
-  const found=useInbox().drafts.find(d=>d.parent===l.id)
+  const box=useInbox()
+  const found=box.drafts.find(d=>d.parent===l.id)
   const demo=useDemo()
   const now=useView(s=>s.now)
-  const close=()=>{if(location==='letter')dismiss()}
+  const [choosing,choose]=useState(false)
+  const reader=location==='letter'
+  const close=()=>{if(reader)dismiss()}
   const phase=getPhase(l,now)
   if(l.kind==='newsletter') return <Button tone="soft" onClick={()=>show({type:'subscriptions',ids:[l.id]})}>{tr('Manage subscriptions')}<ChevronRight size={15}/></Button>
   if(l.kind==='otp') return <CodeBlock l={l} after={close}/>
@@ -85,28 +101,56 @@ export function ActionButtons({l,location='feed'}:{l:Letter,location?:'feed'|'le
   function openReply(text=''){
     const draft=found||{...makeDraft(l),text}
     if(!found && text)saveDraft(draft)
-    if(location==='letter'|| (!demo && (!l.address || (!!l.replyTo && l.address!==l.replyTo) || draft.to!==l.address))) show({type:'compose',draft})
+    if(reader|| (!demo && (!l.address || (!!l.replyTo && l.address!==l.replyTo) || draft.to!==l.address))) show({type:'compose',draft})
     else {view({editing:l.id});updateLetters([l.id],{read:true})}
   }
-  if(l.plan?.action==='complete')return <div className="cta-row">
-    <Button tone="soft" onClick={()=>{finish([l.id],'Done',tr('Marked as done'));close()}}><CircleCheck size={16} trigger="parent"/>{tr('Mark as done')}</Button>
-    <Button onClick={()=>openReply()}>{found?tr('Resume reply'):tr('Reply')}</Button>
+  const review=l.plan?.action==='review'
+  const complete=l.plan?.action==='complete'
+  const custom=visibleView(l,demo)
+  const reply=!review&&!complete&&(l.kind==='reply'||l.kind==='action')&&(!custom||!!found)
+  const offer=l.kind==='offer'&&!custom
+  function resolve(){
+    if(reply)finish([l.id],'No reply needed',tr('Marked as no reply needed'))
+    else if(offer)finish([l.id],'Skipped',tr('Offer skipped'))
+    else finish([l.id],'Done',tr(review?'Marked reviewed in Tudo Mail':'Marked as done'))
+    close()
+  }
+  const label=tr(reply?'No reply needed':offer?'Skip':review?'Mark reviewed':'Mark as done')
+  const secondary=<Button tone={reader?(complete||review?'soft':'line'):'quiet'} className="resolve-task" onClick={resolve}>
+    {!reader&&<CircleCheck size={16} trigger="parent"/>}{label}
+  </Button>
+  const respond=<Button tone={reader?(reply?'main':'line'):'soft'} onClick={()=>openReply(l.plan?.draft)}>
+    <Reply size={16} trigger="parent" strokeWidth={1.9}/>{found?tr('Resume reply'):tr('Reply')}
+  </Button>
+  const promotion=<Button tone="soft" onClick={()=>show({type:'offer',id:l.id})}><Zap size={16} variant="solid-tint" trigger="parent"/>{demo?l.stamp==='claude'?tr('Apply for credits'):tr('Join beta'):tr('Review offer')}</Button>
+  if(reader)return <div className="cta-row">
+    {complete||review?<>{secondary}{(!review||found)&&respond}</>:<>{offer?promotion:respond}{secondary}</>}
   </div>
-  const choices=l.plan?.blocks.find(b=>b.type==='choices')
-  if(choices && !found && location!=='letter')return <div className="cta-row prepared-choices" role="group" aria-label={tr('Reply with a choice')}>
-    {choices.items.map(({value,reply})=><Button tone="soft" key={value} onClick={()=>openReply(reply)} aria-label={tr('Reply with {0}',value)}><Reply size={15} trigger="parent"/><span>{value}</span></Button>)}
-    <Button onClick={()=>openReply()}>{tr('Other reply')}</Button>
-  </div>
-  const reply=l.kind==='reply'||l.kind==='action'
-  return <div className="cta-row">
-    {reply ? <>
-      <Button tone="main" onClick={()=>openReply(l.plan?.draft)}><Reply size={16} trigger="parent" strokeWidth={1.9}/>{found?tr('Resume reply'):tr('Reply')}</Button>
-      <Button onClick={()=>{finish([l.id],'No reply needed',tr('Marked as no reply needed'));close()}}>{tr('No reply needed')}</Button>
-    </>:<>
-      <Button tone="soft" onClick={()=>show({type:'offer',id:l.id})}><Zap size={16} variant="solid-tint" trigger="parent"/>{demo?l.stamp==='claude'?tr('Apply for credits'):tr('Join beta'):tr('Review offer')}</Button>
-      <Button tone="line" onClick={()=>{finish([l.id],'Skipped',tr('Offer skipped'));close()}}>{tr('Skip')}</Button>
-    </>}
-  </div>
+
+  const row=(main:ReactNode)=><div className="today-actions">{main}{secondary}</div>
+  const details=<Button tone="soft" onClick={()=>openLetter(l)}>{tr('View details')}<ChevronRight size={15}/></Button>
+  const received=l.watch?.replyId&&box.letters.find(x=>x.id===l.watch?.replyId&&x.folder!=='trash')
+  if(received)return row(<Button tone="soft" onClick={()=>openLetter(received)}>{tr('View reply')}<ChevronRight size={15}/></Button>)
+  if(found)return row(respond)
+  if(custom)return row(details)
+  if(offer)return row(promotion)
+  if(reply){
+    const labels=l.plan?.blocks.find(b=>b.type==='fields')?.items.map(it=>it.value)
+    if(labels)return <ReplyFields key={l.id} labels={labels} open={openReply} secondary={secondary}/>
+    const choices=replyChoices(l)
+    if(!choices)return row(respond)
+    if(!choosing)return row(<Button tone="soft" onClick={()=>choose(true)} aria-expanded={false}><Reply size={16}/>{tr('Reply')}</Button>)
+    return <div className="today-actions prepared-choices" role="group" aria-label={tr('Reply with a choice')}>
+      {choices.map(({value,reply})=><Button tone="soft" key={value} onClick={()=>openReply(reply)} aria-label={tr('Reply with {0}',value)}><span>{value}</span></Button>)}
+      <Button onClick={()=>openReply()}>{tr('Other reply')}</Button>
+      <Button tone="quiet" onClick={()=>choose(false)}>{tr('Back')}</Button>
+    </div>
+  }
+  const index=todayToolIndex(l)
+  if(index!==undefined)return <ActionTools key={l.id} l={l} compact={{index,secondary}}/>
+  const copy=l.plan?.blocks.find(b=>b.type==='copy')?.items[0]?.value
+  if(copy&&l.plan?.primary===undefined&&!l.tools?.length)return row(<CopyButton value={copy}/>)
+  return row(details)
 }
 
 function RemindButton({task}:{task:Task}){
@@ -114,39 +158,25 @@ function RemindButton({task}:{task:Task}){
     <Clock size={16} trigger="parent" strokeWidth={1.7}/>
   </IconButton>
 }
-function Meta({task}:{task:Task}){
-  const now=useView(s=>s.now)
-  const {item:l,phase}=task
-  return <div className="meta">
-    <b>{l.from}</b>
-    <span className="meta-divider"/>
-    <time dateTime={new Date(l.time).toISOString()}>{timeLabel(l.time,now)}</time>
-    {phase==='later'&&<LaterLabel l={l}/>}
-  </div>
-}
 
-export function SourceStack({sources,limit=5,size=28}:{sources:Letter[],limit?:number,size?:number}) {
-  return <div className="source-stack">{sources.slice(0,limit).map(m=><Avatar l={m} key={m.id} size={size}/>)}
-    {sources.length>limit && <span className="rest" style={{width:size,height:size}}>+{sources.length-limit}</span>}</div>
-}
 function SubscriptionCard({task}:{task:Task}) {
   const {sources,item,phase}=task
-  const demo=useDemo()
-  const unique=uniqueSources(sources)
-  const count=unique.length
   const manual=sources.filter(l=>l.result==='Confirmation needed').length
+  const onlyUnread=phase==='pending'&&!manual
+  const recent=onlyUnread?sources.filter(l=>!l.read):sources
+  const groups=briefings(recent)
   const manage=()=>show({type:'subscriptions',ids:sources.map(m=>m.id)})
   return <>
-    <button className="card-hit" aria-label={tr('Review subscriptions')} onClick={manage}/>
+    <button className="card-hit" aria-label={tr(manual?'Review subscriptions':'Open briefing')} onClick={manual?manage:()=>go('digest')}/>
     <span className="stack-mark"><LayersIcon size={35} color="#8360ee" trigger="none"/></span>
     <div className="card-content">
-      <div className="meta"><b>{tr('Subscriptions')}</b><span className="meta-divider"/><span>{qty(sources.length,'message')}</span>{phase==='later'&&<LaterLabel l={item}/>}</div>
-      <h2>{manual?tr('Confirm {0}',qty(manual,'unsubscribe request')):demo?
-        count===1?tr('Keep receiving this newsletter?'):tr('Keep receiving these {0} newsletters?',count):
-        tr('Review {0}',qty(count,'subscription'))}</h2>
+      <div className="meta"><b>{tr(manual?'Subscriptions':'Briefing')}</b><span className="meta-divider"/><span>{onlyUnread?tr('{0} unread',recent.length):qty(sources.length,'message')}</span>{phase==='later'&&<LaterLabel l={item}/>}</div>
+      {manual?<h2>{tr('Confirm {0}',qty(manual,'unsubscribe request'))}</h2>:
+        <div className="brief-lines">{groups.slice(0,3).map(({key,latest,highlights})=>
+          <button key={key} onClick={()=>openLetter(latest)}><Avatar l={latest} size={21}/><b>{latest.from}</b><span>{highlights[0]}</span></button>)}</div>}
       <div className="subs-foot">
-        <SourceStack sources={unique}/>
-        <Button tone="line" onClick={manage}>{manual?tr('Continue'):demo?tr('Manage subscriptions'):tr('Review subscriptions')}<ChevronRight size={15} trigger="parent" strokeWidth={1.9}/></Button>
+        {!manual&&<Button tone="soft" onClick={()=>go('digest')}>{tr('Open briefing')}<ChevronRight size={15}/></Button>}
+        <Button tone={manual?'main':'quiet'} onClick={manage}>{manual?tr('Continue'):tr('Manage subscriptions')}</Button>
       </div>
     </div>
     <div className="corner">{!manual&&<RemindButton task={task}/>}<TaskMenu task={task}/></div>
@@ -162,7 +192,7 @@ function DoneCard({task}:{task:Task}){
     <button className="card-hit" aria-label={isGroup?tr('View results'):tr('Open email from {0}',l.from)} onClick={()=>isGroup?show({type:'subscriptions',ids:sources.map(m=>m.id)}):openLetter(l)}/>
     {isGroup?<span className="stack-mark"><LayersIcon size={33} color="#8360ee"/></span>:<Avatar l={l}/>}
     <div className="card-content">
-      <div className="meta"><b>{isGroup?tr('Subscriptions'):l.from}</b><span className="meta-divider"/><span>{timeLabel(l.finished||l.time,now)}</span></div>
+      <div className="meta"><b>{isGroup?tr('Subscriptions'):l.from}</b>{!isGroup&&<MailboxLabel mail={l}/>}<span className="meta-divider"/><span>{timeLabel(l.finished||l.time,now)}</span></div>
       <h2>{isGroup?tr('Newsletter review'):l.kind==='otp'?l.subject:actionTitle(l)}</h2>
       <span className="result-badge"><CheckCheck size={15}/>{resultText(task,demo)}</span>
     </div>
@@ -173,7 +203,7 @@ function OtpCard({task}:{task:Task}) {
   const {item:l,phase}=task
   const now=useView(s=>s.now)
   const remaining=l.expires?Math.ceil((l.expires-now)/minute):null
-  const siblings=useInbox().letters.filter(m=>m.kind==='otp'&&m.folder==='inbox'&&(m.address||m.from)===(l.address||l.from)&&getPhase(m,now)===phase)
+  const siblings=useInbox().letters.filter(m=>m.kind==='otp'&&m.folder==='inbox'&&m.accountId===l.accountId&&(m.address||m.from)===(l.address||l.from)&&getPhase(m,now)===phase)
   const latest=siblings.length>1&&siblings.reduce((a,b)=>b.time>a.time?b:a).id===l.id
   const exact=clock(l.time,true)
   const stamp=siblings.length>1 && new Date(l.time).toDateString()===new Date(now).toDateString()?exact:timeLabel(l.time,now)
@@ -183,6 +213,7 @@ function OtpCard({task}:{task:Task}) {
     <div className="card-content">
       <h2>{l.from} <span>{tr('code')}</span></h2>
       <div className="meta">{latest&&<span className="newest">{tr('Latest')}</span>}<time dateTime={new Date(l.time).toISOString()}>{stamp}</time>
+        <MailboxLabel mail={l}/>
         {remaining!==null&&<><span className="meta-divider"/><span>{remaining>0?tr('{0} min left',remaining):tr('Expired')}</span></>}
         {phase==='later' && <LaterLabel l={l}/>}
       </div>
@@ -195,30 +226,33 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
   const {item:l,phase}=task
   const overlay=useView(s=>s.overlay)
   const editing=useView(s=>s.editing)===l.id && (!overlay||focused)
-  const hasDraft=useInbox().drafts.some(d=>d.parent===l.id)
+  const pending=useAI(s=>s.progress.has(l.id))
+  const checking=!useDemo()&&pending
   const done=phase==='done'
-  const details=()=>openLetter(l)
   const kind=l.kind
-  return <article className={clsx('action-card',done?'done':kind,editing&&'editing',focused&&'focused')} data-action={task.id}>
-    {done?<DoneCard task={task}/>:kind==='otp'?<OtpCard task={task}/>:kind==='newsletter'?<SubscriptionCard task={task}/>:<>
-      {!editing && <button className="card-hit" onClick={details} aria-label={l.from+' · '+tr('View email')}/>}
-      <Avatar l={l} size={42}/>
+  const followUp=waiting(l)
+  const compact=!followUp&&!done&&kind!=='otp'&&kind!=='newsletter'
+  const {title,text}=compact?todayCopy(l):{title:'',text:undefined}
+  return <article className={clsx('action-card',done?'done':kind,compact&&'compact',editing&&'editing',focused&&'focused')} data-action={task.id}>
+    {followUp?<FollowUpCard l={l}/>:done?<DoneCard task={task}/>:kind==='otp'?<OtpCard task={task}/>:kind==='newsletter'?<SubscriptionCard task={task}/>:<>
+      {!editing&&<button className="card-hit" onClick={()=>openLetter(l)} aria-label={tr('View details')+' · '+title+' · '+l.from} title={l.from+' · '+tr('View email')}/>}
+      <Avatar l={l} size={34}/>
       <div className="card-content">
-        <Meta task={task}/>
-        <h2>{actionTitle(l)}</h2>
-        {l.extra&&<p className="card-extra">{l.extra}</p>}
-        {l.plan && !editing && <CardParts l={l} showChoices={hasDraft}/>}
-        <div className={clsx('edit-space',editing&&'is-open')}>
-          <div>{editing &&<InlineReply key={l.id} l={l}/>}</div>
+        <div className="today-heading">
+          <h2>{title}</h2>
+          <MailboxLabel mail={l}/>
+          {phase==='later'&&<LaterLabel l={l}/>}
+          {checking&&<span className="live-checking" role="status">{tr('AI is reviewing')}</span>}
         </div>
-        {!editing&&<div className="card-footer">
-          <ActionButtons l={l} location={focused?'focus':'feed'}/>
-          <button className="read-original" aria-label={tr('View email')} onClick={details} data-kubai-trigger=""><span>{tr('View email')}</span><ChevronRight size={14} strokeWidth={1.85} trigger="parent"/><Eye className="orig-eye" size={17}/></button>
-        </div>}
+        {text&&<p className="card-summary">{text}</p>}
+        <div className={clsx('edit-space',editing&&'is-open')}>
+          <div>{editing&&<InlineReply key={l.id} l={l}/>}</div>
+        </div>
+        {!editing&&<ActionButtons key={l.id} l={l} location={focused?'focus':'feed'}/>}
       </div>
       <div className="corner">
-        {(l.star||focused)&&<StarButton l={l}/>}
-        <RemindButton task={task}/><TaskMenu task={task}/>
+        {l.star&&<StarButton l={l}/>}
+        <TaskMenu task={task}/>
       </div>
     </>}
   </article>

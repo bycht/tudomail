@@ -1,12 +1,18 @@
 import { setLanguage, validLanguage, type Language, tr, qty } from './i18n.ts'
 import { localizedInbox } from './samples.ts'
+import { readyReply } from './route.ts'
+import {scheduleInbox} from './inboxReminder.ts'
+import type {ReminderMode} from './mailActions.ts'
 import { create } from 'zustand'
 import type { AccountState } from './prepared.ts'
 import { createStore, get, set } from 'idb-keyval'
 import { toast } from 'sonner'
 import { complete, id, isAddress, moveLetter, timeLabel, addLocalMail, archiveRule } from './model.ts'
 import type { Box, Draft, Folder, Inbox, Letter, Phase, Result, Section, Sort } from './model.ts'
-import { demoInbox, demoName, refreshDemoProfile, migrateResults } from './seed.ts'
+import { demoAddress, demoInbox, demoName, refreshDemoProfile, migrateResults } from './seed.ts'
+import { reconcileFollowUps, scheduleFollowUp, waiting } from './followUp.ts'
+import type { MailboxLabels } from './identities.ts'
+import { contactKey, parties, type ContactBook } from './contacts.ts'
 
 interface Data {
   demo: Inbox
@@ -19,13 +25,18 @@ interface Data {
   motion: boolean
   sort: Sort
   folded: boolean
+  labels:MailboxLabels
+  notifyCodes:boolean
+  notifyFollowUps:boolean
 }
-const fresh: Data = {demo:demoInbox(),local:{letters:[],drafts:[]},box:'demo',name:demoName,theme:'light',lang:'en',motion:true,sort:'smart',folded:false}
+const fresh: Data = {demo:demoInbox(),local:{letters:[],drafts:[]},box:'demo',name:demoName,theme:'light',lang:'en',motion:true,sort:'smart',folded:false,
+  labels:{},notifyCodes:true,notifyFollowUps:true}
 export const useData = create<Data>(()=>fresh)
 // Keep the stored inbox canonical. Language changes only affect the view.
 useData.subscribe((next,prev)=>{if(next.lang!==prev.lang)setLanguage(next.lang)})
 // All cards in a feed share the same localized snapshot, even in a large mailbox.
 const inboxViews=new WeakMap<Inbox,{lang:Language,demo:boolean,value:Inbox}>()
+const localizedLetters=new WeakMap<Letter[],{lang:Language,demo:boolean,letters:Letter[]}>()
 function visibleInbox(state:Data){
   const {lang}=state
   const box=state[state.box]
@@ -33,7 +44,11 @@ function visibleInbox(state:Data){
   const demo=state.box==='demo'
   const cached=inboxViews.get(box)
   if(cached?.lang===lang&&cached.demo===demo)return cached.value
-  const value=localizedInbox(box,demo,lang)
+  // Saving each draft keystroke changes the box, but leaves the mail intact.
+  // Keep the same translated list so Chats can reuse its contact index.
+  const old=localizedLetters.get(box.letters)
+  const value=old?.lang===lang&&old.demo===demo?{...box,letters:old.letters}:localizedInbox(box,demo,lang)
+  localizedLetters.set(box.letters,{lang,demo,letters:value.letters})
   inboxViews.set(box,{lang,demo,value})
   return value
 }
@@ -48,6 +63,7 @@ type AI={
   account:AccountState
   previous?:AccountState
   progress:ReadonlySet<string>
+  designing?:string
   busy?:'connecting'|'disconnecting'
 }
 export const useAI=create<AI>(()=>({account:{},progress:new Set()}))
@@ -56,15 +72,17 @@ export function useFeedLetters(){
   const {letters}=useInbox()
   const demo=useDemo()
   const preparing=useAI(s=>s.progress)
-  return demo||!preparing.size?letters:letters.filter(l=>!preparing.has(l.id))
+  return demo||!preparing.size?letters:letters.filter(l=>!preparing.has(l.id)||l.kind==='newsletter'||!!l.plan?.provisional||readyReply(l))
 }
 
-export type Overlay = {type:'letter', id:string} | {type:'compose',draft: Draft,partial?:boolean} |
+export type Overlay = {type:'letter', id:string} | {type:'contact',id:string} | {type:'compose',draft: Draft,partial?:boolean} |
   {type:'offer',id:string} | {type:'subscriptions', ids:string[]} |
-  {type:'snooze',ids:string[]} | {type:'focus',id:string,order?:string[]} | {type:'search',query?:string,index?:number} |
+  {type:'snooze',ids:string[],mode?:ReminderMode,suggested?:number,label?:string,slot?:number} | {type:'focus',id:string,order?:string[]} | {type:'search',query?:string,index?:number} |
   {type:'mailSetup',id?:string} | {type:'import',files?:File[]} | {type:'settings'|'ai'|'help'|'account'|'navigation'}
 interface View {
   section: Section
+  chat?:string
+  anchor?:string
   phase: Phase
   now: number
   overlay?: Overlay
@@ -98,8 +116,24 @@ export function finishOverlay() {
   view(s=>({overlay:s.stack.find(w=>w.type==='focus'),stack:[],editing:undefined}))
 }
 export function go(section:Section = 'today', phase:Phase = 'pending') {
-  view({section,phase,overlay:undefined,stack:[],editing:undefined,now:Date.now()})
+  view({section,phase,overlay:undefined,stack:[],editing:undefined,chat:undefined,anchor:undefined,now:Date.now()})
   document.querySelector('.workspace')?.scrollTo({top:0})
+}
+export function openChat(l:Letter){
+  const [address]=parties(l)
+  if(!address||l.folder==='trash')return
+  go('chats')
+  view({chat:contactKey(address,inbox().contacts),anchor:l.id})
+}
+export function saveContacts(contacts:ContactBook,chat:string){
+  const box=data().box
+  const previous=inbox().contacts
+  saveBox({...inbox(),contacts})
+  view({chat,anchor:undefined})
+  toast.success(tr('Contacts updated'),{action:{label:tr('Undo'),onClick:()=>{
+    const current=data()[box]
+    if(current.contacts===contacts)saveBox({...current,contacts:previous},box)
+  }}})
 }
 export function switchBox(box: Box) {
   pref({box})
@@ -123,7 +157,8 @@ export function importLetters(letters: Letter[]) {
   const archived=added.filter(l=>l.folder==='archive').length
   saveBox(updated,'local')
   switchBox('local')
-  if (archived && archived===added.length) go('archive')
+  if (added.some(l=>l.folder==='sent')) go('chats')
+  else if (archived && archived===added.length) go('archive')
   else if (!useAI.getState().progress.size && !added.some(l=>l.folder==='inbox'&&l.kind!=='read')) go('all')
   const skipped = letters.length-added.length
   toast.success((added.length ? tr('Imported {0}',qty(added.length,'message')):tr('No new messages')) +
@@ -175,7 +210,7 @@ export function updateLetters(ids:string[], patch:Partial<Letter> | ((l:Letter)=
       }).map(key=>[key,old[key as keyof Letter]]))
       return {...l,...rollback}
     })
-    saveBox({...current,letters:reverted},box)
+    saveBox({...current,letters:reconcileFollowUps(reverted)},box)
   }}})
 }
 export function removeForever(ids:string[]) {
@@ -192,16 +227,24 @@ export function finish(ids:string[], result:Result, label?:string) {
   view({editing:undefined})
 }
 export function restore(ids:string[]) {
-  updateLetters(ids,{result:undefined,later:undefined,finished:undefined},tr('Back in To do'))
+  updateLetters(ids,{result:undefined,later:undefined,watch:undefined,finished:undefined},tr('Back in To do'))
 }
-export function snooze(ids:string[], when:number) {
-  updateLetters(ids,{later:when}, tr('Snoozed until {0}',timeLabel(when,Date.now(),true)))
+export function snooze(ids:string[],when:number,mode?:ReminderMode,label?:string,slot?:number) {
+  const sent=ids.length===1&&inbox().letters.find(l=>l.id===ids[0]&&l.folder==='sent')
+  if(sent){
+    if(sent.followUp?.replyId)return
+    const scheduled={...sent,followUp:{due:when}}
+    const resolved=reconcileFollowUps([scheduled,...inbox().letters.filter(l=>l.remote)])[0]
+    updateLetters(ids,{followUp:resolved.followUp},resolved.followUp?.replyId?tr('Reply received'):tr('Reminder set for {0}',timeLabel(when,Date.now(),true)))
+    return
+  }
+  updateLetters(ids,l=>scheduleInbox(l,when,mode,label,Date.now(),slot),tr('Snoozed until {0}',timeLabel(when,Date.now(),true)))
   view({editing:undefined})
 }
 export function saveDraft(draft:Draft) {
   const account=inbox()
   const drafts=account.drafts.filter(d=>d.id!==draft.id && (!draft.parent || draft.parent!==d.parent))
-  if (draft.files?.length || draft.cc?.trim() || draft.bcc?.trim() || (draft.parent ? draft.text.trim() : draft.text.trim() || draft.to.trim() || draft.subject.trim())) {
+  if (draft.followDays || draft.files?.length || draft.cc?.trim() || draft.bcc?.trim() || (draft.parent ? draft.text.trim() : draft.text.trim() || draft.to.trim() || draft.subject.trim())) {
     drafts.unshift({...draft,time:Date.now()})
   }
   saveBox({...account,drafts})
@@ -214,30 +257,54 @@ export function sendDemo(draft:Draft) {
   if(data().box!=='demo' || !isAddress(draft.to) || !draft.text.trim()) return false
   const m=data().demo
   const timestamp=Date.now()
-  const mail:Letter={ id:id(),address:'demo@breeze.example',from:'Me',to:draft.to,
+  const mail:Letter={ id:id(),address:demoAddress,from:'Me',to:draft.to,followUp:scheduleFollowUp(draft,timestamp),
     subject:draft.subject.trim()||'(No subject)',text:draft.text.trim(),time:timestamp,kind:'read',folder:'sent',read:true,reference:draft.parent }
-  const letters=[mail,...m.letters.map(l=>l.id===draft.parent?{...l,...complete('Replied',timestamp)}:l)]
-  saveBox({letters,drafts:m.drafts.filter(d=>d.id!==draft.id && (!draft.parent||d.parent!==draft.parent))})
+  const letters=[mail,...m.letters.map(l=>l.id!==draft.parent?l:waiting(l)?{...l,followUp:undefined}:{...l,...complete('Replied',timestamp)})]
+  saveBox({...m,letters,drafts:m.drafts.filter(d=>d.id!==draft.id && (!draft.parent||d.parent!==draft.parent))})
   view({editing:undefined})
   toast.success(tr('Demo message sent'),{action:{label:tr('Undo'),onClick:()=>{
     const curr=data().demo
     if(!curr.letters.some(l=>l.id===mail.id)) return
     const previous=m.letters.find(l=>l.id===draft.parent)
-    const updated = curr.letters.filter(l=>l.id!==mail.id).map(l=>l.id===draft.parent && l.finished===timestamp && previous?
-      {...l,result:previous.result,finished:previous.finished,later:previous.later}:l)
-    saveBox({letters:updated,drafts:curr.drafts.some(d=>d.id===draft.id || (draft.parent && d.parent===draft.parent))?curr.drafts:[draft,...curr.drafts]},'demo')
+    const updated = curr.letters.filter(l=>l.id!==mail.id).map(l=>{
+      if(l.id!==draft.parent||!previous)return l
+      if(waiting(previous)&&!l.followUp)return {...l,followUp:previous.followUp}
+      return l.finished===timestamp?{...l,result:previous.result,finished:previous.finished,later:previous.later}:l
+    })
+    saveBox({...curr,letters:updated,drafts:curr.drafts.some(d=>d.id===draft.id || (draft.parent && d.parent===draft.parent))?curr.drafts:[draft,...curr.drafts]},'demo')
     toast(tr('Send undone. Saved to Drafts.'))
   }}})
   return true
 }
 
 function dbFailure() {view({saved:false})}
-export async function hydrate() {
+export async function hydrate(samples?:()=>Inbox) {
+  const preview=location.protocol==='file:'&&document.documentElement.dataset.preview==='chats'
+  const actions=location.protocol==='file:'&&document.documentElement.dataset.preview==='actions'
+  const native=location.protocol==='file:'&&document.documentElement.dataset.preview==='native'
+  const examples=actions||native?samples?.():undefined
+  if(preview){pref({lang:'zh-CN'});view({section:'chats'})}
+  if(examples)pref({lang:'zh-CN',demo:examples})
   try {
-    const store=createStore('breezemail-v1','workspace')
+    const store=createStore(native?'tudomail-native-preview-2':actions?'tudomail-actions-preview-1':preview?'tudomail-chats-preview-1':'breezemail-v1','workspace')
     const v = await get<Data>('account',store)
     if (v && Array.isArray(v.demo?.letters) && Array.isArray(v.local?.letters) && (v.box==='demo'||v.box==='local')) {
       pref({...v,lang:validLanguage(v.lang),local:migrateResults(v.local),...refreshDemoProfile(v.name,v.demo)})
+    }
+    // Preview updates add only newly published samples. Keep earlier edits,
+    // completed cards and deliberately removed samples as the reader left them.
+    if(examples&&actions){
+      const updates:Record<string,string[]>={
+        'model-replay':['view-mural'],
+        'interactive-order':['view-seats','view-setlist','view-parcel'],
+      }
+      for(const [version,ids] of Object.entries(updates)){
+        if(await get(version,store))continue
+        const demo=data().demo
+        const added=examples.letters.filter(l=>ids.includes(l.id)&&!demo.letters.some(old=>old.id===l.id))
+        if(added.length)pref({demo:{...demo,letters:[...added,...demo.letters]}})
+        await set(version,true,store)
+      }
     }
     await set('account',data(),store)
     useData.subscribe(state=>{set('account',state,store).catch(dbFailure)})

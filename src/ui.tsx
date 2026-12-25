@@ -13,6 +13,8 @@ import portraits from './assets/jia.webp'
 import paths from './assets/senders.json'
 import figma from './assets/figma.svg'
 import claude from './assets/claude.svg'
+import openai from '@lobehub/icons-static-svg/icons/openai.svg'
+import { brandOf } from './contacts.ts'
 
 export function Tip({text,children,side='top'}:{text:ReactNode,children:ReactElement,side?:'left'|'right'|'top'|'bottom'}) {
   if (!text) return children
@@ -84,17 +86,19 @@ const paints: Record<keyof typeof paths, [string,string]> = {
   github:['#20212a','#fff'],notion:['#fff','#151515'],linear:['#6666ed','#fff'],dribbble:['#fd82b2','#a11255'],producthunt:['#ff643c','#fff'],medium:['#111','#fff'],substack:['#ff702b','#fff'],apple:['#f3f4f7','#191a1e'],raycast:['#1a1c20','#ff635f'],stripe:['#615cff','#fff'],vercel:['#16181a','#fff']
 }
 const swatches = [['#deeeff','#3371b5'],['#e5e3fc','#6a5bc8'],['#fbdfdf','#ac4a58'],['#d4f1ef','#24736a'],['#fbefd1','#965c16']]
-export function Avatar({l,size=40}:{l:Pick<Letter,'from'|'stamp'>,size?:number}) {
-  const brand=l.stamp
+export function Avatar({l,size=40}:{l:Pick<Letter,'from'|'stamp'>&{address?:string},size?:number}) {
+  const brand=l.stamp||brandOf(l.address)?.stamp
   const style={width:size,height:size,fontSize:size*0.4}
   const alt=''
   if(!brand){
-    const [background,color]=swatches[(l.from.charCodeAt(0)||0)%swatches.length]
+    const seed=l.address?.trim().toLowerCase()||l.from
+    const hash=Array.from(seed).reduce((n,c)=>(31*n+c.codePointAt(0)!)>>>0,0)
+    const [background,color]=swatches[hash%swatches.length]
     return <span className="avatar mono" style={{...style,background,color}} aria-hidden>{[...l.from][0]?.toUpperCase()||'B'}</span>
   }
   if(brand==='jia') return <img className="avatar face" src={portraits} style={style} alt={alt}/>
-  if(brand==='figma' || brand==='claude') return <span className={'avatar '+brand} style={style}>
-    <img src={brand==='figma'?figma:claude} alt={alt}/>
+  if(brand==='figma' || brand==='claude'||brand==='openai') return <span className={'avatar '+brand} style={style}>
+    <img src={{figma,claude,openai}[brand]} alt={alt}/>
   </span>
   const [background,color]=paints[brand]
   return <span aria-hidden className={'avatar '+brand} style={{...style,background,color}}>

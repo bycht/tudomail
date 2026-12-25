@@ -4,6 +4,7 @@ import { useView, useInbox } from './store.ts'
 import { FocusView } from './today.tsx'
 import { Sheet } from './ui.tsx'
 import { Compose } from './compose.tsx'
+import { ContactDetails } from './chats.tsx'
 import { Sidebar } from './sidebar.tsx'
 
 import { Mailbox, MailReader, Lookup } from './mail.tsx'
@@ -27,6 +28,7 @@ export function Windows(){
   const current=active||retained
   if(!current)return null
   switch (current.type) {
+    case 'contact':return <ContactDetails key={current.id} id={current.id}/>
     case 'letter': {
       const letter=letters.find(l=>l.id===current.id)
       return letter?<MailReader key={letter.id} letter={letter}/>:null
@@ -36,7 +38,7 @@ export function Windows(){
       return letter?<Application letter={letter}/>:null
     }
     case 'subscriptions':return <Subscriptions ids={current.ids}/>
-    case 'snooze':return <Snooze ids={current.ids}/>
+    case 'snooze':return <Snooze {...current}/>
     case 'account':return window.breeze?.mail?<MailAccounts/>:<Accounts/>
     case 'mailSetup':return <MailSetupDialog id={current.id}/>
     case 'settings':return <Preferences/>

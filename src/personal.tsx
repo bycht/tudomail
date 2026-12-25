@@ -37,7 +37,7 @@ export function Shortcuts(){
   </Sheet>
 }
 export function Preferences(){
-  const {theme,motion,local,lang}=useData()
+  const {theme,motion,local,lang,notifyCodes,notifyFollowUps}=useData()
   const name=useProfileName()
   const demo=useDemo()
   const {accounts,status,error}=useMail()
@@ -67,6 +67,17 @@ export function Preferences(){
         </div>
         <button className="setting" onClick={()=>show({type:'help'})}><Keyboard size={18}/><span>{tr('Keyboard shortcuts')}</span><ChevronRight size={16}/></button>
       </section>
+      {window.breeze?.notices&&<section className="settings-block">
+        <h3>{tr('Desktop notifications')}</h3>
+        <div className="setting notify-setting">
+          <span>{tr('Sign-in codes')}<small id="codes-hint">{tr('Click a Windows notification to copy a code. The digits stay hidden in the notification.')}</small></span>
+          <Switch.Root checked={notifyCodes} onCheckedChange={notifyCodes=>pref({notifyCodes})} className="toggle" aria-label={tr('Sign-in codes')} aria-describedby="codes-hint"><Switch.Thumb className="switch-thumb"/></Switch.Root>
+        </div>
+        <div className="setting notify-setting">
+          <span>{tr('Mail reminders and follow-ups')}<small id="follow-hint">{tr('Reminders still appear in Today when notifications are off.')}</small></span>
+          <Switch.Root checked={notifyFollowUps} onCheckedChange={notifyFollowUps=>pref({notifyFollowUps})} className="toggle" aria-label={tr('Mail reminders and follow-ups')} aria-describedby="follow-hint"><Switch.Thumb className="switch-thumb"/></Switch.Root>
+        </div>
+      </section>}
       <section className="settings-block">
         <h3>{tr('Mail')}</h3>
         {window.breeze?.mail&&<button className="setting" onClick={()=>show({type:accounts.length||error?'account':'mailSetup'})}>

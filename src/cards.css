@@ -128,3 +128,42 @@
 }
 
 .otp .newest{font-size:11px;line-height:1.5;font-weight:570;color:var(--blue);background:var(--soft-blue);padding:1px 5px;border-radius:5px}
+
+/* The unopened card is a title, one piece of context and a single action row.
+   All other controls live in the reader or open on an explicit tap. */
+.action-card.compact{gap:13px;padding:18px 20px 17px}
+.action-card.compact>.avatar{pointer-events:none}
+.action-card.compact .today-heading{display:flex;align-items:center;gap:5px 9px;min-height:30px;padding-right:36px;flex-wrap:wrap}
+.action-card.compact:has(.star-btn) .today-heading{padding-right:70px}
+.action-card.compact .today-heading h2{margin:0;line-height:1.45;font-weight:640;letter-spacing:-.012em}
+.action-card.compact .corner{top:14px;right:13px}
+.action-card.compact .card-summary{margin-top:4px;line-height:1.65;color:var(--mid);text-wrap:pretty;font-variant-numeric:tabular-nums}
+.action-card.compact :is(.today-actions,.task-fields,.mail-operations){grid-column:1/-1;margin-top:13px}
+.action-card.compact .mail-operations>.today-actions{margin:0}
+.today-actions{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.action-card.compact .today-actions:has(.resolve-task){flex-wrap:nowrap}
+.today-actions .btn{flex-shrink:1;min-width:0;max-width:100%;height:auto;min-height:34px;padding:6px 13px;white-space:normal;line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.today-actions .btn svg{flex-shrink:0}
+.today-actions .btn span{min-width:0;text-wrap:balance}
+.today-actions .resolve-task{flex:none;color:var(--dim);font-weight:480;padding-inline:8px;white-space:nowrap}
+.today-heading .later-info{font-size:12px}
+.summary-facts{margin:5px 0 0;line-height:1.65;font-size:13.5px;color:var(--mid);overflow-wrap:anywhere}
+@media(hover:hover){
+  .today-actions .resolve-task:hover{color:var(--green);background:var(--green-low)}
+}
+@media(max-width:590px){
+  .action-card.compact{padding:15px 16px;gap:0 10px}
+  .action-card.compact .today-heading{grid-column:2;min-height:34px}
+  .action-card.compact .corner{top:14px;right:9px}
+  .action-card.compact .card-summary{margin-top:8px;font-size:14px;text-wrap:pretty;word-break:keep-all}
+  .action-card.compact .today-heading h2{text-wrap:balance;word-break:keep-all}
+  .action-card.compact :is(.today-actions,.task-fields,.mail-operations){margin-top:12px}
+  .today-actions .btn{min-height:38px;font-size:13px;padding-inline:12px}
+  .today-actions .resolve-task{padding-inline:7px}
+}
+@media(max-width:380px){
+  .action-card.compact{padding:13px}
+  .action-card.compact .corner{top:13px;right:6px}
+  .today-actions{column-gap:5px}
+  .today-actions .btn{padding-inline:9px}
+}

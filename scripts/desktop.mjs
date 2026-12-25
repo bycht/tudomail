@@ -1,7 +1,7 @@
 import {build} from 'esbuild'
 import {mkdir,readFile,cp,writeFile,rm} from 'node:fs/promises'
 import {createRequire} from 'node:module'
-import {join} from 'node:path'
+import {join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
 
 const require=createRequire(import.meta.url)
@@ -14,6 +14,16 @@ await mkdir(staging,{recursive:true})
 await build({
   entryPoints:['desktop/main.ts','desktop/preload.ts'],
   bundle:true,platform:'node',format:'cjs',target:'node24',external:['electron'],
+  plugins:[{
+    name:'electron-dkim-crypto',
+    setup(build){
+      build.onResolve({filter:/^node:crypto$/},({importer})=>{
+        if(/[\\/]mailauth[\\/]dist[\\/]esm[\\/]dkim[\\/]dkim-verifier\.js$/.test(importer)){
+          return {path:resolve('desktop/mail/dkimCrypto.ts')}
+        }
+      })
+    },
+  }],
   outdir:staging,outExtension:{'.js':'.cjs'},legalComments:'inline',logLevel:'info'
 })
 await cp('dist',join(staging,'ui'),{recursive:true,filter:path=>!path.endsWith('sw.js')})

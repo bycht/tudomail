@@ -2,6 +2,7 @@ import {create} from 'zustand'
 import {toast} from 'sonner'
 import {tr,type Message} from './i18n.ts'
 import {pref,useData,useView} from './store.ts'
+import {assignLabels} from './identities.ts'
 import {mergePage,withoutAccount,type AccountChange,type AliasSetup,type MailAccount,type MailEvent,type MailProblem,type MailSetup} from './mailAccounts.ts'
 
 const problems:Record<MailProblem,Message>={
@@ -16,13 +17,19 @@ const problems:Record<MailProblem,Message>={
   cancelled:'Cancel',busy:'Please try again in a moment.',account:'Select an active sending account.',
   recipient:'Check the recipient’s email address.',rejected:'The server declined this message. Your draft is saved.',
   uncertain:'Delivery is uncertain. Check Sent with your provider before retrying.',
-  file:'Couldn’t access the attachment.',unavailable:'Return to Breeze Mail and try again.',
+  file:'Couldn’t access the attachment.',unavailable:'Return to Tudo Mail and try again.',
 }
 export const mailProblem=(error:MailProblem)=>tr(problems[error])
-type Status={busy?:boolean, error?:MailProblem, at?:number}
+type Status={busy?:boolean, error?:MailProblem, at?:number, checkedAt?:number}
 type MailState={accounts:MailAccount[],status:Record<string,Status>,error?:MailProblem,changing?:boolean,sending?:string}
 export const useMail=create<MailState>(()=>({accounts:[],status:{}}))
 const {setState:update,getState:state}=useMail
+function setAccounts(accounts:MailAccount[]){
+  const current=useData.getState().labels
+  const labels=assignLabels(accounts,current)
+  if(labels!==current)pref({labels})
+  update({accounts})
+}
 const setStatus=(id:string,patch:Status)=>update(s=>({status:{...s.status,[id]:{...s.status[id],...patch}}}))
 const failures=new Map<string,number>()
 const nextAttempt=new Map<string,number>()
@@ -60,11 +67,13 @@ async function receive(id:string,older=false,automatic=false){
   setStatus(id,{busy:true})
   let error:MailProblem|undefined
   let live=false
+  let checkedAt:number|undefined
   try{
     // Persist a page and its high-water mark together. Each account advances independently.
     for(let page=0;page<10;page++){
       const cursor=useData.getState().local.cursors?.[id]
       if(older&&!cursor?.before)break
+      const started=Date.now()
       const result=await client.sync(id,cursor,older)
       if(!available(id)||!useView.getState().saved)return
       if(result.error){error=result.error;break}
@@ -76,6 +85,8 @@ async function receive(id:string,older=false,automatic=false){
         pref({local:next})
         if(result.data.letters.length)useView.setState({now:Date.now()})
       }
+      // A history fetch or a partial catch-up cannot rule out a newer reply.
+      if(!older&&!result.data.more&&!dirty.has(id))checkedAt=started
       if(!result.data.more||older||next===local)break
       if(page===9)dirty.add(id)
     }
@@ -89,7 +100,7 @@ async function receive(id:string,older=false,automatic=false){
         setStatus(id,{busy:false,error})
       }else if(!error){
         failures.delete(id);nextAttempt.set(id,Date.now()+(live?4*60_000:45_000))
-        setStatus(id,{busy:false,error:undefined,at:Date.now()})
+        setStatus(id,{busy:false,error:undefined,at:Date.now(),...(older?{}:{checkedAt})})
       }else setStatus(id,{busy:false})
       if(error==='busy')mailChanged({id,type:'closed'})
       else if(!error&&dirty.has(id))mailChanged({id,type:'new'})
@@ -97,8 +108,8 @@ async function receive(id:string,older=false,automatic=false){
   }
 }
 
-export async function refreshMail(older=false,automatic=false){
-  const accounts=state().accounts.filter(a=>!a.paused)
+export async function refreshMail(older=false,automatic=false,accountId?:string){
+  const accounts=state().accounts.filter(a=>!a.paused&&(!accountId||a.id===accountId))
   const worker=async()=>{
     for(let account=accounts.shift();account;account=accounts.shift())await receive(account.id,older,automatic)
   }
@@ -110,7 +121,7 @@ export async function startMail(){
   try{
     const result=await client.list()
     if(result.error){update({error:result.error});return}
-    update({accounts:result.data})
+    setAccounts(result.data)
   }catch{update({error:'unavailable'});return}
   client.onChange?.(mailChanged)
   const check=()=>{if(navigator.onLine)void refreshMail(false,true)}
@@ -128,7 +139,7 @@ export async function saveAccount(input:MailSetup):Promise<MailProblem|undefined
   try{
     const result=await client.save(input)
     if(result.error)return result.error
-    update({accounts:result.data})
+    setAccounts(result.data)
     const id=input.id||result.data.at(-1)!.id
     resetStatus(id)
     void receive(id)
@@ -143,7 +154,7 @@ export async function saveAlias(input:AliasSetup):Promise<MailProblem|undefined>
   try{
     const result=await client.saveAlias(input)
     if(result.error)return result.error
-    update({accounts:result.data})
+    setAccounts(result.data)
   }catch{return 'offline'}
   finally{update({changing:false})}
 }
@@ -154,7 +165,7 @@ export async function changeAccount(id:string,action:AccountChange){
   try{
     const result=await client.change(id,action)
     if(result.error){toast.error(mailProblem(result.error));return false}
-    update({accounts:result.data})
+    setAccounts(result.data)
     if(action!=='default'&&action!=='removeAlias')resetStatus(id)
     if(action==='remove'){
       pref(s=>({local:withoutAccount(s.local,id)}))

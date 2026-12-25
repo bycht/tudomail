@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createServer } from 'node:net'
+import { connect, createServer } from 'node:net'
+import { createServer as createProxy } from 'node:http'
+import { setTimeout as delay } from 'node:timers/promises'
 import { once } from 'node:events'
 import { newAccount } from '../desktop/mail/settings.ts'
 import { smtpOptions,imapOptions } from '../desktop/mail/transport.ts'
@@ -10,6 +12,73 @@ import {mailTransport} from '../desktop/mail/transport.ts'
 import {createMailbox} from '../desktop/mail/service.ts'
 import {mergePage,senderFor,recordDelivery} from '../src/mailAccounts.ts'
 import {makeDraft} from '../src/model.ts'
+
+test('Gmail setup and sync can recover from a failed direct IMAP connection through a local proxy', {timeout:15000},async t=>{
+  const f=await loopback()
+  t.after(()=>f.close())
+  const tunnels:string[]=[]
+  const proxy=createProxy()
+  let stall=false
+  proxy.on('connect',(req,client,head)=>{
+    tunnels.push(req.url!)
+    if(stall)return
+    const target=connect(f.imap,'127.0.0.1',()=>{
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      if(head.length)target.write(head)
+      target.pipe(client).pipe(target)
+    })
+    client.on('error',()=>target.destroy())
+    target.on('error',()=>client.destroy())
+    client.on('close',()=>target.destroy())
+  })
+  proxy.listen(0,'127.0.0.1')
+  await once(proxy,'listening')
+  t.after(()=>proxy.close())
+  const local='PROXY 127.0.0.1:'+(proxy.address() as {port:number}).port
+  const setup={...setupFor(userA),imapHost:'imap.gmail.com'}
+  const settings={...f.settings,imapOptions(a:Parameters<typeof imapOptions>[0]){
+    const o=imapOptions(a)
+    // Keep the real Gmail host and port for CONNECT, but never resolve them on the network.
+    o.tls={...f.settings.imapOptions(a).tls,lookup:(_host,_options,cb)=>{
+      cb(Object.assign(new Error('offline'),{code:'ENOTFOUND'}),'',4)
+    }}
+    return o
+  }}
+  let route=local
+  const resolutions:string[]=[]
+  const wire=mailTransport(async()=>false,settings,undefined,async (url:string)=>{
+    resolutions.push(url)
+    return route
+  })
+  const {api}=await createMailbox({read:async()=>[],write:async()=>{}},wire)
+  const result=await api.save(setup)
+  assert.ok(result.data,result.error)
+  const page=await api.sync(result.data[0].id)
+  assert.equal(page.data?.letters.length,2)
+  assert.deepEqual(tunnels,['imap.gmail.com:993','imap.gmail.com:993'])
+  assert.deepEqual(resolutions,['https://imap.gmail.com:993','https://imap.gmail.com:993'])
+  assert.equal(f.deliveries.length,0)
+  const other={...setup,email:userB}
+  assert.equal((await api.save({...other,password:'wrong'})).error,'login')
+  assert.equal(tunnels.length,3)
+  for(route of ['DIRECT; '+local,'PROXY 192.0.2.1:8080; '+local,'PROXY user@127.0.0.1:1234',local+'x']){
+    assert.equal((await api.save(other)).error,'incoming')
+  }
+  const before=resolutions.length
+  route=local
+  assert.equal((await api.save({...other,imapHost:'imap.example.org'})).error,'incoming')
+  assert.equal(resolutions.length,before)
+  assert.equal(tunnels.length,3)
+  stall=true
+  const waiting=once(proxy,'connect')
+  const saving=api.save(other)
+  const [,socket]=await waiting
+  try{
+    api.cancel()
+    const result=await Promise.race([saving,delay(500,undefined,{ref:false})])
+    assert.equal(result?.error,'cancelled')
+  }finally{socket.destroy()}
+})
 
 test('TLS IMAP and SMTP round trip for two inboxes, including reply headers, attachments and rejected delivery', {timeout:25000},async t=>{
   const fixture=await loopback()

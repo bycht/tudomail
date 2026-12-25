@@ -1,6 +1,7 @@
 // Only the selected Kubai icon modules are bundled.
 import { createContext, createElement, useContext, type ComponentProps } from 'react'
 import KubaiPlane from 'kubai-icons-react/icons/send'
+import KubaiChats from 'kubai-icons-react/icons/messages-square'
 import KubaiOpenMail from 'kubai-icons-react/icons/mail-open'
 import KubaiMailPlus from 'kubai-icons-react/icons/mail-plus'
 import KubaiPlus from 'kubai-icons-react/line/icons/plus'
@@ -94,13 +95,14 @@ export const IconMotion=createContext(true)
 // Kubai animates SVG geometry independently of CSS. Respect the app preference
 // as well as system motion settings for all icons, including those in portals.
 function withMotion(Icon:typeof KubaiPlane) {
-  return function BreezeIcon(props:ComponentProps<typeof KubaiPlane>) {
+  return function MailIcon(props:ComponentProps<typeof KubaiPlane>) {
     const enabled=useContext(IconMotion)
     return createElement(Icon, enabled?props:{...props,trigger:'none',hover:false})
   }
 }
 
 export const Plane = withMotion(KubaiPlane)
+export const Chats = withMotion(KubaiChats)
 export const OpenMail = withMotion(KubaiOpenMail)
 export const MailPlus = withMotion(KubaiMailPlus)
 export const Plus = withMotion(KubaiPlus)

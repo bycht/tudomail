@@ -4,12 +4,14 @@ import { useMail } from './sync.ts'
 import { Tabs } from '@base-ui/react/tabs'
 import { ActionList, TaskCard } from './actions.tsx'
 import { useProfileName, useView, useInbox, useAI, useFeedLetters, view, useData, show, go, pref, useDemo, dismiss } from './store.ts'
-import { headingDate, greeting, isNight, tasksFor, phases, sorts } from './model.ts'
+import { headingDate, greeting, isNight, tasksFor, phases, sorts, isBriefing, pendingActions } from './model.ts'
 import type { Phase, Sort } from './model.ts'
 import { Button, Empty, IconButton, Options, Sheet, Tip } from './ui.tsx'
 import { DayIcon, MoonIcon, Later, DoneMail, OpenMail, Focus, Sliders, ChevronLeft, ChevronRight, Calendar, ArrowRight, PartyIcon, Keyboard, ImportIcon, CloudSun, SunIcon } from './icons.ts'
 import { useSwipe } from './swipe.ts'
 import { MobileTop } from './sidebar.tsx'
+import { sampleLetters } from './live/examples.ts'
+import {nativeLetters} from './nativeExamples.ts'
 
 function ActionSummary({actions,messages}:{actions:number,messages:number}) {
   const lang=useData(s=>s.lang)
@@ -25,14 +27,18 @@ export function Today({dark}:{dark:boolean}){
   const {sort,lang}=useData()
   const name=useProfileName()
   const demo=useDemo()
+  const builtIn=demo&&inbox.letters.some(l=>l.id.startsWith('native-'))
+  const custom=demo&&inbox.letters.some(l=>l.id==='view-print')
   const connected=useMail(s=>s.accounts.length>0)
-  const pending=tasksFor(letters,now,'pending',sort)
+  const incoming=tasksFor(letters,now,'pending',sort)
+  const pending=incoming.filter(t=>!isBriefing(t))
+  const briefing=incoming.find(t=>isBriefing(t)&&t.sources.some(l=>!l.read))
   const later=tasksFor(letters,now,'later',sort)
   const done=tasksFor(letters,now,'done',sort)
   const tabs={pending,later,done}
   const tasks=tabs[phase]
   const preparing=useAI(s=>s.progress.size>0)&&!demo
-  const count=inbox.letters.filter(l=>l.folder==='inbox').length
+  const count=inbox.letters.filter(l=>l.folder==='inbox').length+pending.filter(t=>t.item.folder==='sent').length
   const hour=new Date(now).getHours()
   const night=isNight(now)
   const ThemeIcon=dark||night?MoonIcon:hour>15?SunIcon:DayIcon
@@ -44,7 +50,7 @@ export function Today({dark}:{dark:boolean}){
       <div className="core welcome">
         <div className="date-line"><Calendar size={16} color="currentColor" strokeWidth={1.75} trigger="none"/><span>{headingDate(now)}</span></div>
         <h1>{greeting(now)}{name&&<>{lang==='en'?', ':lang==='ja'?'、':'，'}<span className="greeting-name">{name}{lang==='ja'?'さん':''}</span></>}<Tip text={themeAction} side="right"><button type="button" data-kubai-trigger="" className="weather-button" aria-label={themeAction} onClick={()=>pref({theme:dark?'light':'dark'})}><ThemeIcon size={32} trigger="parent" color={dark?'#a9c8ff':night?'#f9ac2a':'#ffb126'} key={String(night)+dark} className="weather"/></button></Tip></h1>
-        <p>{count ? <>{pending.length ? <ActionSummary actions={pending.length} messages={count}/>:preparing?tr('Checking your inbox…'):tr('You’re all caught up.')}</>:connected?tr('New messages will appear here.'):tr('Import your first message to get started.')}</p>
+        <p>{builtIn&&<span className="example-caption">{tr('Offline examples · No AI request')}</span>}{count ? <>{pending.length ? <ActionSummary actions={pending.length} messages={count}/>:preparing?tr('Checking your inbox…'):tr('You’re all caught up.')}</>:connected?tr('New messages will appear here.'):tr('Import your first message to get started.')}</p>
       </div>
     </div>
     <div className="core feed">
@@ -66,7 +72,8 @@ export function Today({dark}:{dark:boolean}){
       </div>
       <div className="feed-body" key={phase}>
         <ActionList tasks={tasks}/>
-        {!tasks.length&&(phase==='pending'?
+        {phase==='pending'&&briefing&&<div className="daily-brief"><TaskCard task={briefing}/></div>}
+        {!tasks.length&&!(phase==='pending'&&briefing)&&(phase==='pending'?
           preparing?<div className="preparing-cards" aria-hidden="true"><i/><i/><i/></div>:
           !count && !demo && !connected?<Empty icon={<ImportIcon size={62} color="#518cfc"/>} title={tr('Start with one message')} text={tr('Drop in an .eml file or paste a message to see your next action.')}><Button tone="main" onClick={()=>show({type:'import'})}>{tr('Import mail')}</Button></Empty>:
           <Empty icon={<DoneMail size={65} color="#4593f5"/>} title={count?tr('You’re all caught up'):tr('Your inbox is empty')} text={later.length?tr('You’ve snoozed {0}.',qty(later.length,'action')):tr('New actions will appear here.')}>
@@ -77,6 +84,12 @@ export function Today({dark}:{dark:boolean}){
       </div>
       <footer className="feed-foot">
         <button onClick={()=>go('all')}>{tr('Open inbox')}<ArrowRight size={14} trigger="parent"/></button>
+        {demo&&lang==='zh-CN'&&(!builtIn||!custom)&&<button onClick={()=>{
+          const seen=new Set(inbox.letters.map(l=>l.id))
+          const examples=builtIn?sampleLetters():nativeLetters()
+          pref({demo:{...inbox,letters:[...examples.filter(l=>!seen.has(l.id)),...useData.getState().demo.letters]}})
+          go('today')
+        }}>{tr(builtIn?'Try custom tools':'Try interactive examples')}<ArrowRight size={14}/></button>}
         <button onClick={()=>show({type:'help'})}><Keyboard size={16} trigger="parent"/>{tr('Shortcuts')}</button>
       </footer>
     </div>
@@ -86,7 +99,7 @@ export function FocusView({start,order}:{start:string,order?:string[]}) {
   const letters=useFeedLetters()
   const now=useView(s=>s.now)
   const sort=useData(s=>s.sort)
-  const items=tasksFor(letters,now,'pending',sort)
+  const items=pendingActions(letters,now,sort)
   const [sequence]=useState(()=>order || items.map(t=>t.id))
   const initial=sequence.length
   const choices=[...sequence.slice(sequence.indexOf(start)), ...sequence.slice(0,sequence.indexOf(start))]

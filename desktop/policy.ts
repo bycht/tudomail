@@ -5,8 +5,14 @@ export const origin='breeze://app/'
 export const policy=[
   "default-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'none'",
   "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
-  "font-src 'self' data:", "manifest-src 'self'", "connect-src 'self'"
+  "font-src 'self' data:", "manifest-src 'self'", "connect-src 'self'", "worker-src 'self'"
 ].join('; ')
+// Only the isolated static worker needs WASM. The main document keeps its
+// original script policy. A view has no HTTP, nested worker or script imports.
+export function assetPolicy(path:string){
+  return /^assets\/live\.worker-[a-zA-Z0-9_-]+\.js$/.test(path)
+    ?"default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'":policy
+}
 
 export function assetPath(raw:string) {
   let url

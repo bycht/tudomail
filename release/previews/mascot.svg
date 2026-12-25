@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="tudo-mail-mascot" width="1024" height="1024" viewBox="-32 -32 1080 1080" role="img" aria-label="Tudo Mail">
+  <g id="mascot" transform="translate(508 508) scale(1) translate(-508 -508)">
+    <defs>
+      <linearGradient id="paper-light" gradientUnits="userSpaceOnUse" x1="0" y1="204" x2="0" y2="628">
+        <stop stop-color="#F9F9FA"/>
+        <stop offset=".12" stop-color="#EFF0F8"/>
+        <stop offset=".50" stop-color="#EBEEF7"/>
+        <stop offset=".65" stop-color="#E5EBF6"/>
+        <stop offset=".77" stop-color="#DDE5F5"/>
+        <stop offset=".92" stop-color="#C0D4F2"/>
+        <stop offset="1" stop-color="#B3CAF1"/>
+      </linearGradient>
+      <radialGradient id="paper-edge" cx=".5" cy="0" r=".55" gradientTransform="translate(0 .04) scale(1 2.59)">
+        <stop offset=".65" stop-color="#89AFE6" stop-opacity="0"/>
+        <stop offset="1" stop-color="#719CE1" stop-opacity=".09"/>
+      </radialGradient>
+      <filter id="glow-wide" x="-50%" y="-80%" width="200%" height="260%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="54"/>
+      </filter>
+      <filter id="glow-soft" x="-40%" y="-65%" width="180%" height="230%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="21"/>
+      </filter>
+      <filter id="glow-tight" x="-30%" y="-80%" width="160%" height="260%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="8"/>
+      </filter>
+      <filter id="paper-soft" x="-25%" y="-35%" width="150%" height="170%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="26"/>
+      </filter>
+      <filter id="glow-strength" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncA type="linear" slope="1.25"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+    <g id="app-glow" fill="#358DFA" filter="url(#glow-strength)">
+      <rect id="opening-glow" x="185" y="285" width="646" height="325" rx="113" opacity=".36" filter="url(#glow-wide)"/>
+      <g id="paper-glow" transform="translate(0 0)">
+        <g data-n="halo">
+          <rect id="paper-shade" x="185" y="209" width="646" height="380" rx="113" fill="#435675" opacity=".36" filter="url(#paper-soft)"/>
+        </g>
+      </g>
+      <g id="envelope-glow">
+        <rect x="138" y="347" width="742" height="507" rx="145" opacity=".40" filter="url(#glow-wide)"/>
+        <rect x="132" y="375" width="752" height="456" rx="141" opacity=".46" filter="url(#glow-soft)"/>
+        <rect x="129" y="385" width="758" height="432" rx="140" opacity=".34" filter="url(#glow-tight)"/>
+      </g>
+    </g>
+    <path id="lining" fill="#0445B2" d="M121 420 C121 334 186 292 263 292 H753 C830 292 895 334 895 420 V546 H121 Z"/>
+    <g id="letter" transform="translate(0 0)">
+      <g data-n="letter">
+        <g id="paper">
+          <rect id="sheet" x="185" y="204" width="646" height="532" rx="113" fill="url(#paper-light)"/>
+          <rect x="185" y="204" width="646" height="532" rx="113" fill="url(#paper-edge)"/>
+        </g>
+        <g id="face" data-n="face" fill="#021931">
+          <g data-n="eyes">
+            <ellipse id="left-eye" cx="385" cy="362" rx="38" ry="57.5"/>
+            <ellipse id="right-eye" cx="632" cy="362" rx="38" ry="57.5"/>
+          </g>
+          <path id="smile" data-n="smile" data-curve="25" d="M461 405 C482 438.33 537 438.33 558 405" fill="none" stroke="#021931" stroke-width="31" stroke-linecap="round"/>
+        </g>
+      </g>
+    </g>
+    <path id="envelope" data-radius="144" data-depth="590" fill="#0A73FB" d="M144 345 C132 373 145 392 185 414 L482 584 Q508 596 534 584 L831 414 C871 392 884 373 872 345 C888 368 895 392 895 420 V669 A144 144 0 0 1 751 813 H265 A144 144 0 0 1 121 669 V420 C121 392 128 368 144 345 Z"/>
+  </g>
+</svg>

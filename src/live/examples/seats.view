@@ -1,0 +1,31 @@
+const occupied = ['A2','A3','B1','B5','C4']
+const rows = ['A','B','C']
+const columns = [1,2,3,4,5,6]
+const available = (row,n) => columns.includes(n) && !occupied.includes(row+n)
+function pairFor(id) {
+  const row = id[0], n = Number(id[1])
+  if (!rows.includes(row) || !available(row,n)) return []
+  if (available(row,n+1)) return [id,row+(n+1)]
+  return available(row,n-1) ? [row+(n-1),id] : []
+}
+if (event?.name==='pick') state.pair = event.value
+const seats = pairFor(String(state.pair??''))
+const chair = id => {
+  const held = occupied.includes(id)
+  const alone = !held && !pairFor(id).length
+  const active = seats.includes(id)
+  const label = id + (held?' 已占':alone?' 没有相邻空位':active?' 已选':' 可选连座')
+  const style = 'padding:6px 0;min-width:0;'
+  return `<button name="pick" value="${id}" style="${style}" aria-label="${label}" aria-pressed="${active}" ${held||alone?'disabled':''}>${held?'×':id}</button>`
+}
+const chart = rows.map(row=>columns.map(n=>chair(row+n)).join('')).join('')
+const caption = seats.length ? `<span>已选 <b class="accent">${seats.join(' ＋ ')}</b></span><span class="muted">可点其他位置调整</span>` : '<span>点一个位置，自动选两个相邻空位</span>'
+const reply = seats.length ? `<reply label="拟一封选座回信">你好，我们想坐 ${seats.join(' 和 ')} 两个相邻的位置。麻烦先帮我们登记意向，谢谢！</reply>` : ''
+return `<div class="stack">
+  <div style="text-align:center" class="muted">舞台
+    <svg viewBox="0 0 280 16" height="16" width="100%"><path d="M48 12 Q140 -6 232 12" fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round"></path></svg>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${chart}</div>
+  <div class="spread muted"><span>× 已占</span><span>灰色座号没有相邻空位</span></div>
+  <div class="panel spread">${caption}</div>
+</div>${reply}`

@@ -1,8 +1,20 @@
 import {contextBridge, ipcRenderer} from 'electron'
 import type {MailEvent} from '../src/mailAccounts.ts'
 import type {DesktopBridge} from './bridge.ts'
+import type {NoticeEvent} from '../src/notices.ts'
 
 const api: DesktopBridge = {
+  saveText:text=>ipcRenderer.invoke('breeze:saveText',text),
+  saveCalendar:item=>ipcRenderer.invoke('breeze:saveCalendar',item),
+  notices:{
+    show:input=>ipcRenderer.send('breeze:notice:show',input),
+    dismiss:id=>ipcRenderer.send('breeze:notice:dismiss',id),
+    onEvent:callback=>{
+      const handler=(_:Electron.IpcRendererEvent,event:NoticeEvent)=>callback(event)
+      ipcRenderer.on('breeze:notice:event',handler)
+      return ()=>ipcRenderer.removeListener('breeze:notice:event',handler)
+    },
+  },
   mail:{
     onChange:callback=>{
       const handler=(_:Electron.IpcRendererEvent,event:MailEvent)=>callback(event)
@@ -15,8 +27,9 @@ const api: DesktopBridge = {
     saveAlias:input=>ipcRenderer.invoke('breeze:mail:saveAlias',input),
     change:(id,action)=>ipcRenderer.invoke('breeze:mail:change',id,action),
     cancel:()=>ipcRenderer.send('breeze:mail:cancel'),
-    sync:(id,cursor,older)=>ipcRenderer.invoke('breeze:mail:sync',id,cursor,older),
+    sync:(id,cursor,older,sent)=>ipcRenderer.invoke('breeze:mail:sync',id,cursor,older,sent),
     send:input=>ipcRenderer.invoke('breeze:mail:send',input),
+    unsubscribe:input=>ipcRenderer.invoke('breeze:mail:unsubscribe',input),
     download:input=>ipcRenderer.invoke('breeze:mail:download',input),
   },
   ai: {
@@ -33,6 +46,7 @@ const api: DesktopBridge = {
   preview: (email,code) => ipcRenderer.invoke('breeze:preview',{email,code}),
   cancelPreview: () => ipcRenderer.send('breeze:cancel'),
   visit: url => ipcRenderer.invoke('breeze:visit',url),
+  openMailLink: url => ipcRenderer.invoke('breeze:mail-link',url),
   compose: draft => ipcRenderer.invoke('breeze:compose',draft),
 }
 contextBridge.exposeInMainWorld('breeze',api)

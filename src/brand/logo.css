@@ -1,0 +1,20 @@
+.brand-mark{flex:none;pointer-events:none;transform-origin:50% 85%;overflow:visible}
+@keyframes mail-blink{50%{transform:scaleY(.18)}}
+@media (prefers-reduced-motion:no-preference){
+  /* Keep the moving shade separate from the stationary glow filter.
+     Chromium can otherwise leave old blur pixels behind as the paper falls. */
+  html[data-motion="on"] .brand-mark [data-n="halo"][transform]{will-change:transform}
+  /* Kubai sets the letter transform on entry and clears it only at rest.
+     This keeps a single blink through a long hover or a quick reversal. */
+  html[data-motion="on"] .brand-mark [data-n="letter"][transform] [data-n="eyes"]{
+    transform-box:fill-box;
+    transform-origin:center;
+    animation:mail-blink 160ms var(--ease-move) 45ms;
+  }
+  html[data-motion="on"] .brand-mark [data-n="face"]{transition:transform 145ms var(--ease-out)}
+  html[data-motion="on"] :is(.logo,.mobile-wordmark) .brand-mark{transition:transform 180ms cubic-bezier(.2,1.5,.4,1)}
+  html[data-motion="on"][data-input="pointer"] :is(.logo,.mobile-wordmark):active .brand-mark{
+    transform:translateY(4%) scale(.97,.92);
+    transition:transform 90ms var(--ease-out);
+  }
+}

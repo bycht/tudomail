@@ -42,7 +42,7 @@ export const mail = {
   "No matches": ["没有匹配的结果","一致するメールはありません"],
   "Check Sent in your mail app": ["请在邮件应用中查看已发送的邮件","メールアプリの送信済みを確認してください"],
   "Try another keyword or clear your filters.": ["换个关键词，或清除筛选条件后重试。","別のキーワードで検索するか、絞り込みを解除してください。"],
-  "Breeze Mail saves a draft here. Your default mail app handles sending.": ["Breeze Mail 在本地保留草稿，邮件由默认邮件应用发送。","Breeze Mail は下書きを保存します。送信は既定のメールアプリで行います。"],
+  "Tudo Mail saves a draft here. Your default mail app handles sending.": ["Tudo Mail 在本地保留草稿，邮件由默认邮件应用发送。","Tudo Mail は下書きを保存します。送信は既定のメールアプリで行います。"],
   "Clear filters": ["清除筛选","絞り込みを解除"],
   "Open drafts": ["打开草稿箱","下書きを開く"],
   "Reply to sender": ["回复发件人","送信者に返信"],

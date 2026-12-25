@@ -1,0 +1,32 @@
+.mail-operations{margin-top:14px;position:relative;pointer-events:auto;min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.mail-operations.in-reader{margin:16px 0 22px}
+.mail-operation-buttons,.mail-watch{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mail-operation-buttons:empty{display:none}
+.mail-operation-buttons .btn{height:auto;min-height:33px;max-width:100%;padding:7px 11px;white-space:normal;text-align:left;line-height:1.45;overflow-wrap:anywhere}
+.mail-operation-buttons .btn>span{min-width:0}
+.mail-operation-buttons .btn>svg{flex-shrink:0}
+.mail-operation-buttons .btn[aria-expanded=true]{background:var(--soft-blue);color:var(--blue);border-color:var(--blue)}
+.mail-operation-buttons small{font-size:11px;color:var(--dim);font-weight:450}
+.mail-operation-expanded{background:var(--softest);border:1px solid var(--border);border-radius:13px;margin-top:12px;padding:14px;position:relative}
+.mail-operation-expanded>.icon-btn{position:absolute;right:8px;top:7px}
+.mail-operation-editor{display:flex;flex-direction:column;gap:12px;max-width:100%}
+.mail-operation-editor label{display:flex;flex-direction:column;gap:7px;color:var(--text);font-size:13px;font-weight:560;min-width:0}
+.mail-operation-editor>label>span{padding-right:26px}
+.mail-operation-editor textarea,.mail-operation-editor input:not([type=checkbox]){width:100%;min-width:0;min-height:35px;pointer-events:auto;background:var(--paper);color:var(--ink);padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;line-height:1.55;font-weight:420}
+.mail-operation-editor textarea{resize:vertical;min-height:86px}
+.mail-operation-editor :is(input,textarea):focus-visible{border-color:var(--blue);outline:2px solid var(--soft-blue)}
+.mail-operation-editor p,.reminder-info{font-size:12.5px;color:var(--dim);line-height:1.55}
+.reminder-info{margin-bottom:12px}
+.mail-operation-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(192px,100%),1fr));gap:12px}
+.mail-working-list{display:grid;gap:7px}
+.mail-working-list label{flex-direction:row;align-items:baseline;cursor:pointer;font-weight:450;line-height:1.55}
+.mail-working-list input{accent-color:var(--blue);width:15px;height:15px;flex-shrink:0;align-self:flex-start;margin:3px 0 0}
+.mail-working-list input:checked+span{color:var(--dim);text-decoration:line-through}
+.mail-watch{font-size:12.5px;color:var(--mid);line-height:1.5;gap:6px;margin-bottom:8px}
+.mail-watch b,.reminder-subject{font-weight:560;color:var(--ink);overflow-wrap:anywhere}
+.reminder-subject{margin-bottom:10px;line-height:1.5}
+.mail-watch button:not(.icon-btn){color:var(--blue);padding:3px;font-size:12.5px}
+.mail-watch .icon-btn{width:24px;height:24px}
+.in-reader .task-part,.in-reader .task-checks{margin-block:9px}
+.mail-operation-editor .danger-text{color:var(--red)}
+@media(max-width:560px){.mail-operation-expanded{padding:12px}.mail-operation-buttons .btn{min-height:37px}.mail-operation-dates{grid-template-columns:1fr}}

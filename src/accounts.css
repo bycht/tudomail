@@ -16,6 +16,8 @@
 .mail-setup fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:0;padding:0;min-width:0;border:none}
 .mail-setup .sheet-scroll{padding-top:5px;padding-bottom:16px}
 .mail-setup .field{min-width:0}
+.google-password{display:flex;align-items:center;gap:5px;justify-self:start;margin-top:-9px;color:var(--strong-blue);font-size:13px;font-weight:540;border-radius:4px}
+.google-password:hover{text-decoration:underline}
 .mail-setup :is(input,select){height:40px;min-width:0}
 .mail-setup select{border-radius:10px;border:1px solid var(--border);padding:0 9px;color:var(--text);font-size:13px;background:var(--softest);max-width:100%}
 .mail-setup input:read-only{color:var(--dim)}

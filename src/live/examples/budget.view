@@ -1,0 +1,14 @@
+const limit = Math.max(0, Math.min(999999, Math.floor(Number(state.cash ?? 2200))))
+const a = Math.floor(limit / 28)
+const b = Math.max(0,Math.floor((limit - 720) / 16))
+const best = Math.max(a,b)
+function line(name,n,price) {
+  return `<tr><th>${name}</th><td><b>${n} 本</b></td><td>¥${price}</td><td>¥${limit-price}</td></tr>`
+}
+const answer = a===b ? '两种印法数量相同' : (a>b?'数码':'胶印')+'能多印 '+Math.abs(a-b)+' 本'
+return `<label>我的印刷预算（元）<input name="cash" type="number" min="0" max="999999" value="${limit}"></label>
+<div class="panel spread"><b>${best?'最多可印':'预算不足'}</b><span class="metric">${best} 本</span></div>
+<table><thead><tr><th>方式</th><th>本数</th><th>总价</th><th>结余</th></tr></thead><tbody>
+${line('数码',a,a*28)}${line('胶印',b,b===0?0:b*16+720)}</tbody></table>
+<p class="muted">${best?answer:'最低需 28 元'}。仅按来信报价计算，未计运费。</p>
+${best?'<reply label="按预算询价">你好，预算内想印 '+best+' 本画册，'+(a===b?'两种方案都可考虑':'倾向'+(a>b?'数码':'胶印'))+'，请问能按这个数量出一份含运费的报价吗？谢谢。</reply>':''}`

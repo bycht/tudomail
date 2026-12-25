@@ -67,6 +67,7 @@ export async function loopback(idle=false){
     [userB,[{uid:3,source:message(3,userB)},{uid:13,source:message(13,userB,'Website launch','Could you check the new home page?')}]],
   ])
   const deliveries:Delivery[]=[]
+  const sentBoxes=new Map<string,Row[]>()
   const commands:string[]=[]
   const sockets=new Set<TLSSocket>()
   function track(s:TLSSocket){sockets.add(s);s.on('close',()=>sockets.delete(s))}
@@ -79,7 +80,7 @@ export async function loopback(idle=false){
   }
   const imap=createServer(cert,s=>{
     track(s)
-    let login='',pending='',watching=''
+    let login='',pending='',watching='',sent=false
     s.on('close',()=>{if(listeners.get(login)===s)listeners.delete(login)})
     const send=(line:string)=>s.write(line+'\r\n')
     const caps='IMAP4rev1 AUTH=PLAIN SASL-IR'+(idle?' IDLE':'')
@@ -99,16 +100,21 @@ export async function loopback(idle=false){
         login=name;ok('[CAPABILITY '+caps+'] Authenticated');return
       }
       commands.push([cmd,...args].join(' '))
-      const messages=boxes.get(login)||[]
+      if(cmd==='EXAMINE')sent=args.join(' ').replaceAll('"','')==='Outbox Archive'
+      const messages=(sent?sentBoxes:boxes).get(login)||[]
       const next=(messages.at(-1)?.uid||0)+1
       switch(cmd){
         case 'CAPABILITY':send('* CAPABILITY '+caps);ok();return
         case 'LIST':
-        case 'LSUB':send('* LIST (\\HasNoChildren) "/" "INBOX"');ok();return
+        case 'LSUB':
+          if(args.join(' ')==='"" ""'){send('* LIST (\\Noselect) "/" ""');ok();return}
+          send('* LIST (\\HasNoChildren) "/" "INBOX"')
+          if(sentBoxes.has(login)&&!line.endsWith('"INBOX"'))send('* LIST (\\HasNoChildren \\Sent) "/" "Outbox Archive"')
+          ok();return
         case 'IDLE':
           watching=tag;send('+ idling');return
         case 'EXAMINE':
-          if(idle)listeners.set(login,s)
+          if(idle&&!sent)listeners.set(login,s)
           send('* FLAGS (\\Seen \\Flagged)')
           send('* '+messages.length+' EXISTS')
           send('* OK [UIDVALIDITY 89] UIDs valid')
@@ -177,7 +183,7 @@ export async function loopback(idle=false){
   await Promise.all([listen(imap),listen(smtp)])
   const port=(s:typeof imap)=>(s.address() as {port:number}).port
   const settings=localSettings(port(imap),port(smtp),cert.cert)
-  return {boxes,commands,deliveries,settings,push,listeners,imap:port(imap),smtp:port(smtp),ca:cert.cert,close(){
+  return {boxes,sentBoxes,commands,deliveries,settings,push,listeners,imap:port(imap),smtp:port(smtp),ca:cert.cert,close(){
     for(const s of sockets)s.destroy()
     smtp.close();imap.close()
   }}

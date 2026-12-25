@@ -4,6 +4,8 @@ import clsx from 'clsx'
 import { useData, show, switchBox, dismiss, importLetters, useView } from './store.ts'
 import { kinds, isAddress, matchesRule, type Letter } from './model.ts'
 import { senderLabel } from './samples.ts'
+import { importDirection, parties } from './contacts.ts'
+import { addressList } from './recipients.ts'
 import { mailProvider, recentLimit } from './providers.ts'
 import { Avatar, Sheet, Button, Field, SelectBox } from './ui.tsx'
 import { Tray, ImportIcon, ArrowLeft, FileText, Pencil, Inbox, ArrowRight } from './icons.ts'
@@ -20,6 +22,7 @@ export function ImportDialog({files}:{files?:File[]}) {
   const [email,setEmail]=useState('')
   const secret=useRef<HTMLInputElement>(null)
   const [letters,setLetters]=useState<Letter[]>([])
+  const [own,setOwn]=useState('')
   const [excluded,exclude]=useState(new Set<number>())
   const [errors,setErrors]=useState<string[]>([])
   const [busy,setBusy]=useState(false)
@@ -44,6 +47,7 @@ export function ImportDialog({files}:{files?:File[]}) {
   useEffect(()=>{if(!showing) stop()},[showing])
   function choose(next:Mode){
     stop()
+    setOwn('')
     setMode(next);setBusy(false);setErrors([]);setLetters([]);exclude(new Set())
   }
   function preview(messages:Letter[],problems:string[]=[]) {
@@ -62,7 +66,7 @@ export function ImportDialog({files}:{files?:File[]}) {
       if(token!==last.current)return
       try {
         const {parseFile}=await import('./parse.ts')
-        incoming.push(await parseFile(file))
+        incoming.push(await parseFile(file,!!window.breeze?.mail.unsubscribe))
       } catch(err){problems.push(file.name+' · '+ (err instanceof Error?known(err.message):tr('Couldn’t read this file')))}
     }
     if(token===last.current)preview(incoming,problems)
@@ -78,7 +82,7 @@ export function ImportDialog({files}:{files?:File[]}) {
       const addr=isAddress(email)?email:''
       const name=from.replace(/<[^<>]+>$/,'').trim()
       const message=!from&&!subject&&/^(from|subject|received|delivered-to):/im.test(text)&&/\r?\n\r?\n/.test(text)?
-        await parseRaw(text):analyze({from:name===addr?'':name,address:addr,subject,text})
+        await parseRaw(text,undefined,undefined,!!window.breeze?.mail.unsubscribe):analyze({from:name===addr?'':name,address:addr,subject,text})
       if(token===last.current)preview([message])
     }catch(error){if(token===last.current)preview([],[error instanceof Error?known(error.message):tr('Couldn’t read this message')])}
   }
@@ -111,7 +115,11 @@ export function ImportDialog({files}:{files?:File[]}) {
   const seen = new Set(existing.map(l=>l.id))
   const duplicates=letters.map(l=>{if(seen.has(l.id))return true;seen.add(l.id);return false})
   const available=duplicates.filter(v=>!v).length
-  const selected=letters.filter((_,i)=>!duplicates[i]&&!excluded.has(i))
+  const imported=mode!=='remote'&&letters.some(l=>l.to||l.cc)
+  const previewList=imported?letters.map(l=>importDirection(l,own)):letters
+  const selected=previewList.filter((_,i)=>!duplicates[i]&&!excluded.has(i))
+  const invalidOwn=imported&&!!own.trim()&&(!addressList(own).length||addressList(own).some(a=>
+    !isAddress(a)||!previewList.some(l=>l.folder==='sent'&&l.address.toLowerCase()===a.toLowerCase())))
   const count=selected.length
   const closed=()=>{stop();dismiss()}
   const subtitle=openPreview&&!available?tr('Already imported'):undefined
@@ -119,13 +127,19 @@ export function ImportDialog({files}:{files?:File[]}) {
       subtitle={subtitle} className="import-dialog" lock={committing} onClose={closed}>
     <section className="sheet-scroll" key={openPreview?'preview':'form'}>
       {openPreview?<div className="import-results">
+        {imported&&<details className="sent-import" open={!!own||undefined}>
+          <summary>{tr('Identify my sent mail')}</summary>
+          <Field label={tr('My sending addresses in these files')}><input type="text" value={own} autoComplete="off"
+            placeholder="me@example.com" maxLength={1024} onChange={e=>setOwn(e.target.value)}/></Field>
+          <small>{tr(invalidOwn?'Enter a From address found in these files.':'Messages from these addresses go to Sent. Separate addresses with commas.')}</small>
+        </details>}
         {available>1&&<button role="checkbox" aria-checked={count===available||(count?'mixed':false)} className="select-all" onClick={()=>exclude(new Set(count===available?letters.map((_,i)=>i):[]))}>
           <SelectBox active={count===available} mixed={count>0&&count<available}/>{tr('Select all')}<span>{tr('{0} of {1} selected',count,available)}</span></button>}
-        {letters.map((l,i)=><button key={i} className="import-line" role="checkbox" aria-checked={!duplicates[i]&&!excluded.has(i)}
+        {previewList.map((l,i)=><button key={i} className="import-line" role="checkbox" aria-checked={!duplicates[i]&&!excluded.has(i)}
             disabled={duplicates[i]} onClick={()=>{const next=new Set(excluded);if(next.has(i))next.delete(i);else next.add(i);exclude(next)}}>
-          <SelectBox active={!duplicates[i]&&!excluded.has(i)}/><Avatar l={l} size={33}/>
-          <span className="import-copy"><b>{l.subject}</b><small>{senderLabel(l)}{l.listId?' · '+l.listId:l.action&&l.action!==l.subject?' · '+l.action:''}</small></span>
-          <span className={clsx('mail-kind',!duplicates[i]&&l.kind)}>{duplicates[i]?tr('Duplicate'):matchesRule(l,rules)?tr('Auto-archive'):tr(kinds[l.kind])}</span>
+          <SelectBox active={!duplicates[i]&&!excluded.has(i)}/><Avatar l={l.folder==='sent'?{from:parties(l)[0]||l.from,address:parties(l)[0]}:l} size={33}/>
+          <span className="import-copy"><b>{l.subject}</b><small>{l.folder==='sent'?tr('To {0}',l.to||l.cc||''):senderLabel(l)}{l.listId?' · '+l.listId:l.action&&l.action!==l.subject?' · '+l.action:''}</small></span>
+          <span className={clsx('mail-kind',!duplicates[i]&&l.kind)}>{duplicates[i]?tr('Duplicate'):l.folder==='sent'?tr('Sent'):matchesRule(l,rules)?tr('Auto-archive'):tr(kinds[l.kind])}</span>
         </button>)}
       </div>:<>
         <div className="segments import-tabs">
@@ -160,7 +174,7 @@ export function ImportDialog({files}:{files?:File[]}) {
     </section>
     {(openPreview||mode!=='file')&&<footer className="sheet-foot">
       {openPreview?<><Button tone="quiet" onClick={()=>choose(mode)}><ArrowLeft size={15}/>{tr('Back')}</Button><i/>
-        {available>0?<Button tone="main" busy={committing} disabled={!count} onClick={()=>{setCommitting(true);importLetters(selected)}}>{tr('Import {0}',qty(count,'message'))}</Button>:
+        {available>0?<Button tone="main" busy={committing} disabled={!count||invalidOwn} onClick={()=>{setCommitting(true);importLetters(selected)}}>{tr('Import {0}',qty(count,'message'))}</Button>:
           <Button tone="main" onClick={()=>switchBox('local')}>{tr('Open local inbox')}</Button>}</>:
         mode==='remote'?<>
           {window.breeze?.mail&&<Button tone="quiet" onClick={()=>show({type:'mailSetup'})}>{tr('Add account')}</Button>}<i/>

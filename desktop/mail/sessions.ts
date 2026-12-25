@@ -1,39 +1,50 @@
-import { ImapFlow, type ImapFlowOptions, type MailboxObject } from 'imapflow'
+import type { ImapFlow, ImapFlowOptions, MailboxObject } from 'imapflow'
+import { connectImap, type ResolveProxy } from '../../server/imapConnection.ts'
 import type { MailEvent } from '../../src/mailAccounts.ts'
 import { MailFailure, requireMail } from './settings.ts'
 
 type Read<T>=(client:ImapFlow,box:MailboxObject,signal:AbortSignal)=>Promise<T>
 
+// Resolve the folder on the trusted side. Never accept a mailbox path from
+// the renderer, or silently treat the inbox as sent history.
+async function sentPath(client:ImapFlow){
+  const folders=(await client.list()).filter(f=>!f.flags.has('\\Noselect')&&!/^inbox$/i.test(f.path))
+  const marked=folders.filter(f=>f.specialUse==='\\Sent'||f.flags.has('\\Sent'))
+  const matches=marked.length?marked:folders.filter(f=>!f.specialUse&&/^(?:sent(?: mail| items| messages)?|已发送(?:邮件)?|已发邮件|送信済み(?:メール)?)$/i.test(f.name))
+  requireMail(matches.length===1,'unavailable')
+  return matches[0].path
+}
+
 // Keep at most one read-only IDLE session per connected account. Verification
 // and servers without IDLE still use short-lived, independently cancellable reads.
-export function inboxSessions(notify?:(event:MailEvent)=>void){
+export function inboxSessions(notify?:(event:MailEvent)=>void,resolveProxy?:ResolveProxy){
   const listening=new Map<string,ImapFlow>()
   function release(id:string){
     const client=listening.get(id)
     listening.delete(id)
     client?.close()
   }
-  async function open<T>(options:ImapFlowOptions,signal:AbortSignal,read:Read<T>,id?:string){
+  async function open<T>(options:ImapFlowOptions,signal:AbortSignal,read:Read<T>,id?:string,sent=false){
+    requireMail(!sent||!id)
     const watch=id&&notify
     const previous=id&&listening.get(id)
     const reuse=!!previous&&previous.usable
     if(id&&previous&&!reuse)release(id)
-    const client=reuse?previous:new ImapFlow(watch?{...options,
-      disableAutoIdle:false,autoIdleDelay:500,maxIdleTime:4*60_000,socketTimeout:6*60_000}:options)
+    let current:ImapFlow|undefined
     let keep=false
     const stopped=AbortSignal.any([signal,AbortSignal.timeout(90_000)])
     function close(){
-      if(id&&listening.get(id)===client)listening.delete(id)
-      client.close()
+      if(id&&listening.get(id)===current)listening.delete(id)
+      current?.close()
     }
     stopped.addEventListener('abort',close,{once:true})
     try{
       stopped.throwIfAborted()
-      if(!reuse){
-        client.on('error',()=>{})
-        await client.connect()
-      }
-      const lock=await client.getMailboxLock('INBOX',{readOnly:true})
+      const client=reuse?previous:await connectImap(watch?{...options,
+        disableAutoIdle:false,autoIdleDelay:500,maxIdleTime:4*60_000,socketTimeout:6*60_000}:options,stopped,resolveProxy)
+      current=client
+      stopped.throwIfAborted()
+      const lock=await client.getMailboxLock(sent?await sentPath(client):'INBOX',{readOnly:true})
       try{
         if(reuse)await client.noop()
         requireMail(client.mailbox&&client.mailbox.readOnly!==false,'incoming')

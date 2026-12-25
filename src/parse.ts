@@ -1,7 +1,12 @@
 import PostalMime from 'postal-mime'
+import {getCode,codeText} from './localCodes.ts'
+export {getCode} from './localCodes.ts'
+import {routeMail,acknowledge,localPickup,explicitReply} from './route.ts'
 import { Parser } from 'htmlparser2'
 import { minute, safeUrl, isAddress } from './model.ts'
 import type { Letter, Kind } from './model.ts'
+import { replyTargets } from './followUp.ts'
+import { latestText } from './brief.ts'
 
 export interface Incoming {
   from?: string
@@ -59,18 +64,6 @@ export function fromHtml(html: string) {
     external:links.find(u=>/申请|报名|领取|申請|申し込|応募|apply|claim/i.test(u.label))?.url }
 }
 
-const keyword = /認証コード|確認コード|セキュリティコード|ワンタイム(?:パスワード|コード)|ログインコード|認証番号|验证码|动态码|验证代码|校验码|动态口令|一次性密码|登录码|one[- ]time (?:password|code|passcode)|verif(?:y|ication) code|security code|sign[- ]in code|login code|\bOTP\b/i
-export function getCode(input:string) {
-  const text=strip(input).replace(/[０-９]/g,c=>String(c.charCodeAt(0)-0xff10)).replace(/https?:\/\/\S+/gi,' ')
-  const key = keyword.exec(text)
-  if(!key) return
-  const pattern=/(?<![A-Za-z\d])(\d{3}[- ]\d{3}|\d{4,8})(?![A-Za-z\d]|[ \t]*(?:分钟|分|秒|年|月|日|小时|時間|円|元|美元|hours?|minutes?|seconds?|[-/]\d{1,2}[-/]))/gi
-  const tail=text.slice(key.index+key[0].length,key.index+key[0].length+50)
-  const first=[...tail.matchAll(pattern)].find(m=>!/(?:注文番号|受付番号|電話番号|订单(?:号)?|工单号|编号|热线|电话|尾号|order(?: id)?|ticket|phone)\s*[:：#]?\s*$/i.test(tail.slice(0,m.index)))?.[1]
-  const head=text.slice(Math.max(0,key.index-50),key.index)
-  const last=[...head.matchAll(new RegExp(pattern.source,'ig'))].at(-1)?.[1]
-  return (first||last)?.replace(/[- ]/g,'')
-}
 function fingerprint(input:string) {
   let first=2166136261, second=0
   for(let i=0;i<input.length;i++) {
@@ -85,11 +78,11 @@ const noResponse=/返信(?:は|の必要は)?(?:不要|できません|必要あ
 const amount=/(?:\d[\d,.]*\s*(?:美金|美元|元|[kKmM]?\s*tokens?|积分|额度|次|GB|credits?|USD)|[¥￥$€]\s*[\d,.]+)/i
 const timeOrPlace=/会議室|場所|締切|期限|午[前後]|時半|時\d+分|截止|截至|之前|有效期|前(?:申请|提交|领取|回复)|(?:\d{1,2}月\d{1,2}日)|(?:[今明后]天|周[一二三四五六日天]|星期[一二三四五六日天]|下午|上午|晚上|\d{1,2}:\d{2})|会议室|地点|deadline|until|expires|before|tomorrow|today|\b(?:due|apply|submit|respond|reply) by\b|\b\d{1,2}\s?(?:am|pm)\b|\b(?:room|location)\b|(?:mon|tues|wednes|thurs|fri|satur|sun)day/i
 function durationMs(text:string){
-  const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分钟|小时|秒钟?|時間|分|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
+  const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分[钟鐘]|小[时時]|秒[钟鐘]?|時間|分|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
   for(const m of candidates){
     const near=text.slice(Math.max(0,m.index-22),m.index+m[0].length+18)
-    if (!/有效|有効|以内|期限|过期|失效|(?:秒钟?|分钟|小时)内|expire|valid|within/i.test(near)) continue
-    const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小时|時間|hour)/i.test(m[2])?60*minute:minute
+    if (!/有效|有効|以[内內]|期限|[过過]期|失效|(?:秒[钟鐘]?|分[钟鐘]|小[时時])[内內]|expire|valid|within/i.test(near)) continue
+    const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小[时時]|時間|hour)/i.test(m[2])?60*minute:minute
     return Number(m[1])*unit
   }
 }
@@ -104,25 +97,29 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
   const address=tidy(raw.address||'').slice(0,260)
   const from=tidy(raw.from||address.split('@')[0]||'Pasted message').slice(0,120)
   if (!text && !subject) throw new Error('No readable subject or message body found.')
-  const clean=text.split(/(?:\n>|\nOn .{0,160}wrote:|\n[- ]*Original Message[- ]*|\n发件人[:：]|\n差出人[:：])/im)[0]
+  const clean=latestText(text)
   const full=subject+'\n'+clean
   const relevant=full.replace(/https?:\/\/\S+/gi,' ').slice(0,18_000)
   const code=getCode(full)
   const when=raw.time && Number.isFinite(new Date(raw.time).getTime())?raw.time:now
-  const duration=code && durationMs(relevant)
+  const duration=code && durationMs(codeText(relevant))
   const expires=duration ? when+duration:undefined
   // Split English prose at sentence boundaries without breaking decimal amounts,
   // initials, common titles or abbreviations. Quoted replies have already been removed.
   const sentences=relevant.replace(/(?<!\b(?:Mr|Mrs|Dr|Ms|Prof|Sr|Jr|vs|e\.g|i\.e|[A-Z]))\.(?=\s+[A-Z])/g,'.\n')
     .match(/[^。！？!\n?]+[。！？!?]?/g)?.map(tidy).filter(Boolean) || []
-  const requests=sentences.filter(s=>ask.test(s) && !noResponse.test(s) && !receipt.test(s) && !/如有问题|如有疑问|any questions|^why/i.test(s))
+  const requests=sentences.filter(s=>!noResponse.test(s)&&!/如有问题|如有疑问|any questions|^why/i.test(s)&&
+    (explicitReply(s)||ask.test(s)&&!receipt.test(s)))
   const request=requests.find(s=>s!==subject && /[?？]$/.test(s)) || requests.find(s=>s!==subject) || requests[0]
   const offers=sentences.filter(s=>offer.test(s)&&!receipt.test(s))
   // Acknowledgements often repeat the old invitation in the subject.
   const isReceipt=receipt.test(subject)||sentences.slice(subject?1:0,subject?4:3).some(s=>receipt.test(s)&&/(申请|额度|application|credit)/i.test(s))
   const isOffer=offers.length>0&&!isReceipt
   const isNews=raw.listId || raw.unsub || newsletter.test(relevant)
-  const kind: Kind = code ? 'otp' : isOffer ? 'offer' : isNews ? 'newsletter' : request&&!noResponse.test(relevant) ? 'reply' : 'read'
+  const candidate: Kind = code ? 'otp' : isOffer ? 'offer' : isNews ? 'newsletter' : request&&!noResponse.test(relevant) ? 'reply' : 'read'
+  const route=routeMail({text,subject,kind:candidate})
+  const pickup=!code&&!request&&!isOffer?localPickup(relevant):undefined
+  const kind:Kind=pickup?'action':route==='quiet'?'read':route==='receipt'?'reply':candidate
   const line=kind==='reply'?request:kind==='offer'?
     offers.find(s=>amount.test(s))||offers.find(s=>s!==subject&&/申请|领取|claim|apply/i.test(s))||offers[0]:undefined
   const candidates=line?sentences.filter(s=>s!==line && s.length<=108 && !line.includes(s) && !noResponse.test(s) &&
@@ -140,12 +137,37 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
     messageId:raw.messageId&&/^<[^<>\s\x00-\x1f\x7f]{1,250}>$/.test(raw.messageId)?raw.messageId:undefined,
     from,...(!raw.from&&!address?{fallbackSender:true}:{}),address,subject:subject||tidy(text).slice(0,58)||'(No subject)',text,kind,
     action:line?concise(line).slice(0,148):undefined,extra:context?concise(context):undefined,
+    ...(route==='receipt'?{plan:{action:'reply' as const,title:clean,detail:'',draft:acknowledge(clean),blocks:[],provisional:true as const},action:clean}:{}),
+    ...(pickup?{plan:pickup,action:pickup.title}:{}),
     code,expires, link,listId:raw.listId?tidy(raw.listId).slice(0,400):undefined,files:raw.files, time:when,
     replyTo:raw.replyTo && isAddress(raw.replyTo)?raw.replyTo:undefined, folder:'inbox',
   }
 }
 export const parseLimits={maxHeadersSize:196608,maxNestingDepth:24,maxPartCount:120,maxRfc822NestingDepth:2}
-export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,recipients?:string[]) {
+
+// A body link is for a human only. A POST also needs a single, unambiguous
+// pair of RFC 8058 headers. The desktop process verifies the signature later.
+export function oneClickUrl(headers:{key:string,value:string}[]){
+  const values=(key:string)=>headers.filter(h=>h.key===key).map(h=>h.value.trim())
+  const list=values('list-unsubscribe'),post=values('list-unsubscribe-post')
+  if(list.length!==1||post.length!==1||!/^List-Unsubscribe=One-Click$/i.test(post[0]))return
+  const entries=list[0].split(/(?<=>)\s*,\s*(?=<)/)
+  if(!entries.every(s=>/^<[a-z][a-z0-9+.-]*:[^<>\s\\]+>$/i.test(s)))return
+  const web=entries.filter(s=>/^<https?:/i.test(s))
+  if(web.length!==1||!/^<https:\/\//i.test(web[0]))return
+  const url=safeUrl(web[0].slice(1,-1))
+  if(!url||new URL(url).port||url.includes('#'))return
+  const covered=values('dkim-signature').some(signature=>{
+    const names=signature.match(/(?:^|;)\s*h\s*=\s*([^;]+)/i)?.[1].toLowerCase().split(':').map(s=>s.trim())
+    return names?.includes('list-unsubscribe')&&names.includes('list-unsubscribe-post')
+  })
+  if(covered)return url
+}
+
+export function visibleAddresses(entries?:{address?:string}[]){
+  return (entries||[]).flatMap(item=>item.address&&item.address.length<=254&&isAddress(item.address)?[item.address]:[]).slice(0,50).join(', ')
+}
+export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,recipients?:string[],keepSource=false,sent=false) {
   const mail=await PostalMime.parse(raw,parseLimits)
   const header=(key:string)=>mail.headers.find(h=>h.key===key)?.value?.trim()
   const html=fromHtml(mail.html || '')
@@ -157,18 +179,37 @@ export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,reci
       if(recipients.length===50)break
     }
   }
-  return analyze({
+  const oneClick=oneClickUrl(mail.headers)
+  const unsub=header('list-unsubscribe')?.match(/<(https:\/\/[^>]+)>/i)?.[1]||html.unsub
+  const letter=analyze({
     from:first?.name, address:first?.address, replyTo,subject:mail.subject, time:Date.parse(mail.date||'') || fallbackTime,
     text:mail.text?.trim()||html.text, messageId:mail.messageId, listId:header('list-id')?.match(/<([^>]+)>/)?.[1],
-    unsub:header('list-unsubscribe')?.match(/<(https:\/\/[^>]+)>/i)?.[1]||html.unsub,
+    unsub,
     external:html.external,
     files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(a.filename || 'Unnamed attachment').slice(0,256)),
   })
+  if(sent||!recipients){
+    letter.to=visibleAddresses(mail.to)
+    letter.cc=visibleAddresses(mail.cc)||undefined
+  }
+  if(sent)return letter
+  const targets=replyTargets(mail.headers)
+  if(targets)letter.replyTargets=targets
+  const url=oneClick||safeUrl(unsub)||(letter.kind==='newsletter'?letter.link:undefined)
+  if(url){
+    letter.unsubscribe={url,oneClick:!!oneClick}
+    const recipient=mail.to?.length===1&&mail.to[0].address
+    if(recipient&&isAddress(recipient)&&recipient.length<=254)letter.unsubscribe.recipient=recipient
+    // Connected mail can be read again by UID. Only desktop imports without
+    // a mailbox need to keep original MIME bytes for on-demand verification.
+    if(keepSource&&oneClick)letter.unsubscribe.source=typeof raw==='string'?new TextEncoder().encode(raw):new Uint8Array(raw)
+  }
+  return letter
 }
-export async function parseFile(file:File) {
+export async function parseFile(file:File,keepSource=false) {
   if (file.size > 8*1024*1024) throw new Error('Each message must be 8 MB or smaller.')
   if (!file.size) throw new Error('The file is empty.')
   if (/\.txt$/i.test(file.name)) return analyze({subject:file.name.replace(/\.txt$/i,''),text:await file.text()})
   if(!/\.eml$/i.test(file.name)) throw new Error('Choose an .eml or .txt file.')
-  return parseRaw(await file.arrayBuffer())
+  return parseRaw(await file.arrayBuffer(),undefined,undefined,keepSource)
 }

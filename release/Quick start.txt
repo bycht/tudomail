@@ -1,6 +1,6 @@
-Breeze Mail 1.4 · Windows
+Tudo Mail 1.10.1 · Windows
 
-Open Breeze Mail from Windows or run Breeze Mail.exe in the extracted
+Open Tudo Mail from Windows or run Tudo Mail.exe in the extracted
 app folder. Keep the files in that folder together.
 
 Choose Settings > Language for English, 简体中文 or 日本語. The first
@@ -13,6 +13,8 @@ Use an app password or authorization code as required by your provider.
 Connect account checks incoming and outgoing access without sending mail.
 Use Settings > Mail accounts to add another mailbox or change the default
 sender. You can pause a mailbox or remove its local copies here.
+Click the colored envelope to give a mailbox a label and color.
+Use All mailboxes in Inbox to filter by account.
 
 For a hosted domain, enter the full address. If discovery cannot find
 your provider, choose its preset or Other (IMAP). Use IMAP 993 and SMTP
@@ -30,19 +32,74 @@ Inbox and Today combine your mail. The first download includes the latest
 arrives while the app is open. Reading, starring and filing are local.
 Keep originals on the server for attachment downloads.
 
+Open Chats to see incoming and sent mail together. Click a message to
+read the original. Use its reply arrow to answer that specific message.
+Click the header to rename a contact, merge contacts or separate an
+address. Check the address before sending. A logo cannot verify identity.
+
+Chats and Sent read the provider's Sent folder when available. For .eml
+files, enter your own addresses under Identify my sent mail during import.
+
+Open Briefing for newsletter highlights and earlier issues. Marking the
+briefing as read leaves subscriptions intact. Manage subscriptions lets
+you select specific lists for review.
+
 Check From before sending, especially if an address forwards mail. Use
 commas between addresses. Expand Cc / Bcc to send copies. Attach up to
 10 files totaling 15 MB. Ctrl+Enter sends. If some addresses are rejected,
 only those remain in the new draft. If delivery is uncertain, check with
 your provider before retrying.
 
+Codes and follow-ups
+
+Keep Tudo Mail running or minimized. Click a new sign-in code notification
+to copy the digits without opening the app. The notification hides the code.
+Check Settings > Desktop notifications and Windows notification permissions.
+
+When composing, choose Remind me if no reply and pick 1, 3 or 7 days.
+The timer starts after sending. A matching reply cancels the reminder.
+Change or cancel it in Sent. Due items appear in Today. If a reply uses
+a different address or lacks thread information, cancel the reminder by hand.
+
 Use Ctrl+K to search, Ctrl+N to compose, Ctrl+O for one-time imports and
 Ctrl+, for Settings. The clock on an action opens the snooze calendar.
 
-AI actions are optional. In Settings, choose a supported ChatGPT plan or
-your own API key. Eligible new messages are prepared automatically. Older
-messages require a separate choice during setup. Check the provider and
-what it will receive before connecting.
+AI actions are optional. In Settings, connect a ChatGPT plan or an OpenAI
+API key with access to GPT-6.3 Astra. All AI requests use this one model.
+Eligible new messages are prepared automatically. Older messages require
+a separate choice during setup. Check what is shared before connecting.
+If the plan or key reaches its limit, AI pauses. The app never switches
+models or billing methods. Detected verification codes and pickup codes
+stay on this device and remain available without an AI connection.
+
+Astra can summarize a message, place small tools in the reader or
+create a task in Today. This includes receipts and newsletters.
+Each Today task shows a short title, essential context and a next
+step. Select its title to see the email, checklist and other tools.
+Choose Reply to reveal any suggested answers. Use the menu in the
+corner to snooze a task. Mark as done records your progress.
+A single malformed field does not discard other usable controls.
+Review suggested dates and details before you rely on them.
+
+You can set a reminder or track a pending reply. A matching new
+reply in the same thread can surface the message earlier. Keep the app
+running for desktop reminders. Edit a note or list and save it in
+Starred, export an event to a calendar file, follow a link, or review
+a suggested draft. Mark reviewed only records local progress.
+
+Automatic review never runs a generated program. Older automatic
+programs are hidden without deleting the original data. For a one-off
+calculation, open an eligible message. Choose Design an action
+or Adjust with AI, describe what would help and build a preview. Try
+changing a value. Use this version keeps it. Keep current discards it.
+Your written request goes to the model with the message excerpt.
+A failed preview may retry once. The tool runs on this device. Check
+the calculations and review the draft before sending.
+
+To try examples offline, choose 简体中文 in the demo. Open 今天 and
+choose 体验 AI 操作 at the bottom. Try a reply with multiple fields or
+compare two quotes. Then choose 试用按需工具 to try local calculators
+and rearrange performers. Offline examples make no model requests.
 
 The HTML preview has separate storage. Connected mailboxes and direct
 SMTP sending require the Windows app. OAuth-only mailboxes such as

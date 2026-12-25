@@ -38,7 +38,7 @@ async function authorize(open:Open,signal:AbortSignal,host:string,previous?:Regi
       scope:'openid profile email offline_access resource.invoke '+direct,resource,state,nonce,
       code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',
     })
-    if(!previous)params.set('agent_name_hint','Breeze Mail')
+    if(!previous)params.set('agent_name_hint','Tudo Mail')
     if(previous?.email)params.set('login_hint',previous.email)
     if(consent)params.set('prompt','consent')
     server.on('request',(req,res)=>{
@@ -53,11 +53,11 @@ async function authorize(open:Open,signal:AbortSignal,host:string,previous?:Regi
       const client=args.get('client_id')??previous?.client
       if(args.has('error')||!code||args.getAll('code').length!==1||!client||client===dynamic||
         args.getAll('client_id').length>1||client.length>512||previous&&client!==previous.client) {
-        end(400,translate(lang,'Sign-in was not completed. Return to Breeze Mail.'))
+        end(400,translate(lang,'Sign-in was not completed. Return to Tudo Mail.'))
         reject(args.get('error')==='access_denied'?new Denied():new AIError('connection'))
         return
       }
-      end(200,translate(lang,'You can close this tab and return to Breeze Mail to finish connecting.'))
+      end(200,translate(lang,'You can close this tab and return to Tudo Mail to finish connecting.'))
       resolve({code,client})
     })
     signal.throwIfAborted()

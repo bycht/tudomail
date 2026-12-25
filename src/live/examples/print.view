@@ -1,0 +1,31 @@
+const n = Math.round(Math.max(10, Math.min(160, Number(state.copies ?? 80))))
+const digital = 28 * n
+const offset = 720 + 16 * n
+const difference = Math.abs(digital - offset)
+const best = digital < offset ? '数码' : '胶印'
+const money = v => '¥' + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+const peak = Math.max(digital, offset)
+function cost(name, detail, total) {
+  const color = total <= Math.min(digital, offset) ? 'var(--accent)' : 'var(--muted)'
+  return `<div class="stack" style="gap:5px">
+    <div class="spread"><span><b>${name}</b>　<small>${detail}</small></span><strong style="color:${color}">${money(total)}</strong></div>
+    <div style="height:7px;background:var(--line);border-radius:6px">
+      <div style="height:7px;width:${total / peak * 100}%;border-radius:6px;background:${color}"></div>
+    </div>
+  </div>`
+}
+const reply = difference
+  ? `你好，这次画册预计印 ${n} 本，想按${best}方案推进。按报价合计 ${money(Math.min(offset,digital))}，麻烦再确认一下费用和交期，谢谢。`
+  : '你好，我们预计印 60 本。两种工艺算下来价格相同，麻烦介绍一下成品效果和交期的差别，谢谢。'
+return `<div class="panel stack" style="gap:12px">
+  <div class="spread">
+    <div><span class="metric">${n}</span> 本</div>
+    <strong class="good">${difference ? best+'省 '+money(difference) : '两种工艺同价'}</strong>
+  </div>
+  <label style="gap:0"><input name="copies" type="range" min="10" max="160" step="1" value="${n}" aria-label="印刷本数">
+    <span class="muted" style="display:grid;grid-template-columns:1fr 2fr 2fr"><span>10 本</span><span>60 本时同价</span><span style="text-align:right">160 本</span></span>
+  </label>
+  ${cost('数码','28 元 / 本',digital)}
+  ${cost('胶印','16 元 / 本 + 720 元制版',offset)}
+</div>
+<reply label="${difference?'拟一封'+best+'询价回信':'问问两种工艺的差别'}">${reply}</reply>`

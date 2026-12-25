@@ -6,9 +6,16 @@ import { useInbox, useView, dismiss, finishOverlay, snooze, view } from './store
 import { pad } from './model.ts'
 import { atTime, calendarDay, defaultReminder, monthGrid, monthOf, parseClock, presets, shiftMonth, stepTime, timeFields } from './schedule.ts'
 
-export function Snooze({ids}:{ids:string[]}){
+import {reminders} from './inboxReminder.ts'
+import type {ReminderMode} from './mailActions.ts'
+
+export function Snooze({ids,mode,suggested,label,slot}:{ids:string[],mode?:ReminderMode,suggested?:number,label?:string,slot?:number}){
   const now=useView(s=>s.now)
-  const previous=useInbox().letters.find(l=>l.id===ids[0])?.later
+  const target=useInbox().letters.find(l=>l.id===ids[0])
+  const matching=target&&slot!==undefined?reminders(target).find(w=>w.slot===slot):undefined
+  const previous=target?.followUp?.due??(slot===undefined?target?.later:matching?.due)??suggested
+  const tracking=(mode||target?.watch?.mode)==='track'
+  const sent=target?.folder==='sent'
   const lang=language()
   const ampm=lang==='en'
   const today=calendarDay(now)
@@ -29,7 +36,7 @@ export function Snooze({ids}:{ids:string[]}){
   const clock=(d:number)=>formatTime(d,{hour:ampm?'numeric':'2-digit',minute:'2-digit',hourCycle:ampm?'h12':'h23'})
   function choose(time:number){
     if(!Number.isFinite(time)||time<=Date.now()){view({now:Date.now()});return}
-    snooze(ids,time)
+    snooze(ids,time,mode,label,slot)
     finishOverlay()
   }
   function select(date:number){
@@ -83,8 +90,11 @@ export function Snooze({ids}:{ids:string[]}){
     </div>
   }
   const monthTitle=formatTime(month,{month:'long',year:'numeric'})
-  return <Sheet title={tr('Snooze')} headingIcon={<Later color="#eda33c" size={32}/>} className="snooze">
+  return <Sheet title={sent?tr('Remind me if no reply'):tracking?tr('Check back'):mode?tr('Remind me'):tr('Snooze')} headingIcon={<Later color="#eda33c" size={32}/>} className="snooze">
     <section className="sheet-scroll schedule">
+      {label&&<p className="reminder-subject">{label}</p>}
+      {tracking&&<p className="reminder-info">{tr('Returns to Today at this time, or sooner if the sender replies in this thread.')}</p>}
+      {suggested!==undefined&&suggested<=now&&<p className="reminder-info">{tr('The suggested time has passed. Choose a new time.')}</p>}
       <div className="schedule-calendar">
         <div className="month-bar">
           <h3 aria-live="polite">{monthTitle}</h3>

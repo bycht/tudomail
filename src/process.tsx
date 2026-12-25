@@ -1,12 +1,15 @@
 import { tr, qty } from './i18n.ts'
+import { demoAddress } from './seed.ts'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import clsx from 'clsx'
 import { Avatar, Button, CopyButton, Sheet, SelectBox } from './ui.tsx'
-import { useDemo, useInbox, useView, dismiss, finishOverlay, updateLetters, openLetter, finish, archiveSubscriptions } from './store.ts'
-import { dateLabel, day, safeUrl, complete, uniqueSources, sourceKey, getPhase, archiveRule } from './model.ts'
+import { useDemo, useInbox, useView, dismiss, finishOverlay, updateLetters, openLetter, finish } from './store.ts'
+import { dateLabel, day, safeUrl, complete, uniqueSources, sourceKey, getPhase } from './model.ts'
+import { LocalSubscriptions } from './subscriptions.tsx'
+import { summaryOf } from './brief.ts'
 import type { Letter } from './model.ts'
-import { Check, ChevronRight, SafeIcon, Success, ArrowUpRight, Info, Eye, LayersIcon, ShieldCheck, ExternalLink, Archive } from './icons.ts'
+import { Check, ChevronRight, Success, ArrowUpRight, Info, Eye, LayersIcon, ShieldCheck, ExternalLink } from './icons.ts'
 
 function useDelay(){
   const [busy,setBusy]=useState(false)
@@ -67,7 +70,7 @@ export function Application({letter:l}:{letter:Letter}) {
           <div className="ticket-terms"><Check size={15}/>{tr('No card required')}<Check size={15}/>{tr('30 days from approval')}</div>
         </div>:<div className="source-line"><Avatar l={l}/><div><b>{l.from} · {l.subject}</b><p>{l.text}</p></div></div>}
         <dl className="terms">
-          <div><dt>{tr('Account')}</dt><dd>demo@breeze.example</dd></div>
+          <div><dt>{tr('Account')}</dt><dd>{demoAddress}</dd></div>
           {credit?<><div><dt>{tr('Apply by')}</dt><dd>{dateLabel(l.time+7*day)}</dd></div>
           <div><dt>{tr('Review time')}</dt><dd>{tr('3 business days')}</dd></div></>:<div><dt>{tr('Decision')}</dt><dd>{tr('By email')}</dd></div>}
         </dl>
@@ -91,11 +94,14 @@ export function Application({letter:l}:{letter:Letter}) {
 
 export function Subscriptions({ids}:{ids:string[]}){
   const list=useInbox().letters.filter(l=>ids.includes(l.id))
+  return useDemo()?<DemoSubscriptions list={list} ids={ids}/>:<LocalSubscriptions list={list}/>
+}
+
+function DemoSubscriptions({ids,list}:{ids:string[],list:Letter[]}){
   const sources=uniqueSources(list)
-  const demo=useDemo()
   const now=useView(s=>s.now)
   const {busy,run}=useDelay()
-  const [selected,setSelected]=useState(()=>new Set(sources.map(sourceKey)))
+  const [selected,setSelected]=useState(()=>new Set<string>())
   const [review,setReview]=useState(false)
   const [confirming,setConfirming]=useState<string>()
   const [reading,setReading]=useState<string>()
@@ -104,7 +110,6 @@ export function Subscriptions({ids}:{ids:string[]}){
   const success=sources.filter(l=>l.result==='Unsubscribed')
   const all=selected.size===sources.length
   const toCancel=sources.filter(l=>selected.has(sourceKey(l)))
-  const canArchive=!!toCancel.length&&toCancel.every(l=>archiveRule(l))
   const ordered=handled ? [...manual,...sources.filter(l=>l.result!=='Confirmation needed')] :
     review?toCancel:sources
   function toggle(key:string){
@@ -114,7 +119,7 @@ export function Subscriptions({ids}:{ids:string[]}){
     setSelected(next)
   }
   function apply(){
-    if(!demo || handled) return
+    if(handled) return
     run(()=>{
       const time=Date.now()
       updateLetters(ids,l=>{
@@ -131,9 +136,9 @@ export function Subscriptions({ids}:{ids:string[]}){
     updateLetters(group.map(l=>l.id),complete('Unsubscribed',date))
     setConfirming(undefined)
   }
-  return <Sheet title={handled?tr('Results'):review?demo?tr('Confirm unsubscribe'):tr('Confirm auto-archive'):tr('Manage subscriptions')} headingIcon={<LayersIcon color="#8866ef" size={34}/>}
-    subtitle={handled?demo?[tr('Unsubscribed from {0}',success.length),tr('Kept {0}',sources.length-success.length-manual.length),manual.length&&tr('{0} pending',manual.length)].filter(Boolean).join(' · '):tr('Subscriptions reviewed'):
-      review?demo?tr('Review the newsletters you selected.'):tr('Move these messages and future imports from the same lists to Archive.'):demo?tr('Choose which newsletters to stop. {0} · {1}',qty(sources.length,'list'),qty(list.length,'message')):tr('Select lists to organize or expand a row to find an unsubscribe link.')}
+  return <Sheet title={handled?tr('Results'):review?tr('Confirm unsubscribe'):tr('Manage subscriptions')} headingIcon={<LayersIcon color="#8866ef" size={34}/>}
+    subtitle={handled?[tr('Unsubscribed from {0}',success.length),tr('Kept {0}',sources.length-success.length-manual.length),manual.length&&tr('{0} pending',manual.length)].filter(Boolean).join(' · '):
+      review?tr('Review the newsletters you selected.'):tr('Choose which newsletters to stop. {0} · {1}',qty(sources.length,'list'),qty(list.length,'message'))}
     className="subscriptions" lock={busy} onClose={handled?finishOverlay:dismiss}>
     <section className="sheet-scroll">
       {!handled&&!review&&<button role="checkbox" aria-checked={all || (selected.size?'mixed':false)} className="select-all" onClick={()=>setSelected(new Set(all?[]:sources.map(sourceKey)))}>
@@ -161,24 +166,18 @@ export function Subscriptions({ids}:{ids:string[]}){
               <Button tone="line" onClick={()=>setConfirming(undefined)}>{tr('Later')}</Button>
               <Button tone="main" onClick={()=>manualDone(l)}>{tr('Confirm unsubscribe')}</Button></div>}
             {opened&&<div className="peek">
-              {group.map(m=><div key={m.id}><b>{m.subject}</b><p>{m.text.slice(0,230)}</p></div>)}
-              {!demo&&(l.link?<SafeLink url={l.link} label={tr('Open unsubscribe page')}/>:<p>{tr('No usable link found. Check the original message or the sender’s website.')}</p>)}
+              {group.map(m=><div key={m.id}><b>{m.subject}</b><p>{summaryOf(m)}</p></div>)}
             </div>}
           </div>
         })}
       </div>
-      {review&&!handled&&demo&&<div className="hint-row"><Info size={17}/>{tr('Demo inbox only.')} {sources.length-selected.size>0?tr('You’ll keep the other {0}.',sources.length-selected.size):tr('The original messages will stay in your inbox.')}</div>}
-      {!demo&&!handled&&<div className="hint-row"><SafeIcon color="#4795ef" size={21}/>{review?tr('Only your local inbox changes. You can turn this off in Settings.'):!canArchive&&selected.size?tr('Some messages have no list ID or sender address. Deselect them to auto-archive.'):tr('This organizes mail on your device. Visit the sender’s website to unsubscribe.')}</div>}
+      {review&&!handled&&<div className="hint-row"><Info size={17}/>{tr('Demo inbox only.')} {sources.length-selected.size>0?tr('You’ll keep the other {0}.',sources.length-selected.size):tr('The original messages will stay in your inbox.')}</div>}
     </section>
     <footer className="sheet-foot">
       {handled?<><span className="sub-foot-result">{manual.length?tr('Pending requests stay in To do'):tr('Originals kept')}</span><i/><Button tone="main" onClick={finishOverlay}>{manual.length?tr('Finish later'):tr('Finish')}</Button></>:
-        review?<><Button disabled={busy} onClick={()=>setReview(false)}>{tr('Back')}</Button><i/>{demo?<Button tone="danger" busy={busy} onClick={apply}>{busy?tr('Working'):tr('Unsubscribe')+' ('+selected.size+')'}</Button>:
-          <Button tone="main" disabled={!canArchive} onClick={()=>{archiveSubscriptions(list.filter(l=>selected.has(sourceKey(l))));finishOverlay()}}>{tr('Auto-archive')} ({selected.size})</Button>}</>:
-        demo?<><Button tone="quiet" onClick={()=>{finish(ids,'Kept',tr('Kept all subscriptions'));finishOverlay()}}>{tr('Keep all')}</Button><i/>
-          <Button tone="main" disabled={!selected.size} onClick={()=>{setReview(true);setReading(undefined)}}>{tr('Unsubscribe')}{selected.size?' ('+selected.size+')':''}<ArrowUpRight size={15}/></Button></>:
-        <><Button tone="line" disabled={!canArchive} onClick={()=>{setReview(true);setReading(undefined)}}><Archive size={16}/>{tr('Auto-archive')}</Button><i/><Button tone="main" disabled={!selected.size} onClick={()=>{
-          finish(list.filter(l=>selected.has(sourceKey(l))).map(l=>l.id),'Done',tr('Subscriptions reviewed'));finishOverlay()
-        }}>{tr('Mark as done')}</Button></>}
+        review?<><Button disabled={busy} onClick={()=>setReview(false)}>{tr('Back')}</Button><i/><Button tone="danger" busy={busy} onClick={apply}>{busy?tr('Working'):tr('Unsubscribe')+' ('+selected.size+')'}</Button></>:
+        <><Button tone="quiet" onClick={()=>{finish(ids,'Kept',tr('Kept all subscriptions'));finishOverlay()}}>{tr('Keep all')}</Button><i/>
+          <Button tone="main" disabled={!selected.size} onClick={()=>{setReview(true);setReading(undefined)}}>{tr('Unsubscribe')}{selected.size?' ('+selected.size+')':''}<ArrowUpRight size={15}/></Button></>}
     </footer>
   </Sheet>
 }

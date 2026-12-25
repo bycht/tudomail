@@ -1,10 +1,12 @@
 import { tr } from './i18n.ts'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import { Toaster } from 'sonner'
 import { useData, useView, useAI, show, view, go, pref, inbox } from './store.ts'
-import { sections, tasksFor } from './model.ts'
+import { sections, pendingActions } from './model.ts'
+import { ChatsPage } from './chats.tsx'
+import { DigestPage } from './digest.tsx'
 import { Sidebar, MobileNav, compose } from './sidebar.tsx'
 import { Check, CircleAlert, Info, IconMotion } from './icons.ts'
 import { Today } from './today.tsx'
@@ -19,6 +21,12 @@ import './accounts.css'
 import './snooze.css'
 import './access.css'
 import './desktop.css'
+import './mailTools.css'
+import './reading.css'
+import './chats.css'
+import './live/live.css'
+import './dark.css'
+import { readyReply } from './route.ts'
 
 export function App(){
   const {section,overlay,editing,saved}=useView()
@@ -51,12 +59,21 @@ export function App(){
     query.addEventListener('change',update)
     return ()=>query.removeEventListener('change',update)
   },[])
-  useEffect(()=>{
-    document.title='Breeze Mail · '+tr(sections[section])
+  useLayoutEffect(()=>{
     document.documentElement.dataset.theme=effective
+    // Hover colors would otherwise fade across themes while text changes instantly.
+    // Finish only paint transitions, leaving gestures and layout motion untouched.
+    for(const animation of document.getAnimations()){
+      if(animation instanceof CSSTransition && /color$|^box-shadow$/.test(animation.transitionProperty)){
+        animation.finish()
+      }
+    }
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content',effective==='dark'?'#151517':'#f7f9fc')
+  },[effective])
+  useEffect(()=>{
+    document.title='Tudo Mail · '+tr(sections[section])
     window.breeze?.theme(effective,lang)
     document.documentElement.dataset.motion=motion?'on':'off'
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content',effective==='dark'?'#151c27':'#f7f9fc')
   },[section,effective,motion,lang])
   useEffect(()=>{
     const tick=()=>view({now:Date.now()})
@@ -81,7 +98,7 @@ export function App(){
       if(k==='['&&window.innerWidth>940)pref(s=>({folded:!s.folded}))
       if(k==='f'){
         const progress=useAI.getState().progress
-        const task=tasksFor(inbox().letters.filter(l=>!progress.has(l.id)),Date.now(),'pending',useData.getState().sort)[0]
+        const task=pendingActions(inbox().letters.filter(l=>!progress.has(l.id)||readyReply(l)),Date.now(),useData.getState().sort)[0]
         if(task) { e.preventDefault();view({editing:undefined});show({type:'focus',id:task.id}) }
       }
       if(k==='1')go()
@@ -119,12 +136,12 @@ export function App(){
   return <MotionConfig reducedMotion={motion?'user':'always'}>
     <IconMotion value={motion&&!reduce}>
     <Tooltip.Provider delay={420} closeDelay={70}>
-      <div className="app" data-compact={folded} data-active-editor={!!editing}>
+      <div className="app" data-compact={folded} data-active-editor={!!editing||section==='chats'}>
         {window.breeze&&<div className="drag-handle" data-scrolled={scrolled} aria-hidden="true"/>}
         <Sidebar/>
         <main className="workspace" tabIndex={-1} onScroll={e=>setScrolled(e.currentTarget.scrollTop>4)}>
           {!saved&&<p role="alert" className="storage-notice">{tr('Local storage is unavailable. Changes may be lost when you close the app.')}</p>}
-          {section==='today'?<Today dark={effective==='dark'}/>:<OtherViews key={section}/>}
+          {section==='today'?<Today dark={effective==='dark'}/>:section==='chats'?<ChatsPage/>:section==='digest'?<DigestPage/>:<OtherViews key={section}/>}
         </main>
         <MobileNav/>
       </div>

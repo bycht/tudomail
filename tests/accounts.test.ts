@@ -7,13 +7,13 @@ import type { Persistence } from '../desktop/ai/service.ts'
 import { auth, resource } from '../desktop/ai/http.ts'
 import type { Transport } from '../desktop/ai/http.ts'
 import { endpoint } from '../desktop/ai/api.ts'
-import type { APIInput } from '../src/prepared.ts'
+import { ASTRA_MODEL,type APIInput } from '../src/prepared.ts'
 
 const mail={subject:'Trip',text:'Bring a ticket for boarding.'}
 const wire={action:'complete',title:'Pack for boarding',facts:[],choices:[],checklist:['ticket'],change:[],reference:'',draft:''}
 const card={action:'complete',title:'Pack for boarding',detail:'',draft:'',
   blocks:[{type:'checklist',label:'Checklist',items:[{value:'ticket',reply:''}]}]}
-const completed={type:'response.completed',response:{status:'completed',
+const completed={type:'response.completed',response:{status:'completed',model:ASTRA_MODEL,
   output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(wire)}]}]}}
 function events(...packets:unknown[]){
   const encoded=new TextEncoder().encode(packets.map(p=>'data: '+JSON.stringify(p)+'\n\n').join(''))
@@ -62,7 +62,7 @@ async function provider(){
       assert.ok(p.get('state')&&p.get('nonce'))
       assert.ok(p.get('ext_agent_host_id')?.startsWith('urn:uuid:'))
       assert.equal(p.get('client_id'),mock.issued?client:'dynamic_agent_client')
-      assert.equal(p.get('agent_name_hint'),mock.issued?null:'Breeze Mail')
+      assert.equal(p.get('agent_name_hint'),mock.issued?null:'Tudo Mail')
       assert.equal(link.href.includes(access),false)
     })
     callback.searchParams.set('state','irrelevant')
@@ -77,6 +77,7 @@ async function provider(){
   const http:Transport=async(url,init)=>{
     calls.push(url)
     inspect(()=>assert.equal(init.redirect,'error'))
+    inspect(()=>assert.equal(init.credentials,'omit'))
     if(url===auth+'/api/accounts/oauth/token'){
       const fields=init.body as URLSearchParams
       inspect(()=>{
@@ -107,32 +108,73 @@ async function provider(){
       return new Response('')
     }
     inspect(()=>assert.equal(new Headers(init.headers).get('Authorization'),'Bearer '+access))
-    if(url===resource+'/models')return Response.json({models:[{slug:'hidden-mini',visibility:'hide'},{slug:'available-mini',visibility:'list'}]})
+    if(url===resource+'/models')return Response.json({models:[{slug:'hidden-mini',visibility:'hide'},{slug:'available-mini',visibility:'list'},{slug:'gpt-6.3-astra',visibility:'list'}]})
     if(url===resource+'/responses'){
       inspect(()=>{
         const body=JSON.parse(String(init.body))
         assert.equal(body.store,false)
         assert.equal(body.stream,true)
-        assert.equal(body.model,'available-mini')
+        assert.equal(body.model,'gpt-6.3-astra')
         assert.equal(body.text.format.strict,true)
         assert.equal(body.tools,undefined)
         assert.equal(body.previous_response_id,undefined)
-        assert.equal(body.input[0].content,'Email: '+mail.subject+'\n'+mail.text+'\nJSON:')
+        const input=body.input[0].content.split('\n')
+        if(input.length===4)assert.match(input.shift(),/^Assess as of \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d$/)
+        assert.equal(input.join('\n'),'Email: '+mail.subject+'\n'+mail.text+'\nJSON:')
       })
       return replies.shift()||events({type:'response.output_text.delta',delta:'unfinished'},completed)
     }
     throw new Error('Unexpected URL')
   }
   const create=()=>createAssistant(storage,open,http)
-  return {ai:await create(),create,calls,storage,mock,sessions,replies,checks}
+  return {ai:await create(),create,calls,storage,mock,sessions,replies,checks,open,http}
 }
+
+test('All ChatGPT plan operations use the desktop network even when direct requests fail',async()=>{
+  const {storage,open,http,calls,mock,checks}=await provider()
+  const direct:string[]=[]
+  const ai=await createAssistant(storage,open,async url=>{
+    direct.push(url)
+    return new Response('<html>Blocked</html>',{status:403,headers:{'Content-Type':'text/html'}})
+  },http)
+  mock.expired=true
+  const state=await ai.connect({...plan,includeExisting:false})
+  assert.equal(state.error,undefined)
+  assert.equal(state.model,'gpt-6.3-astra')
+  assert.deepEqual(await ai.prepare({...mail,arrived:1}),{error:'disabled'})
+  assert.deepEqual(await ai.prepare({...mail,arrived:Date.now()}),{card})
+  await ai.disconnect()
+  assert.deepEqual(direct,[])
+  assert.deepEqual(calls,[auth+'/api/accounts/oauth/token',auth+'/.well-known/jwks.json',resource+'/models',
+    auth+'/api/accounts/oauth/token',resource+'/responses',auth+'/api/accounts/oauth/revoke'])
+  assert.equal(mock.revoked,true)
+  assert.deepEqual(checks,[])
+})
+
+test('ChatGPT setup distinguishes an HTML block, a policy denial and an empty model list without exposing upstream data',async()=>{
+  for(const [step,reply,expected] of [
+    ['/oauth/token',new Response('private text',{status:403,headers:{'Content-Type':'text/html; charset=utf-8'}}),'blocked'],
+    ['/jwks.json',new Response('private text',{status:403,headers:{'Content-Type':'text/html'}}),'blocked'],
+    ['/models',Response.json({error:{code:'subscription_sharing_user_not_eligible',message:'private text'}},{status:403}),'policy'],
+    ['/models',Response.json({models:[{slug:'private text',visibility:'hide'}]}),'catalog'],
+    ['/models',Response.json({models:[{slug:ASTRA_MODEL,visibility:'hide'},{slug:'gpt-6.3-astra-mini',visibility:'list'}]}),'catalog'],
+    ['/models',Response.json({models:[{slug:'gpt-6.2-astra',visibility:'list'},{slug:'gpt-6.3-astra-preview',visibility:'list'}]}),'catalog'],
+  ] as const){
+    const {storage,open,http}=await provider()
+    const ai=await createAssistant(storage,open,(url,init)=>url.endsWith(step)?Promise.resolve(reply):http(url,init))
+    const state=await ai.connect(plan)
+    assert.equal(state.error,expected,step)
+    assert.equal((await storage.read())?.active,undefined)
+    assert.ok(!JSON.stringify(state).includes('private text'))
+  }
+})
 
 test('ChatGPT consent, validated loopback, PKCE, independent model catalog, token rotation and sign out',async()=>{
   const {ai,create,storage,mock,sessions,calls,checks}=await provider()
   mock.expired=true
   const status=await ai.connect(plan)
   assert.ok(mock.wrongState)
-  assert.equal(status.model,'available-mini')
+  assert.equal(status.model,'gpt-6.3-astra')
   assert.equal(status.account,'alex@example.com')
   assert.equal(status.welcome,true)
   assert.equal(JSON.stringify(status).includes(access),false)
@@ -207,124 +249,203 @@ test('Partial streams never create a card. A usage limit persists across launche
 })
 
 const key='test-key-for-a-synthetic-account'
-const compatible:APIInput={provider:'compatible',key,base:'https://api.example.com/v1/'}
-test('Custom API destinations require explicit secure origins. No redirects or embedded credentials',()=>{
-  for(const base of ['http://api.example.com','https://a:b@api.example.com','javascript:invalid','file:///tmp','https://test.invalid?or=1','https://other.invalid#fragment'])
-    assert.equal(endpoint({...compatible,base}),undefined)
-  assert.equal(endpoint({...compatible,base:'http://127.0.0.1:7132/v1'}),'http://127.0.0.1:7132/v1')
-  assert.equal(endpoint({...compatible,provider:'openai'}),resource)
-  assert.equal(endpoint({...compatible,provider:'claude'}),'https://api.anthropic.com/v1')
+const api:APIInput={provider:'openai',key}
+const catalog=()=>Response.json({data:[{id:'gpt-4.1-mini'},{id:ASTRA_MODEL},{id:'gpt-6.3-astra-mini'},{id:key}]})
+
+test('A previous ChatGPT selection migrates via the visible Astra catalog and keeps the grant, cutoff and refresh',async()=>{
+  const {ai,storage,mock,calls,create,checks}=await provider()
+  mock.expired=true
+  await ai.connect({...plan,includeExisting:false})
+  const old=(await storage.read())!
+  const since=old.since!
+  await storage.write({...old,active:{...old.active!,model:'available-mini'}})
+  const next=await create()
+  assert.equal(next.status().model,'gpt-6.3-astra')
+  calls.length=0
+  assert.deepEqual(await next.prepare({...mail,arrived:since-1}),{error:'disabled'})
+  assert.equal(calls.length,0)
+  assert.deepEqual(await next.prepare({...mail,arrived:since}),{card})
+  assert.deepEqual(calls,[auth+'/api/accounts/oauth/token',resource+'/models',resource+'/responses'])
+  const saved=await storage.read()
+  assert.equal(saved?.active?.model,ASTRA_MODEL)
+  assert.equal(saved?.since,since)
+  assert.equal(mock.refreshCount,1)
+  assert.equal(saved?.active?.provider==='chatgpt'&&saved.active.grant.refresh,'refresh-two')
+  assert.deepEqual(checks,[])
 })
-test('API key setup checks the catalog before consent and only enables the selected model and provider',async()=>{
-  for(const provider of ['compatible','openai','claude'] as const){
-    const storage=memory()
-    const input={...compatible,provider}
-    const model=provider==='claude'?'claude-haiku-5-5':'gpt-4.1-mini'
-    const calls:{url:string,init:RequestInit}[]=[]
-    const http:Transport=async(url,init)=>{
-      calls.push({url,init})
-      if(url.includes('/models'))return Response.json({data:[{id:model},{id:key},{id:'<bad>'}]})
-      if(provider==='openai')return events(completed)
-      if(provider==='claude')return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(wire)}]})
-      return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(wire)}}]})
+
+test('A missing Astra grant stops an old subscription before any inference and never falls back',async()=>{
+  const {ai,storage}=await provider()
+  await ai.connect(plan)
+  const old=(await storage.read())!
+  await storage.write({...old,active:{...old.active!,model:'old'}})
+  const calls:string[]=[]
+  const next=await createAssistant(storage,async()=>assert.fail(),async(url)=>{
+    calls.push(url)
+    return Response.json({models:[{slug:'fast-mini',visibility:'list'}]})
+  })
+  assert.deepEqual(await next.prepare(mail),{error:'unavailable'})
+  assert.equal(next.status().error,'unavailable')
+  assert.deepEqual(await next.prepare(mail),{error:'unavailable'})
+  assert.deepEqual(calls,[resource+'/models'])
+})
+
+test('A response identifying a different model is discarded and pauses work',async()=>{
+  const {ai,replies,checks}=await provider()
+  await ai.connect(plan)
+  replies.push(events({...completed,response:{...completed.response,model:ASTRA_MODEL+'-2026-12-01'}}),
+    events({...completed,response:{...completed.response,model:ASTRA_MODEL+'-mini'}}))
+  assert.deepEqual(await ai.prepare(mail),{card})
+  assert.deepEqual(await ai.prepare(mail),{error:'unavailable'})
+  assert.equal(ai.status().error,'unavailable')
+  assert.deepEqual(checks,[])
+})
+
+test('Third-party and loopback providers cannot check a key, connect or receive mail, even with the Astra name',async()=>{
+  const calls:string[]=[]
+  const storage=memory()
+  const ai=await createAssistant(storage,async()=>assert.fail(),async url=>{calls.push(url);return catalog()})
+  assert.equal(endpoint(api),resource)
+  for(const provider of ['compatible','claude','openai'] as const){
+    for(const base of ['https://api.example.com/v1','http://127.0.0.1:5397/v1','https://a:b@api.example.com','file:///tmp']){
+      assert.equal(endpoint({provider,base,key}),undefined)
+      assert.deepEqual(await ai.checkKey({provider,base,key}),{error:'endpoint'})
     }
-    const ai=await createAssistant(storage,async()=>{throw new Error('no browser')},http)
-    const view=await ai.checkKey(input)
-    assert.ok('id' in view)
-    assert.deepEqual(view.models,[model])
-    assert.equal(JSON.stringify(view).includes(key),false)
-    assert.equal(await storage.read(),undefined)
-    assert.deepEqual(await ai.prepare(mail),{error:'disabled'})
-    assert.equal(calls.length,1)
-    assert.equal(calls[0].init.body,undefined)
-    const status=await ai.connect({provider,id:view.id,model,includeExisting:false})
-    assert.equal(status.provider,provider)
-    assert.equal(JSON.stringify(status).includes(key),false)
-    assert.equal(status.base,endpoint(input))
-    assert.deepEqual(await ai.prepare(mail),{error:'disabled'})
-    assert.deepEqual(await ai.prepare({...mail,arrived:Date.now()}),{card})
-    assert.equal(calls.length,2)
-    assert.equal(calls[1].url,endpoint(input)+({compatible:'/chat/completions',openai:'/responses',claude:'/messages'}[provider]))
-    const headers=new Headers(calls[1].init.headers)
-    assert.equal(provider==='claude'?headers.get('x-api-key'):headers.get('Authorization'),provider==='claude'?key:'Bearer '+key)
-    for(const call of calls)assert.equal(call.init.redirect,'error')
-    assert.equal(JSON.parse(String(calls[1].init.body)).model,model)
-    await ai.disconnect()
-    assert.equal((await storage.read())?.active,undefined)
+    if(provider!=='openai'){
+      assert.equal(endpoint({provider,key}),undefined)
+      assert.equal((await ai.connect({provider,id:'fake',model:ASTRA_MODEL,includeExisting:true})).error,'connection')
+    }
   }
+  assert.deepEqual(await ai.prepare(mail),{error:'disabled'})
+  assert.deepEqual(calls,[])
+  assert.equal(await storage.read(),undefined)
 })
+
+test('OpenAI key setup checks the exact Astra model before consent and protects historical mail',async()=>{
+  const storage=memory()
+  const calls:{url:string,init:RequestInit}[]=[]
+  const ai=await createAssistant(storage,async()=>assert.fail(),async(url,init)=>{
+    calls.push({url,init})
+    return url===resource+'/models'?catalog():events(completed)
+  })
+  const view=await ai.checkKey(api)
+  assert.ok('id' in view)
+  assert.deepEqual(view.models,['gpt-6.3-astra'])
+  assert.equal(JSON.stringify(view).includes(key),false)
+  assert.equal(await storage.read(),undefined)
+  assert.deepEqual(await ai.prepare(mail),{error:'disabled'})
+  assert.equal(calls.length,1)
+  assert.equal(calls[0].init.body,undefined)
+  const status=await ai.connect({provider:'openai',id:view.id,model:ASTRA_MODEL,includeExisting:false})
+  assert.equal(status.provider,'openai')
+  assert.equal(JSON.stringify(status).includes(key),false)
+  assert.equal(status.base,resource)
+  assert.deepEqual(await ai.prepare(mail),{error:'disabled'})
+  assert.deepEqual(await ai.prepare({...mail,arrived:Date.now()}),{card})
+  assert.equal(calls.length,2)
+  assert.equal(calls[1].url,resource+'/responses')
+  assert.equal(new Headers(calls[1].init.headers).get('Authorization'),'Bearer '+key)
+  for(const call of calls)assert.equal(call.init.redirect,'error')
+  assert.equal(JSON.parse(String(calls[1].init.body)).model,'gpt-6.3-astra')
+  await ai.disconnect()
+  assert.equal((await storage.read())?.active,undefined)
+})
+
 test('Unverified, expired and modified key selections never activate a connection',async()=>{
   const storage=memory()
   const http:Transport=async(_url,init)=>new Headers(init.headers).get('Authorization')==='Bearer '+key?
-    Response.json({data:[{id:'mail-small'}]}):Response.json({error:{message:'Bad key'}},{status:401})
+    catalog():Response.json({error:{message:'Bad key'}},{status:401})
   const ai=await createAssistant(storage,async()=>{},http)
-  assert.deepEqual(await ai.checkKey({...compatible,key:'unrecognized'}),{error:'key'})
-  assert.deepEqual(await ai.checkKey({...compatible,base:'http://invalid.example.com'}),{error:'endpoint'})
-  for(const invalid of ['key','expired','model']){
-    const view=await ai.checkKey(compatible)
+  assert.deepEqual(await ai.checkKey({...api,key:'unrecognized'}),{error:'key'})
+  assert.deepEqual(await ai.checkKey({...api,base:'http://invalid.example.com'}),{error:'endpoint'})
+  for(const invalid of ['id','expired','model']){
+    const view=await ai.checkKey(api)
     assert.ok('id' in view)
     if(invalid==='expired')ai.clearKey()
-    const state=await ai.connect({provider:invalid==='key'?'openai':'compatible',id:view.id,
-      model:invalid==='model'?'unlisted':'mail-small',includeExisting:true})
+    const state=await ai.connect({provider:'openai',id:invalid==='id'?'wrong':view.id,
+      model:invalid==='model'?'gpt-4.1-mini':ASTRA_MODEL,includeExisting:true})
     assert.equal(state.error,'expired')
     assert.equal(await storage.read(),undefined)
   }
+  const other=await createAssistant(storage,async()=>{},async()=>Response.json({data:[{id:'gpt-6.3-astra-mini'},{id:'gpt-6.2-astra'}]}))
+  assert.deepEqual(await other.checkKey(api),{error:'models'})
 })
+
 test('No plaintext fallback if the protected vault cannot be opened',async()=>{
   let accessed=false
   const ai=await createAssistant({read:async()=>{throw Error('unavailable')},write:async()=>{accessed=true}},
     async()=>{accessed=true},async()=>{accessed=true;return new Response()})
   assert.equal((await ai.connect(plan)).error,'storage')
-  await ai.checkKey(compatible)
+  await ai.checkKey(api)
   assert.deepEqual(await ai.prepare(mail),{error:'disabled'})
   assert.equal(accessed,false)
 })
 
-test('A failed provider change keeps the active account. A successful replacement uses only the selected model',async()=>{
+test('Legacy local or third-party connections stay paused across resume and restart, with no provider or key reuse',async()=>{
+  for(const provider of ['compatible','claude','openai'] as const){
+    const storage=memory()
+    const active={provider,base:'https://old.example/v1',key,model:ASTRA_MODEL}
+    await storage.write({host:'urn:uuid:sample',active})
+    const calls:string[]=[]
+    const create=()=>createAssistant(storage,async()=>assert.fail(),async url=>{calls.push(url);return catalog()})
+    const ai=await create()
+    assert.equal(ai.status().error,'legacy')
+    assert.equal((await ai.resume()).error,'legacy')
+    assert.deepEqual(await ai.prepare(mail),{error:'disabled'})
+    assert.deepEqual(await ai.prepare({...mail,goal:'make a table'}),{error:'disabled'})
+    assert.equal((await create()).status().error,'legacy')
+    assert.deepEqual(await ai.checkKey({...api,replace:true,reuse:true}),{error:'key'})
+    assert.deepEqual(calls,[])
+    assert.deepEqual((await storage.read())?.active,active)
+    assert.deepEqual(await ai.disconnect(),{returning:undefined})
+    assert.equal((await storage.read())?.active,undefined)
+  }
+})
+
+test('A metered OpenAI key using another model requires an explicit switch and preserves its history boundary',async()=>{
   const storage=memory()
+  await storage.write({host:'urn:uuid:sample',since:100,active:{provider:'openai',base:resource,key,model:'old-mini'}})
   const calls:string[]=[]
   const requests:RequestInit[]=[]
   const ai=await createAssistant(storage,async()=>{},async(url,init)=>{
     calls.push(url)
     requests.push(init)
-    if(url.includes('unreachable'))return Response.json({},{status:401})
-    if(url.endsWith('/models'))return Response.json({data:[{id:'gpt-4.1'},{id:'gpt-4.1-mini'}]})
-    return events(completed)
+    if(new Headers(init.headers).get('Authorization')==='Bearer bad-key')return Response.json({},{status:401})
+    return url.endsWith('/models')?catalog():events(completed)
   })
-  const first=await ai.checkKey(compatible)
-  assert.ok('id' in first)
-  const selected=await ai.connect({provider:'compatible',id:first.id,model:'gpt-4.1-mini',includeExisting:false})
-  assert.equal(selected.base,'https://api.example.com/v1')
-  const rejected=await ai.checkKey({...compatible,replace:true,base:'https://unreachable.example/v1'})
-  assert.deepEqual(rejected,{error:'key'})
-  assert.equal(ai.status().base,selected.base)
-  const existing=await ai.checkKey({...compatible,replace:true,reuse:true,key:'',base:'https://override.example.com/'})
+  assert.equal(ai.status().error,'legacy')
+  assert.deepEqual(await ai.prepare({...mail,arrived:101}),{error:'disabled'})
+  assert.equal(calls.length,0)
+  const existing=await ai.checkKey({...api,replace:true,reuse:true,key:'',base:'https://override.example.com/'})
   assert.ok('id' in existing)
-  assert.equal(existing.base,selected.base)
-  assert.equal(calls.at(-1),'https://api.example.com/v1/models')
-  const updated=await ai.connect({provider:'compatible',id:existing.id,model:'gpt-4.1',replace:true,includeExisting:true})
-  assert.equal(updated.model,'gpt-4.1')
-  assert.equal(updated.since,selected.since)
-  const changed=await ai.checkKey({provider:'openai',key:'another-test-key',replace:true})
+  assert.equal(existing.base,resource)
+  assert.equal(calls.at(-1),resource+'/models')
+  const updated=await ai.connect({provider:'openai',id:existing.id,model:ASTRA_MODEL,replace:true,includeExisting:true})
+  assert.equal(updated.model,ASTRA_MODEL)
+  assert.equal(updated.since,100)
+  const rejected=await ai.checkKey({...api,key:'bad-key',replace:true})
+  assert.deepEqual(rejected,{error:'key'})
+  assert.equal(ai.status().model,ASTRA_MODEL)
+  const changed=await ai.checkKey({...api,key:'another-test-key',replace:true})
   assert.ok('id' in changed)
-  assert.equal(ai.status().provider,'compatible')
-  const result=await ai.connect({provider:'openai',model:'gpt-4.1-mini',id:changed.id,replace:true,includeExisting:true})
+  const result=await ai.connect({provider:'openai',model:ASTRA_MODEL,id:changed.id,replace:true,includeExisting:true})
   assert.equal(result.provider,'openai')
   assert.deepEqual(await ai.prepare(mail),{card})
   assert.equal(calls.at(-1),resource+'/responses')
   assert.equal(new Headers(requests.at(-1)?.headers).get('Authorization'),'Bearer another-test-key')
   assert.equal(JSON.stringify(await storage.read()).includes(key),false)
 })
+
 test('Canceling a pending sign-in shuts the loopback server and preserves the previous API connection',async()=>{
   const ready=Promise.withResolvers<string>()
-  const ai=await createAssistant(memory(),async(url)=>{ready.resolve(url)},async()=>Response.json({data:[{id:'small'}]}))
-  const view=await ai.checkKey(compatible)
+  const ai=await createAssistant(memory(),async(url)=>{ready.resolve(url)},async()=>catalog())
+  const view=await ai.checkKey(api)
   assert.ok('id' in view)
-  await ai.connect({provider:'compatible',id:view.id,model:'small',includeExisting:true})
+  await ai.connect({provider:'openai',id:view.id,model:ASTRA_MODEL,includeExisting:true})
   const waiting=ai.connect({...plan,replace:true})
   const redirect=new URL(await ready.promise).searchParams.get('redirect_uri')!
   ai.cancel()
   await waiting
-  assert.equal(ai.status().provider,'compatible')
+  assert.equal(ai.status().provider,'openai')
   await assert.rejects(fetch(redirect))
 })

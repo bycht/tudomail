@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { AccountChange, AliasSetup, Delivery, MailClient, MailCursor, MailResult, MailSetup, Receipt, RemoteFile, MailPage } from '../../src/mailAccounts.ts'
+import { createUnsubscriber } from './unsubscribe.ts'
+import type { AccountChange, AliasSetup, Delivery, MailClient, MailCursor, MailResult, MailSetup, Receipt, RemoteFile, RemoteMessage, MailPage } from '../../src/mailAccounts.ts'
 import { asSender, newAlias, cursorOf, MailFailure, newAccount, publicAccount, readAccounts, requireMail, validEpoch, validUID, validateDelivery, type StoredAccount } from './settings.ts'
 
 export interface AccountVault {
@@ -10,9 +11,10 @@ export interface MailTransport {
   release?(id:string):void
   verifySending?(account:StoredAccount,signal:AbortSignal):Promise<void>
   verify(account:StoredAccount,signal:AbortSignal):Promise<void>
-  read(account:StoredAccount,cursor:MailCursor|undefined,older:boolean,signal:AbortSignal):Promise<MailPage>
+  read(account:StoredAccount,cursor:MailCursor|undefined,older:boolean,signal:AbortSignal,sent?:boolean):Promise<MailPage>
   deliver(account:StoredAccount,input:Delivery):Promise<Receipt>
   download(account:StoredAccount,input:RemoteFile,signal:AbortSignal):Promise<boolean>
+  source?(account:StoredAccount,input:RemoteMessage,signal:AbortSignal):Promise<Buffer>
 }
 
 async function guarded<T>(task:()=>Promise<T>):Promise<MailResult<T>>{
@@ -27,7 +29,7 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport){
   let locked=false
   try{accounts=readAccounts(await vault.read()??[])}catch{locked=true}
   let editing:AbortController|undefined
-  const reads=new Map<string,AbortController>()
+  const reads=new Map<string,{controller:AbortController,done:Promise<void>}>()
   const sending=new Set<string>()
   const receipts=new Map<string,Receipt>()
   const ensure=()=>requireMail(!locked,'storage')
@@ -52,7 +54,7 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport){
       try{await vault.write(next,signal)}
       catch{signal.throwIfAborted();throw new MailFailure('storage')}
       for(const old of accounts)if(!stillConnected(old,next)){
-        reads.get(old.id)?.abort()
+        reads.get(old.id)?.controller.abort()
         transport.release?.(old.id)
       }
       accounts=next
@@ -124,13 +126,14 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport){
     const a=accountFor(id)
     requireMail(!reads.has(id),'busy')
     const controller=new AbortController()
-    reads.set(id,controller)
+    const {promise:done,resolve}=Promise.withResolvers<void>()
+    reads.set(id,{controller,done})
     try{
       const data=await read(a,controller.signal)
       controller.signal.throwIfAborted()
       requireMail(stillConnected(a,accounts),'account')
       return data
-    }finally{reads.delete(id)}
+    }finally{reads.delete(id);resolve()}
   }
   async function send(input:Delivery){
     const letter=validateDelivery(input)
@@ -149,22 +152,35 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport){
       return receipt
     }finally{sending.delete(a.id)}
   }
+  const unsubscriber=createUnsubscriber(async remote=>{
+    // Opening a newsletter during automatic sync must not lose the click.
+    const pending=reads.get(remote.accountId)
+    if(pending)await pending.done
+    return withRead(remote.accountId,(a,signal)=>{
+      requireMail(transport.source,'unavailable')
+      return transport.source(a,remote,signal)
+    })
+  })
   const api:MailClient={
     list:()=>guarded(async()=>current()),
     saveAlias:input=>guarded(()=>mutate(signal=>saveAlias(input,signal))),
     save:input=>guarded(()=>mutate(signal=>save(input,signal))),
     cancel:()=>editing?.abort(),
     change:(id,action)=>guarded(()=>mutate(()=>change(id,action))),
-    sync:(id,cursor,older)=>guarded(()=>withRead(id,(a,s)=>transport.read(a,cursorOf(cursor),!!older,s))),
+    sync:(id,cursor,older,sent)=>guarded(async()=>{
+      if(sent===true)await reads.get(id)?.done
+      return withRead(id,(a,s)=>transport.read(a,cursorOf(cursor),!!older,s,sent===true))
+    }),
     send:input=>guarded(()=>send(input)),
+    unsubscribe:input=>guarded(()=>unsubscriber.submit(input)),
     download:input=>guarded(()=>withRead(input?.accountId,(a,signal)=>{
       requireMail(input&&validEpoch(input.validity)&&validUID(input.uid)&&Number.isInteger(input.index)&&input.index>=0&&input.index<50,'file')
       return transport.download(a,input,signal)
     })),
   }
-  return {api,isSending:()=>sending.size>0,close(){
+  return {api,isSending:()=>sending.size>0||unsubscriber.busy(),close(){
     editing?.abort()
-    for(const controller of reads.values())controller.abort()
+    for(const {controller} of reads.values())controller.abort()
     for(const a of accounts)transport.release?.(a.id)
   }}
 }

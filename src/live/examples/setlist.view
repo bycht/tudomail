@@ -1,0 +1,20 @@
+const order = state.order ?? [{name:'小蓝',program:'演示合成器'},{name:'小白',program:'讲解录音'},{name:'小北',program:'即兴演出'}];
+if(event?.type==='click'){
+  if(event.name==='up' && event.value!=='0'){
+    const i=Number(event.value);
+    [order[i-1],order[i]]=[order[i],order[i-1]];
+    state.order=order;
+  }
+  if(event.name==='down' && event.value!==(order.length-1)){
+    const i=Number(event.value);
+    [order[i],order[i+1]]=[order[i+1],order[i]];
+    state.order=order;
+  }
+}
+const rows=order.map((item,i)=>{
+  const canUp=i>0;
+  const canDown=i<order.length-1;
+  return `<div class=panel><b>${i+1}. ${esc(item.name)}</b><span class=muted>${esc(item.program)}</span><div class=spread><button name=up value=${i} ${!canUp?'disabled':''}>↑</button><button name=down value=${i} ${!canDown?'disabled':''}>↓</button></div></div>`;
+}).join('');
+const draft=`各位好，这是本次音乐分享会的出场顺序安排：\n${order.map((item,i)=>`${i+1}. ${item.name} - ${item.program}`).join('\n')}\n请查收。`;
+return `<div class=stack><h3>出场顺序</h3>${rows}<reply label='回信草稿'>${esc(draft)}</reply></div>`

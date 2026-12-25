@@ -1,7 +1,8 @@
-import { ImapFlow, type ImapFlowOptions } from 'imapflow'
+import type { ImapFlow, ImapFlowOptions } from 'imapflow'
+import { connectImap, type ResolveProxy } from './imapConnection.ts'
 import { isAddress, type Letter } from '../src/model.ts'
 import { parseRaw } from '../src/parse.ts'
-import { mailProvider, recentLimit } from '../src/providers.ts'
+import { mailPassword, mailProvider, recentLimit } from '../src/providers.ts'
 
 const maxMail = 8 * 1024 * 1024
 const maxBatch = 24 * 1024 * 1024
@@ -15,7 +16,7 @@ export interface MailboxReader {
 // EXAMINE is used for INBOX, and ImapFlow fetches the source via BODY.PEEK[].
 // Pick the newest messages by sequence, then read by UID so that later deliveries
 // and concurrent changes to the mailbox cannot shift the selected messages.
-export async function readRecent(client:MailboxReader, signal:AbortSignal) {
+export async function readRecent(client:MailboxReader, signal:AbortSignal,keepSource=false) {
   const letters:Letter[]=[]
   let skipped=0
   signal.throwIfAborted()
@@ -43,7 +44,7 @@ export async function readRecent(client:MailboxReader, signal:AbortSignal) {
       if (!item.source?.length || item.source.length>maxMail) {skipped++;continue}
       try {
         const bytes = item.source
-        letters.push(await parseRaw(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer))
+        letters.push(await parseRaw(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer,undefined,undefined,keepSource))
       } catch { skipped++ }
     }
     return {letters,skipped:skipped+valid.size}
@@ -63,25 +64,24 @@ export function connectionOptions(input:unknown):ImapFlowOptions {
   return {
     host:provider.host, port:993, secure:true,
     tls:{rejectUnauthorized:true,servername:provider.host,minVersion:'TLSv1.2'},
-    auth:{user,pass:provider.host==='imap.gmail.com'?pass.replaceAll(' ',''):pass},
-    clientInfo:{name:'Breeze Mail', version:'1.4.0', vendor:'Breeze'},
+    auth:{user,pass:mailPassword(provider.host,pass)},
+    clientInfo:{name:'Tudo Mail', version:'1.4.3', vendor:'Tudo'},
     disableAutoIdle:true, disableCompression:true,
     logger:false, logRaw:false, maxLiteralSize:maxMail, maxResponseSize:maxMail+65536,
     connectionTimeout:12000, greetingTimeout:10000, socketTimeout:18000
   }
 }
 
-export async function requestPreview(input:unknown, signal:AbortSignal) {
-  const client=new ImapFlow(connectionOptions(input))
+export async function requestPreview(input:unknown, signal:AbortSignal,resolveProxy?:ResolveProxy,keepSource=false) {
+  const options=connectionOptions(input)
+  let client:ImapFlow|undefined
   const stopped=AbortSignal.any([signal,AbortSignal.timeout(40_000)])
-  const close=()=>client.close()
-  // IMAP errors may contain the username and response text. Never log or echo them.
-  client.on('error',()=>{})
+  const close=()=>client?.close()
   stopped.addEventListener('abort',close,{once:true})
   try {
     stopped.throwIfAborted()
-    await client.connect()
-    return await readRecent(client,stopped)
+    client=await connectImap(options,stopped,resolveProxy)
+    return await readRecent(client,stopped,keepSource)
   } catch(error) {
     if (stopped.aborted) throw new MailError('Fetch stopped. Check your connection and try again.')
     if (error && typeof error==='object' && 'authenticationFailed' in error && error.authenticationFailed)
@@ -89,6 +89,6 @@ export async function requestPreview(input:unknown, signal:AbortSignal) {
     throw new MailError('Couldn’t reach the mailbox. Check your connection, IMAP settings and app password, or import files instead.')
   } finally {
     stopped.removeEventListener('abort',close)
-    client.close()
+    close()
   }
 }

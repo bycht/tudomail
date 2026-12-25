@@ -13,3 +13,8 @@ export function mailProvider(email:string) {
 }
 
 export const recentLimit = 10
+
+export function mailPassword(host:string,value:string){
+  // Google displays app passwords in groups, sometimes separated by non-breaking spaces.
+  return host==='imap.gmail.com'||host==='smtp.gmail.com'?value.replace(/\s/g,''):value
+}

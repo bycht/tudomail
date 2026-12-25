@@ -4,6 +4,8 @@ import { eligible } from './prepared.ts'
 import type { AccountState } from './prepared.ts'
 import type { DesktopBridge } from '../desktop/bridge.ts'
 import { createPreparationQueue } from './prepareQueue.ts'
+import type { Letter } from './model.ts'
+import type { MailExcerpt,Preparation } from './prepared.ts'
 import { pref, show, useAI, useData, useView } from './store.ts'
 
 type Connection=Parameters<DesktopBridge['ai']['connect']>[0]
@@ -12,6 +14,15 @@ let queue:ReturnType<typeof createPreparationQueue>|undefined
 let retry:number|undefined
 let failures=0
 let attempt=0
+
+export async function designView(letter:Letter,goal:string,signal:AbortSignal,retry?:MailExcerpt['retryView']):Promise<Preparation>{
+  const {account,busy,designing}=useAI.getState()
+  if(!queue||busy||designing||account.error||!account.provider||useData.getState().box!=='local'||
+    !useView.getState().saved)return {error:'disabled'}
+  update({designing:letter.id})
+  try{return await queue.createView(letter,goal,signal,retry)}
+  finally{update({designing:undefined})}
+}
 
 function apply(account:AccountState){
   update({account,busy:undefined,previous:undefined})
@@ -23,6 +34,10 @@ export async function startAssistant(){
   if(!ai||queue)return
   queue=createPreparationQueue({
     read:()=>useData.getState().local,
+    editing:id=>{
+      const {editing,overlay}=useView.getState()
+      return editing===id||overlay?.type==='compose'&&overlay.draft.parent===id
+    },
     write:local=>{failures=0;pref({local})},
     prepare:mail=>ai.prepare({...mail,lang:useData.getState().lang}),
     cancel:()=>ai.cancel(),
@@ -45,6 +60,7 @@ export async function startAssistant(){
   // An edited draft always wins. Never start a new job while storage is unavailable.
   useView.subscribe((next,previous)=>{
     if(previous.saved&&!next.saved){queue?.stop();update({account:{error:'storage'}})}
+    if(next.editing!==previous.editing||next.overlay!==previous.overlay&&(next.overlay?.type==='compose'||previous.overlay?.type==='compose'))queue?.sync()
   })
   window.addEventListener('online',recover)
   if(!useView.getState().saved){update({account:{error:'storage'}});return}

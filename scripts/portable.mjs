@@ -1,5 +1,6 @@
 import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises'
-import {join} from 'node:path'
+import {createHash} from 'node:crypto'
+import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {build} from 'vite'
 
@@ -18,7 +19,7 @@ const lobehubLicense=kubaiLicense.replace(/Copyright[^\n]+/,'Copyright (c) LobeH
 licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude, Figma and OpenAI marks'])
 licenses.set(await readFile('desktop/mail/ISPDB-LICENSE.txt','utf8'), ['Thunderbird ISPDB · Desktop mail server settings'])
 const notices=[
-  'Breeze Mail · Third-party notices',
+  'Tudo Mail · Third-party notices',
   'Inter · SIL Open Font License 1.1, included below.',
   'Brand marks identify services and fictional example senders. All trademarks belong to their owners.',
   ...Array.from(licenses,([terms,packages])=>packages.join(', ')+'\n\n'+terms)
@@ -30,7 +31,9 @@ const styleFile=html.match(/href="\.\/(assets\/[^"]+\.css)"/)?.[1]
 assert(scriptFile && styleFile,'Missing entry file')
 // The website loads fonts and the parser independently. file:// needs one
 // self-contained document without cross-origin module or asset requests.
-const bundle=await build({logLevel:'error',build:{write:false,assetsInlineLimit:400_000,
+const bundle=await build({logLevel:'error',
+  resolve:{alias:[{find:'./live.worker.ts?worker',replacement:resolve('src/live/live.worker.ts').replaceAll('\\','/')+'?worker&inline'}]},
+  build:{write:false,assetsInlineLimit:400_000,
   rolldownOptions:{output:{codeSplitting:false}}}})
 const bits=bundle.output
 const scripts=bits.filter(piece=>piece.type==='chunk')
@@ -51,13 +54,31 @@ assert(!/<script [^>]*src=/.test(app))
 assert(!/<(?:link|img) [^>]*(?:href|src)="\.\/assets\//.test(app))
 assert(!/url\(["']?\.{0,2}\/?assets\//i.test(css),'Some assets were not embedded')
 await mkdir('release',{recursive:true})
-await writeFile('release/Breeze Mail.html',app)
-console.log(`Breeze Mail.html · ${(Buffer.byteLength(app)/1024/1024).toFixed(2)} MiB · offline`)
+await writeFile('release/Tudo Mail.html',app)
+if(process.argv.includes('--native-preview')){
+  const preview=app.replace('<html lang="en">','<html lang="zh-CN" data-preview="native">')
+  assert.notEqual(preview,app)
+  await mkdir('output',{recursive:true})
+  await writeFile('output/Tudo Mail - 预制操作体验.html',preview)
+}
+if(process.argv.includes('--actions-preview')){
+  const preview=app.replace('<html lang="en">','<html lang="zh-CN" data-preview="actions">')
+  assert.notEqual(preview,app)
+  await writeFile('output/Tudo Mail - 生成式操作.html',preview)
+}
+if(process.argv.includes('--chats-preview')){
+  const preview=app.replace('<html lang="en">','<html lang="zh-CN" data-preview="chats">')
+  assert.notEqual(preview,app)
+  await writeFile('output/Tudo Mail - 会话与订阅简报.html',preview)
+}
+console.log(`Tudo Mail.html · ${(Buffer.byteLength(app)/1024/1024).toFixed(2)} MiB · offline`)
 
 // Cache only these versioned app assets. Mail is kept in the browser database.
 const assets=(await readdir('dist/assets')).filter(p=>/\.(?:js|css|png|webp|svg|woff2)$/.test(p)).map(p=>'./assets/'+p)
 const files=['./','./index.html','./manifest.webmanifest','./mark.png','./touch.png',...assets]
-const sw=`const APP = 'breezemail-' + ${JSON.stringify(scriptFile+'-'+styleFile)};
+// Public launcher images keep stable URLs even on an icon-only release.
+const iconVersion=createHash('sha256').update(mark,'base64').update(await readFile('dist/touch.png')).digest('hex').slice(0,12)
+const sw=`const APP = 'breezemail-' + ${JSON.stringify(scriptFile+'-'+styleFile+'-'+iconVersion)};
 const PATHS = ${JSON.stringify(files)};
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(PATHS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('breezemail-')&&k!==APP).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

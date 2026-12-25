@@ -10,7 +10,7 @@ import { makeServer } from '../server/serve.ts'
 test('Only the four configured providers are resolved and credentials are never logged',()=>{
   for (const [domain,host] of [['qq.com','imap.qq.com'],['163.com','imap.163.com'],['gmail.com','imap.gmail.com'],['icloud.com','imap.mail.me.com']]){
     const user='fixture@'+domain
-    const cfg=connectionOptions({email:user,code:'test fixture',host:'ignored.example',port:1})
+    const cfg=connectionOptions({email:user,code:'test\u00a0fix\u202fture',host:'ignored.example',port:1})
     assert.equal(cfg.host,host)
     assert.equal(cfg.port,993)
     assert.equal(cfg.secure,true)
@@ -19,6 +19,7 @@ test('Only the four configured providers are resolved and credentials are never 
     assert.equal(cfg.logger,false)
     assert.equal(cfg.logRaw,false)
     if (domain==='gmail.com') assert.equal(cfg.auth?.pass,'testfixture')
+    else assert.equal(cfg.auth?.pass,'test\u00a0fix\u202fture')
   }
   for(const input of [null,{}, {email:'hello@gmx.example',code:'fake'},{email:'a@gmail.com\nb',code:'fake'}, {email:'fixture@qq.com',code:'  '}]){
     assert.throws(()=>connectionOptions(input), MailError)

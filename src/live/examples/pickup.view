@@ -1,0 +1,22 @@
+const clock = String(state.pickup ?? '16:30')
+if(!/^\d\d:\d\d$/.test(clock))return '<label>取货时刻<input name="pickup" type="time"></label>'
+const [hour,minute] = clock.split(':').map(Number)
+const end = hour * 60 + minute
+const pad = n => String(n).padStart(2,'0')
+const time = t => (t<0?'前一天 ':'')+pad(Math.floor((t+1440)%1440/60))+':'+pad((t+1440)%60)
+const steps = [['醒发',45,'#3878e2'],['烘烤',22,'#d99842'],['冷却',30,'#309880']]
+const total = steps.reduce((a,b)=>a+b[1],0)
+let t=end-total
+const rows=steps.map(([name,length,color])=>{
+  const start=time(t)
+  t+=length
+  return `<div class="stack" style="gap:5px">
+    <div style="height:6px;border-radius:6px;background:${color}"></div>
+    <b>${start}</b><small>${name} · ${length} 分</small>
+  </div>`
+}).join('')
+const list = steps.map(([n,d])=>n+' '+d+' 分钟').join('、')
+return `<div class="spread"><label>取货时刻<input type="time" name="pickup" aria-label="取货时刻" value="${esc(clock)}"></label>
+  <div style="text-align:right"><small>最晚开始醒发</small><div class="metric accent">${time(end-total)}</div></div></div>
+  <div class="panel"><div style="display:grid;grid-template-columns:45fr 22fr 30fr;gap:9px">${rows}</div></div>
+  <reply label="跟面包房确认时间">你好，我想在 ${clock} 取货。按${list}计算，最晚要在${time(end-total)} 开始醒发。请问这个安排方便吗？</reply>`

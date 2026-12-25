@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {assetPath,externalUrl,mailto,policy,restoreWindow} from '../desktop/policy.ts'
 import {isNight,greeting,count,complete} from '../src/model.ts'
-import {demoInbox,demoName,refreshDemoProfile,migrateResults} from '../src/seed.ts'
+import {demoAddress,demoInbox,demoName,refreshDemoProfile,migrateResults} from '../src/seed.ts'
 
 test('The greeting follows local time at 6 PM, midnight and 5 AM',()=>{
   const at=(hour:number,min=0)=>new Date(2026,11,23,hour,min).getTime()
@@ -65,4 +65,13 @@ test('An upgrade translates built-in examples while preserving dates, stars, fol
   const personal={...old,id:'local-sample'}
   assert.deepEqual(migrateResults({letters:[personal],drafts:[]}).letters,[personal])
   assert.equal(refreshDemoProfile('Max',{letters:[old],drafts:[]}).name,'Max')
+})
+test('The new sender address applies to saved demo replies only',()=>{
+  const sent=demoInbox().letters.find(l=>l.id==='out1')!
+  const old={...sent,address:'demo@breeze.example',id:'my-reply',text:'My reply'}
+  const inbox={letters:[old],drafts:[]}
+  const {demo}=refreshDemoProfile(demoName,inbox)
+  assert.equal(sent.address,demoAddress)
+  assert.deepEqual(demo.letters,[{...old,address:demoAddress}])
+  assert.deepEqual(migrateResults(inbox).letters,[old])
 })

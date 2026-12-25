@@ -1,4 +1,6 @@
-import { isAddress } from './model.ts'
+export function isAddress(address:string){
+  return /^[\w.+%-]+@(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(address.trim())
+}
 
 export type Recipients={to:string,cc?:string,bcc?:string}
 export const recipientLimit=50

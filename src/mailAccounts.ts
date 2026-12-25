@@ -1,5 +1,6 @@
-import { selectRecipients } from './recipients.ts'
-import { addLocalMail, complete, id, type Draft, type Inbox, type Letter } from './model.ts'
+import { addressList, selectRecipients } from './recipients.ts'
+import { reconcileFollowUps, scheduleFollowUp, waiting } from './followUp.ts'
+import { addLocalMail, complete, id, type Draft, type Inbox, type Letter, type UnsubscribeStatus } from './model.ts'
 
 export type ServerSettings = {
   imapHost:string
@@ -51,7 +52,9 @@ export type Delivery = {
   files?:Attachment[]
 }
 export type Receipt = {messageId:string,time:number,rejected?:string[]}
-export type RemoteFile = {accountId:string, validity:string, uid:number, index:number}
+export type RemoteFile = {accountId:string, validity:string, uid:number, index:number, sent?:boolean}
+export type RemoteMessage = Omit<RemoteFile,'index'>
+export type UnsubscribeRequest = {url:string} & ({remote:RemoteMessage}|{raw:Uint8Array})
 
 export type MailClient = {
   onChange?:(callback:(event:MailEvent)=>void)=>()=>void
@@ -61,8 +64,9 @@ export type MailClient = {
   saveAlias(input:AliasSetup):Promise<MailResult<MailAccount[]>>
   cancel():void
   change(id:string,action:AccountChange):Promise<MailResult<MailAccount[]>>
-  sync(id:string,cursor?:MailCursor,older?:boolean):Promise<MailResult<MailPage>>
+  sync(id:string,cursor?:MailCursor,older?:boolean,sent?:boolean):Promise<MailResult<MailPage>>
   send(input:Delivery):Promise<MailResult<Receipt>>
+  unsubscribe(input:UnsubscribeRequest):Promise<MailResult<UnsubscribeStatus>>
   download(input:RemoteFile):Promise<MailResult<boolean>>
 }
 
@@ -103,6 +107,10 @@ export function defaultSender(accounts:MailAccount[]):Sender|undefined{
 // consider addresses added by the owner of the receiving mailbox.
 export function senderFor(draft:Draft,parent:Letter|undefined,accounts:MailAccount[]):Sender|undefined {
   if(draft.accountId)return sendingAddresses(accounts).find(a=>a.id===draft.accountId)
+  if(parent?.folder==='sent'&&(parent.remote?.sent||!parent.accountId)){
+    return sendingAddresses(accounts.filter(a=>!parent.accountId||a.id===parent.accountId))
+      .find(item=>item.email.toLowerCase()===parent.address.toLowerCase())
+  }
   if(!parent?.accountId)return defaultSender(accounts)
   const inbox=accounts.find(a=>!a.paused&&a.id===parent.accountId)
   if(!inbox)return
@@ -123,8 +131,8 @@ export function mergePage(inbox:Inbox,accountId:string,page:MailPage,now:number,
   let changed=false
   // A Message-ID alone is insufficient. Providers can reuse one ID across
   // different personalized messages, and unrelated accounts reuse IMAP UIDs.
-  const key=(l:Letter)=>l.remote&&!l.remote.limited&&l.messageId&&JSON.stringify([
-    l.messageId,l.address,l.from,l.replyTo,l.subject,l.contentDigest,l.listId,l.link,
+  const key=(l:Letter)=>l.remote&&!l.remote.sent&&!l.remote.limited&&l.messageId&&JSON.stringify([
+    l.messageId,l.address,l.from,l.replyTo,l.subject,l.contentDigest,l.listId,l.link,l.replyTargets,
   ])
   for(const l of inbox.letters){
     const k=key(l)
@@ -155,27 +163,79 @@ export function mergePage(inbox:Inbox,accountId:string,page:MailPage,now:number,
   const {updated,added}=addLocalMail(base,incoming)
   const {validity,high,before}=page.cursor
   if(!added.length&&!changed&&current&&current.validity===validity&&current.high===high&&current.before===before)return inbox
-  return {...updated,cursors:{...inbox.cursors,[accountId]:page.cursor}}
+  const letters=changed||added.some(l=>l.replyTargets)?reconcileFollowUps(updated.letters):updated.letters
+  return {...updated,letters,cursors:{...inbox.cursors,[accountId]:page.cursor}}
 }
 
-export function recordDelivery(inbox:Inbox,draft:Draft,account:Sender,receipt:Receipt):Inbox{
+function sentKey(l:Letter){
+  if(!l.messageId||l.remote?.limited||(l.folder!=='sent'&&l.previous!=='sent'))return
+  const addresses=(value?:string)=>addressList(value).map(a=>a.toLowerCase()).sort()
+  return JSON.stringify([l.mailboxId||l.accountId,l.messageId,l.address.toLowerCase(),addresses(l.to),addresses(l.cc),
+    l.subject,l.text.trim().replace(/\r\n/g,'\n'),l.files||[]])
+}
+
+// Keep a different UID cursor for Sent. A local SMTP receipt takes precedence
+// over its server copy so references, follow-ups and Bcc stay private and intact.
+export function mergeSentPage(inbox:Inbox,accountId:string,page:MailPage){
+  const byId=new Set(inbox.letters.map(l=>l.id))
+  const originals=new Map<string,Letter>()
+  const ids=new Set(page.letters.map(l=>l.messageId).filter(Boolean))
+  for(const l of inbox.letters){
+    if(!l.messageId||!ids.has(l.messageId)||(l.mailboxId||l.accountId)!==accountId)continue
+    const key=sentKey(l)
+    if(key)originals.set(key,l)
+  }
+  const added:Letter[]=[]
+  const replace=new Map<string,Letter>()
+  for(const l of page.letters){
+    if(!l.remote?.sent||l.folder!=='sent'||l.accountId!==accountId||l.remote.validity!==page.cursor.validity||byId.has(l.id))continue
+    const key=sentKey(l)
+    const previous=key&&originals.get(key)
+    if(previous&&(!previous.remote||previous.contentDigest===l.contentDigest)){
+      if(previous.remote&&previous.remote.validity!==l.remote.validity)replace.set(previous.id,{...previous,remote:l.remote})
+      continue
+    }
+    byId.add(l.id)
+    if(key)originals.set(key,l)
+    added.push({...l,history:true,arrived:0})
+  }
+  const current=inbox.sentCursors?.[accountId]
+  if(!added.length&&!replace.size&&current&&current.validity===page.cursor.validity&&current.high===page.cursor.high&&current.before===page.cursor.before)return inbox
+  const letters=replace.size?inbox.letters.map(l=>replace.get(l.id)||l):inbox.letters
+  return {...inbox,letters:[...added,...letters],sentCursors:{...inbox.sentCursors,[accountId]:page.cursor}}
+}
+
+export function recordDelivery(inbox:Inbox,draft:Draft,account:Sender,receipt:Receipt,mailboxId=account.id):Inbox{
   const {time,messageId}=receipt
+  if(inbox.letters.some(l=>l.id==='sent-'+draft.id))return inbox
   const rejected=new Set(receipt.rejected||[])
   const drafts=inbox.drafts.filter(d=>d.id!==draft.id)
   if(rejected.size)drafts.unshift({...draft,id:id(),time,...selectRecipients(draft,email=>rejected.has(email))})
   const sent:Letter={id:'sent-'+draft.id,accountId:account.id,address:account.email,from:account.name||account.email,
+    mailboxId,followUp:scheduleFollowUp(draft,time),
     ...selectRecipients(draft,email=>!rejected.has(email)),subject:draft.subject.trim()||'(No subject)',text:draft.text.trim(),time,kind:'read',folder:'sent',
     read:true,reference:draft.parent,messageId,files:draft.files?.map(f=>f.name)}
-  return {...inbox,letters:[sent,...inbox.letters.filter(l=>l.id!==sent.id).map(l=>
-    l.id===draft.parent&&!rejected.size?{...l,...complete('Replied',time)}:l)],drafts}
+  const key=sentKey(sent)
+  const letters=[sent,...inbox.letters.filter(l=>!key||!l.remote?.sent||l.messageId!==messageId||sentKey(l)!==key).map(l=>{
+    if(l.id!==draft.parent||rejected.size)return l
+    if(l.folder==='sent')return waiting(l)?{...l,followUp:undefined}:l
+    return {...l,...complete('Replied',time)}
+  })]
+  return {...inbox,letters:sent.followUp?reconcileFollowUps(letters):letters,drafts}
 }
 
 export function withoutAccount(inbox:Inbox,id:string):Inbox{
   const cursors={...inbox.cursors}
+  const sentCursors={...inbox.sentCursors}
+  delete sentCursors[id]
   delete cursors[id]
   const deleted=new Set<string>()
   const letters:Letter[]=[]
   for(const letter of inbox.letters){
+    if(waiting(letter)&&(letter.mailboxId||letter.accountId)===id){
+      letters.push({...letter,followUp:undefined})
+      continue
+    }
     if(letter.remote&&letter.accountId===id){
       if(!letter.copies?.length){deleted.add(letter.id);continue}
       const [{accountId,...remote},...copies]=letter.copies
@@ -184,6 +244,6 @@ export function withoutAccount(inbox:Inbox,id:string):Inbox{
       letters.push({...letter,copies:letter.copies.filter(c=>c.accountId!==id)})
     }else letters.push(letter)
   }
-  return {...inbox,cursors,letters,drafts:inbox.drafts.map(d=>d.parent&&deleted.has(d.parent)?
+  return {...inbox,cursors,...(inbox.sentCursors?{sentCursors}:{}),letters,drafts:inbox.drafts.map(d=>d.parent&&deleted.has(d.parent)?
     {...d,parent:undefined,accountId:d.accountId||id}:d)}
 }
