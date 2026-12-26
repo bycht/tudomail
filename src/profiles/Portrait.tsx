@@ -4,7 +4,7 @@ import Mail from 'kubai-icons-react/icons/mail'
 import FileText from 'kubai-icons-react/icons/file-text'
 import Zap from 'kubai-icons-react/icons/zap'
 import UsersRound from 'kubai-icons-react/line/icons/users-round'
-import { groupInitial, type ContactAvatar, type Conversation, type Member } from '../contacts.ts'
+import { pictureRows, type ContactAvatar, type Conversation, type Member } from '../contacts.ts'
 import type { Letter } from '../model.ts'
 import { Avatar, Monogram } from '../ui.tsx'
 import { mascotUrl } from './characters/index.ts'
@@ -44,27 +44,30 @@ export function MemberPortrait({member,size,letter,original=false}:{member:Membe
   </Picture>
 }
 
-export function MemberStack({members,size}:{members:Member[],size:number}){
-  if(members.length===1)return <MemberPortrait member={members[0]} size={size}/>
-  const visible=members.slice(0,4)
-  const unit=Math.round(size*(visible.length===2?.65:.54))
-  return <span className="avatar profile-stack" aria-hidden data-count={visible.length} style={{width:size,height:size}}>
-    {visible.map(member=><MemberPortrait key={member.id} member={member} size={unit}/>)}
+function MemberStack({members,size}:{members:Member[],size:number}){
+  const rows=pictureRows(members)
+  const columns=rows.at(-1)?.length
+  const unit=Math.round(size*(columns===3 ? .27 : .4))
+  return <span className="avatar profile-stack" aria-hidden data-columns={columns} style={{width:size,height:size}}>
+    {rows.map(row=><span className="profile-row" key={row[0].id}>
+      {row.map(member=><MemberPortrait key={member.id} member={member} size={unit}/>)}
+    </span>)}
   </span>
 }
 
-export function Portrait({group,size=40,badged=false}:{group:Conversation,size?:number,badged?:boolean}){
+function DefaultPortrait({group,size}:{group:Conversation,size:number}){
+  if(group.members.length>1)return <MemberStack members={group.members} size={size}/>
+  // A mailbox filter can leave just one visible member of a saved group.
+  if(group.manual)return <Monogram seed={group.key} size={size}><UsersRound size={size} trigger="none"/></Monogram>
+  const {from,address}=group.primary
+  return <Avatar l={{from:from||group.defaultName,stamp:group.stamp,address}} size={size}/>
+}
+
+export function Portrait({group,size=40}:{group:Conversation,size?:number}){
   const source=group.avatar?.kind==='source'?group.avatar:undefined
   const logo=source&&group.members.find(m=>m.id===source.id)
   if(logo)return <MemberPortrait member={logo} original={!source.follow} size={size}/>
-  const stack=group.avatar?.kind==='stack'||(!group.avatar||source)&&group.manual
-  // A member mosaic would duplicate the sender already shown in the corner.
-  if(stack&&badged)return <Monogram seed={group.key} size={size}>
-    {groupInitial(group)??<UsersRound size={size} trigger="none"/>}
-  </Monogram>
   return <Picture avatar={group.avatar} size={size}>
-    {stack?<MemberStack members={group.members} size={size}/>:<Avatar l={{
-      from:group.primary.from||group.defaultName,stamp:group.stamp,address:group.primary.address
-    }} size={size}/>}
+    <DefaultPortrait group={group} size={size}/>
   </Picture>
 }

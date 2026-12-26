@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {conversations,groupInitial,memberForLetter,mergeContacts,mergeMany,setContactProfile,splitContact,type ContactBook} from '../src/contacts.ts'
+import {conversations,memberForLetter,mergeContacts,mergeMany,pictureRows,setContactProfile,splitContact,type ContactBook} from '../src/contacts.ts'
 import {complete,moveLetter,type Letter} from '../src/model.ts'
 import {chatIndex,groupsForLetter} from '../src/topics.ts'
 
@@ -27,15 +27,29 @@ test('Group labels follow merges, renames and splits without rewriting mail',()=
   for(const l of letters)assert.deepEqual(names(l,letters,split),[])
 })
 
-test('A badged group uses its own initial or a group icon when a member already uses that letter',()=>{
-  const letters=[ada,ben,mail(5,'chen@home.example','htchen57')]
+test('Group pictures center the short first row and keep at most the first nine members in order',()=>{
+  const members=Array.from({length:10},(_,i)=>conversations([mail(i,'m'+i+'@home.example','Member '+i)])[0].primary)
+  const layouts=[[1],[2],[1,2],[2,2],[2,3],[3,3],[1,3,3],[2,3,3],[3,3,3],[3,3,3]]
+  layouts.forEach((layout,i)=>{
+    const rows=pictureRows(members.slice(0,i+1))
+    assert.deepEqual(rows.map(row=>row.length),layout)
+    assert.deepEqual(rows.flat(),members.slice(0,Math.min(i+1,9)))
+  })
+})
+
+test('Different senders and repeated mail share one group picture without losing member edits',()=>{
+  const letters=[ada,ben,mail(5,'chen@home.example','htchen57'),{...ada,id:'again',time:6}]
   const [target,...others]=conversations(letters)
   const merged=mergeMany(undefined,target,others)
   const [group]=conversations(letters,merged)
-  assert.equal(group.members.length,3)
-  assert.equal(groupInitial({...group,name:'我自己'}),'我')
-  assert.equal(groupInitial({...group,name:'[tools]'}),'T')
-  for(const name of ['Home','Alpha','Beta','…'])assert.equal(groupInitial({...group,name}),undefined)
+  const avatar={kind:'icon' as const,id:'Mail',color:'#eef'}
+  const contacts=setContactProfile(merged,group,ben.address,{avatar})
+  for(const letter of letters){
+    const [picture]=groupsForLetter(letter,{letters,contacts})
+    const members=pictureRows(picture.members).flat()
+    assert.deepEqual(members.map(m=>m.id),[ada.address,ben.address,letters[2].address])
+    assert.deepEqual(members[1].profile.avatar,avatar)
+  }
 })
 
 test('Group and sender pictures stay distinct when two employers use the same relay address',()=>{

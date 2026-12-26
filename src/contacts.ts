@@ -39,12 +39,13 @@ export type Conversation={
 }
 export type Member={id:string,address:string,from?:string,stamp?:Stamp,organization?:string,profile:ContactProfile}
 
-// Pick one mark for the whole group, even as the sender badge changes between messages.
-export function groupInitial({name,members}:Conversation){
-  const initial=name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()
-  if(!initial)return
-  const taken=members.some(m=>!m.profile.avatar&&(m.from||m.address).toUpperCase().startsWith(initial))
-  return taken?undefined:initial
+// Keep the same members in the same places on every message. The short row goes on top.
+export function pictureRows(members:Member[]){
+  const columns=members.length<=4?2:3
+  const rows:Member[][]=[]
+  for(let end=Math.min(members.length,9);end>0;end-=columns)
+    rows.unshift(members.slice(Math.max(0,end-columns),end))
+  return rows
 }
 
 export function pictureSources(members:Member[]){

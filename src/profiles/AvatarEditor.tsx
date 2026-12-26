@@ -13,7 +13,7 @@ import { Pencil, Plus, Sparkles, Upload, RotateCcw } from '../icons.ts'
 import { COLORS, OUTFITS, wornBotOutfit } from '../orca/catalog.ts'
 import { MASCOTS, mascotBackground, mascotId } from './characters/index.ts'
 import type { Character } from './characters/characters.ts'
-import { icons, MemberStack, Picture, Portrait, MemberPortrait } from './Portrait.tsx'
+import { icons, Picture, Portrait, MemberPortrait } from './Portrait.tsx'
 import { AvatarCarousel } from './AvatarCarousel.tsx'
 import { ACCEPT_IMAGES, BOT_AVATAR_TOO_SMALL, squareImage } from './avatarImage.ts'
 import { pictureJobs as jobs, ideaFor, type Photo } from './pictureJobs.ts'
@@ -88,14 +88,12 @@ function Picker({group,member,value,owner,onChange,label}:Props&{owner:string}){
   const colorFor=(key:string)=>customColor??(mascot?mascotBackground(key):COLORS[0])
   const color=colorFor(id)
   const stacked=!member&&group.members.length>1
-  const [origin,setOrigin]=useState<PictureSource|'stack'|undefined>(
-    value?.kind==='source'?value:stacked&&(value?.kind==='stack'||group.manual)?'stack':undefined)
+  const [origin,setOrigin]=useState<PictureSource|undefined>(value?.kind==='source'?value:undefined)
   const image=page==='image'
   const nature=page==='default'
   const faces=mascot?MASCOTS:symbols
   const index=Math.max(0,faces.indexOf(mascot?id:icon))
-  const original:ContactAvatar|undefined=origin==='stack'?group.manual?undefined:{kind:'stack'}:origin
-  const avatar:ContactAvatar|undefined=generating||image?current:nature?original:
+  const avatar:ContactAvatar|undefined=generating||image?current:nature?origin:
     mascot?{kind:'mascot',id,color,outfit}:{kind:'icon',id:icon,color}
   const stamp=useRef(0)
   useEffect(()=>{
@@ -152,17 +150,14 @@ function Picker({group,member,value,owner,onChange,label}:Props&{owner:string}){
       {photo&&<button type="button" aria-pressed={image} onClick={()=>select('image')}>{tr('Image')}</button>}
     </div>
     {nature?<div className="picture-defaults">
-      {(!group.manual||member||!stacked)&&<button type="button" onClick={()=>setOrigin(undefined)} aria-pressed={!origin}>
+      <button type="button" onClick={()=>setOrigin(undefined)} aria-pressed={!origin}>
         {member?<MemberPortrait member={member} original size={82}/>:<Portrait group={{...group,avatar:undefined}} size={82}/>}
-        {tr('Original picture')}
-      </button>}
-      {stacked&&<button type="button" onClick={()=>setOrigin('stack')} aria-pressed={origin==='stack'}>
-        <MemberStack members={group.members} size={82}/>{tr('Combined picture')}
-      </button>}
+        {tr(stacked?'Combined picture':'Original picture')}
+      </button>
       {stacked&&<div className="picture-logos">{pictureSources(group.members).map(({member:m,source})=>{
         const who=m.id===m.address?m.address:`${m.from} · ${m.address}`
         const title=tr(source.follow?'Current picture for {0}':'Original picture for {0}',who)
-        const chosen=origin!=='stack'&&origin?.id===m.id&&(!m.profile.avatar||origin.follow===source.follow)
+        const chosen=origin?.id===m.id&&(!m.profile.avatar||origin.follow===source.follow)
         return <button type="button" key={(source.follow?'current:':'original:')+m.id} aria-pressed={chosen}
           title={title} aria-label={title} onClick={()=>setOrigin(source)}>
           <MemberPortrait member={m} original={!source.follow} size={36}/>
