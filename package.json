@@ -1,6 +1,7 @@
 {
   "name": "tudomail",
   "version": "1.11.0",
+  "license": "MIT",
   "description": "Tudo Mail turns your inbox into actions you can finish on this device.",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",

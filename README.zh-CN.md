@@ -34,3 +34,7 @@
 - AI 默认关闭。在「设置 → AI 待办」中可连接有 GPT-6.3 Astra 权限的 ChatGPT 套餐或 OpenAI API 密钥。识别出的验证码和取件码留在本机。[哪些内容会发给 AI？](./docs/ai-actions.md#what-leaves-your-device)
 
 [使用指南](./docs/guide.md) · [从源码构建](./docs/development.md) · [用户故事](./docs/user-stories.md) · [致谢](./docs/development.md#credits)
+
+## 许可证
+
+Tudo Mail 采用 [MIT 许可证](./LICENSE)。[第三方代码与素材](./docs/development.md#credits) 遵循各自的许可条款。

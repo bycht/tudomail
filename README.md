@@ -34,3 +34,7 @@ The app opens with sample mail. To try it in a browser, select **Download raw fi
 - AI is off by default. Connect a ChatGPT plan or OpenAI API key with GPT-6.3 Astra access in **Settings → AI actions**. Detected sign-in and pickup codes stay local. [What gets shared?](./docs/ai-actions.md#what-leaves-your-device)
 
 [User guide](./docs/guide.md) · [Build](./docs/development.md) · [User stories](./docs/user-stories.md) · [Credits](./docs/development.md#credits)
+
+## License
+
+Tudo Mail is available under the [MIT License](./LICENSE). [Third-party code and assets](./docs/development.md#credits) retain their respective licenses.
