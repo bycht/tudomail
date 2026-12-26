@@ -13,3 +13,5 @@
 - 以根目录 `package.json` 的 `version` 为准。手动定版后运行 `npm run version:sync`，同步 `package-lock.json` 的顶层和根包版本、`release/Quick start.txt` 的首行、中英文 README 的版本徽标及 README 和 `docs/guide.md` 的下载链接。该命令不升版、不打标签、不发布。
 - 运行时代码和打包脚本从项目元数据读取版本号。对外发布 `0.x` 时，在 GitHub 勾选预览版（Pre-release），下载入口直达对应的 `releases/tag/v<版本号>`。发布后核对标签、下载链接和附件校验值。
 - 交付前核对应用、安装包、免安装 ZIP 和校验文件的版本号。保留历史包和 Git 标签。早期的 `1.x` 属于开发阶段，后续升版以当前项目版本为起点。
+- 每次对外发布使用一个 `vX.Y.Z` 标签，指向构建和测试所用的提交。已发布的标签不移动、不复用。更新 README 无需打新标签，修正已交付的程序时另发新版。
+- 管理历史版本时，按发布时间和项目版号确认当前预览版。保留原附件和下载地址，历史说明链接到对应标签。README 要区分预览包和仅在 `main` 中提供的功能。核对方法见 [发布检查](./docs/development.md#release-checks)。

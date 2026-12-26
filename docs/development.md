@@ -27,6 +27,25 @@ npm run desktop
 
 For the optional local web app, first build it and then run [Start web service.cmd](../release/Start%20web%20service.cmd) on Windows. Use [Open web app.url](../release/Open%20web%20app.url) to return. Restart that service after rebuilding. The offline HTML file needs no server and supports file and paste imports.
 
+## Release checks
+
+The Windows preview uses the version in `package.json`. Older `1.x` builds belong to an earlier numbering scheme. Use publication dates to compare them across the change. The [GitHub latest release endpoint](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) excludes previews.
+
+Before publishing a new build, run `npm run version:sync`, then check the project, run the tests and build from the exact commit you plan to tag. Use one `vX.Y.Z` tag per release. Keep published tags and downloads intact when documentation or code changes on `main`.
+
+From a checkout with tags, compare the GitHub release, remote tag and tagged version in PowerShell.
+
+```powershell
+$tag = 'v' + (Get-Content -Raw -LiteralPath package.json | ConvertFrom-Json).version
+gh release list --limit 20 --json tagName,publishedAt,isPrerelease,isDraft
+gh release view $tag --json url,tagName,isPrerelease,assets
+git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}"
+git rev-parse "$tag^{commit}"
+git show "${tag}:package.json" | ConvertFrom-Json | Select-Object version
+```
+
+For an annotated tag, use the remote line ending in `^{}` for the commit comparison. Verify the installer, portable ZIP and checksum file against the uploaded asset names, sizes and SHA-256 digests. Check both README download links without signing in.
+
 ## Project layout
 
 The desktop app serves only bundled assets on its private application origin. The [main process](../desktop/main.ts) handles mail fetching and validated external handoffs through a [small preload bridge](../desktop/preload.ts). A ChatGPT sign-in temporarily opens an OAuth callback on 127.0.0.1. The app closes it on completion, cancellation or timeout. See the [Electron security guide](https://www.electronjs.org/docs/latest/tutorial/security) and [custom window controls](https://www.electronjs.org/docs/latest/tutorial/custom-title-bar).

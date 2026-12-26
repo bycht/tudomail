@@ -1,6 +1,6 @@
 <div align="center">
   <h1><img src="./release/previews/mascot.svg" width="80" align="middle" alt=""><br>Tudo Mail</h1>
-  <p><b>Open-source email for Windows. One to-do list across all your inboxes.</b></p>
+  <p><b>Open-source email for Windows. One to-do list for replies and follow-ups across your inboxes.</b></p>
   <p><a href="https://github.com/bycht/tudomail/releases/tag/v0.14.4">Download the Windows preview</a> · <a href="#try-the-demo">Try the demo</a> · <a href="./README.zh-CN.md">简体中文</a></p>
   <a href="./package.json"><img src="https://img.shields.io/badge/preview-0.14.4-287B65?style=flat-square" alt="Preview 0.14.4"></a>
   <a href="./docs/guide.md#get-started"><img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64"></a>
@@ -16,88 +16,80 @@
   </picture>
 </p>
 
-> 💡 **18 sample emails, 3 things to do.** Copy a GitHub sign-in code, reply to Mia’s invitation for Friday, and apply for Claude API credits. No account needed. The demo simulates replies and applications locally.
+> **18 messages, 3 things to do.** Copy a GitHub code, reply to Mia’s invitation, and review an offer for Claude API credits. Newsletter highlights sit below the list.
 
-## Features
+Each card in **Today** gives you one next step. Open it to check the original email, snooze it for later, or mark it done. With [AI actions](./docs/ai-actions.md#what-you-see-in-today) enabled, Tudo Mail can pick out requests and deadlines and draft replies for you to review.
 
-- **One inbox.** Filter by account or reply from the address that received the message.
-- **Three ways to read.** Scan individual emails in List, follow a discussion in Topics, or see your history with someone in People.
-- **Sign-in codes.** Click the Windows notification to copy a code. The notification keeps the digits hidden.
-- **Follow-up reminders.** Choose **Remind me if no reply** for 1, 3, or 7 days. A matching reply cancels the reminder.
-- **[Briefing](./release/previews/briefing.png).** Skim newsletter highlights, open the full issue, or unsubscribe from several supported lists at once.
-- **[AI actions](./docs/ai-actions.md).** Routine updates can get a one-line summary. When a message needs your attention, Today shows one next step. Open it to read the original or edit a suggested reply.
+## Try the demo
 
-## Quick Start
+Open the [offline demo](./release/Tudo%20Mail.html) on GitHub, choose **Download raw file**, then open the saved HTML file in your browser. The Windows app starts with the same sample inbox. No sign-in or AI connection is needed. Replies and applications are simulated.
 
-**Install on Windows**
+### Reply in another language
 
-Download the x64 installer or portable ZIP from the [Windows preview](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both builds are unsigned. [Check the SHA-256 hash](./docs/guide.md#get-started) before running either. For the ZIP, extract the entire folder and open `Tudo Mail.exe`.
+Mia wants to know if you can join Friday’s review. Try answering in English and previewing what she would receive in Japanese.
 
-The app opens with sample mail. Choose English, 简体中文, or 日本語 in **Settings → Language**.
+1. In **Settings**, turn on **Two-way translation**. Choose **English** for reading and **Japanese** for replies.
+2. In **Today**, find Mia’s invitation. Choose **Reply → Reply suggestions → I’ll be there**.
+3. Select **Preview translation** to compare the draft with the Japanese text before sending.
 
-**Connect your mail**
+![Mia’s review invitation with an English draft and the Japanese reply the recipient would see](./release/previews/reply.png)
 
-Choose **Add account**, enter your email address and app password or authorization code, then select **Connect account**. Your provider must allow password-based IMAP and SMTP. OAuth-only mailboxes are unsupported. [Multiple accounts and custom domains](./docs/guide.md#connect-your-mail-on-windows)
+The demo translates Mia’s built-in suggestions. For your own messages, [connect AI on Windows](./docs/ai-actions.md#connect-on-windows). Choose **Match incoming message** to follow the sender’s language, or select a language for one reply.
 
-You can also press `Ctrl+O` to [import mail](./docs/guide.md#import-mail) from `.eml` or `.txt` files, or paste a message.
+### Will next month’s invoice use the new name?
 
-## Try the Demo
+In **Inbox**, [List](./release/previews/inbox.png) shows each email separately. Switch to [People](./release/previews/chats.png) and open **Claude**. You’ll see six messages across three addresses, including a developer invitation.
 
-To try Tudo Mail without installing it, select **Download raw file** on the [offline demo](./release/Tudo%20Mail.html) page and open the saved HTML in your browser.
+Select **Invoice details** to open the four related messages in [Topics](./release/previews/topics.png). The last reply confirms that future invoices will use **Harbor Studio** automatically. Click any message to read the original.
 
-### Will next month’s invoice use the new studio name?
+### Compare two print quotes
 
-In **Inbox**, switch from [List](./release/previews/inbox.png) to [People](./release/previews/chats.png) and open **Claude**. You’ll see six messages across three addresses, including your replies and an unrelated developer invitation.
+Switch to **简体中文** in **Settings → Language**. At the bottom of **今天** (Today), choose **体验 AI 操作 → 试用按需工具** and open **这批画册怎么印更划算？**
 
-Select **Invoice details** to open [Topics](./release/previews/topics.png). Only the four messages about the name change remain. In the last one, support confirms that future invoices will use **Harbor Studio** automatically.
-
-### When does offset printing cost less?
-
-This example is available in Simplified Chinese. In **Settings → Language**, choose **简体中文**. At the bottom of **今天** (Today), select **体验 AI 操作**, then **试用按需工具**. Open **这批画册怎么印更划算？**
-
-At **80 copies**, offset printing saves ¥240. Drag the slider to **60** and both quotes come to ¥1,680. The reply button now offers to ask how the two printing methods differ.
+At **80 copies**, offset printing saves ¥240. Move the slider to **60** and both quotes come to ¥1,680. The suggested reply changes from asking for an offset quote to asking how the two methods differ.
 
 <p align="center">
-  <img src="./release/previews/print-80.png" width="48%" alt="At 80 copies, offset printing costs ¥2,000 and digital printing costs ¥2,240.">
-  <img src="./release/previews/print-60.png" width="48%" alt="At 60 copies, both quotes are ¥1,680. The reply button offers to ask about the difference in quality.">
+  <img src="./release/previews/print-80.png" width="48%" alt="At 80 copies, offset costs ¥2,000 and digital costs ¥2,240.">
+  <img src="./release/previews/print-60.png" width="48%" alt="At 60 copies, both cost ¥1,680. The reply button asks about the difference.">
 </p>
 
-The example runs locally without an AI connection. For your own mail, choose [**Design an action**](./docs/ai-actions.md#request-a-custom-tool) and tell the AI what you want to compare.
+This example runs locally. On your own mail, [Design an action](./docs/ai-actions.md#request-a-custom-tool) lets you ask AI for a comparison, calculator, or checklist you can review alongside the email.
 
-## Privacy and Sync
+## Use your own inbox
 
-- **Mailbox access.** The Windows app uses read-only IMAP access and sends via SMTP. Read status, stars, archiving, and drafts stay on this device. [Local storage](./docs/guide.md#local-data)
-- **AI is off by default.** In **Settings → AI actions**, connect a ChatGPT plan or OpenAI API key with GPT-6.3 Astra access. Once connected, Tudo Mail automatically sends the subject and excerpts of eligible new messages to OpenAI. Detected sign-in and pickup codes stay local. [What gets shared?](./docs/ai-actions.md#what-leaves-your-device)
+1. **Install on Windows x64.** Choose the installer or portable ZIP from the [preview release](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both are unsigned. [Verify the SHA-256 checksum](./docs/guide.md#get-started). For the ZIP, extract the whole folder and open `Tudo Mail.exe`.
+2. **Connect an account.** Choose **Add account**, enter your address and app password or authorization code, then select **Connect account**. Your provider must allow password-based IMAP and SMTP over TLS. OAuth-only mailboxes are unsupported. You can also [import mail](./docs/guide.md#import-mail) with `Ctrl+O`.
+3. **Bring accounts together.** Add another mailbox in **Settings → Mail accounts**. Each starts with its 50 newest messages. Filter by account, [set up a sending address](./docs/guide.md#your-own-domain), or load older mail. Replies default to the receiving address.
 
-## Preview features
+**Upgrading from an earlier build?** The project switched to `0.x` during development. The linked preview is newer than the old `1.x` builds. Quit the old app first. Extracting the ZIP to a separate folder keeps the previous installation intact. Both builds share the same local mail profile.
 
-The Windows preview includes the following features. Tudo Mail now uses `0.x` version numbers during development. This preview follows the earlier `1.x` builds.
+## Working with mail
 
-**Original formatting.** Read originals and translations with the same headings, tables, buttons, and inline images. On Windows, choose **Show images** for one message or opt in under **Settings → Mail → Automatically show external images**. Direct image requests can reveal your IP address and when you opened a message. Open an older synced message to retrieve its layout, or reimport the original `.eml` file to restore formatting.
+| Task | How it works |
+| --- | --- |
+| Copy a sign-in code | Click the Windows notification to copy a new code without showing the digits in the alert. Keep Tudo Mail open or minimized. |
+| Read a formatted email | Resize the reading pane. Tables, buttons and embedded images stay in place when you switch between the original and translation. A plain-text view is also available. |
+| Follow up on a request | Before sending, choose [Remind me if no reply](./docs/guide.md#codes-and-follow-ups) for 1, 3 or 7 days. A matching reply cancels the reminder. Tudo Mail never sends a follow-up on its own. |
+| Find an exchange | In People, rename a contact, change a picture, or merge and separate addresses. Use `Ctrl+K` to search by attachment name. |
+| Catch up on newsletters | [Briefing](./release/previews/briefing.png) groups updates by publication. Open a highlight to read the issue or [manage subscriptions](./docs/guide.md#briefing) in batches. |
 
-**Two-way translation.** In **Settings → Two-way translation**, set your reading language to English and your reply language to **Match incoming message**. Read a Japanese email in English, write back in English, then select **Preview translation** to check the Japanese reply. **Show original** brings back the incoming message.
+## Privacy and sync
 
-Translation is off by default. Translating real mail requires an AI connection. OpenAI may receive message text and, when you pause typing, your reply draft. Usage counts toward your ChatGPT plan or is billed through the OpenAI API.
+- **Mail.** Windows reads mail over IMAP and sends via SMTP. Read status, stars, archiving and drafts stay on this device. External images are off by default. Loading one may reveal your IP address and when you read a message. [Storage and sync](./docs/guide.md#local-data)
+- **AI actions.** Off by default. Connect a ChatGPT plan or OpenAI API key with GPT-6.3 Astra access. Once connected, Tudo Mail sends the subject and excerpts of eligible new messages to OpenAI. Recognized sign-in and pickup codes stay local. [What gets shared](./docs/ai-actions.md#what-leaves-your-device)
+- **Translation.** Off by default. When enabled for real mail, OpenAI may receive new, recent and opened messages, plus reply drafts when you pause typing. You can also translate [one older message or a batch across accounts](./docs/ai-actions.md#older-mail). ChatGPT plan usage or API charges apply.
 
-<details>
-<summary><b>How do I translate older mail?</b></summary>
+## Build from source
 
-- **One message.** With automatic translation off or **Keep original** selected, open a message and choose **Translate to**. Use **Translate again** in the message menu for a fresh translation. You can reply to older mail with **Match incoming message** without translating the original first.
-- **All accounts.** Enable two-way translation, pick a reading language, and choose **Translate older mail**. This sends eligible local messages from every account to OpenAI, including archived and sent mail. It skips Trash, drafts, detected sensitive mail, and messages already translated into that language. Closing Settings keeps the batch running. You can pause and resume it there.
-
-</details>
-
-## Build from Source
-
-With Node.js 24 and npm installed, run these commands from the repository root.
+Use Node.js 24 and npm. Run these commands from the repository root.
 
 ```sh
 npm ci
 npm run desktop
 ```
 
+The overview screenshots and offline demo follow `main`. A grouped conversation now shows the group picture with a smaller badge for the individual sender. This change is in the source code and offline demo only.
+
 [Build and test](./docs/development.md) · [User guide](./docs/guide.md) · [Keyboard shortcuts](./docs/guide.md#keyboard-shortcuts) · [User stories](./docs/user-stories.md)
 
-## License
-
-Tudo Mail is available under the [MIT License](./LICENSE). [Third-party code and assets](./docs/development.md#credits) retain their respective licenses.
+Tudo Mail is available under the [MIT License](./LICENSE). [Third-party code and assets](./docs/development.md#credits) retain their own licenses.
