@@ -6,7 +6,7 @@ import { sections, kinds, folderItems, matchMail, matchingFile, searchMail, getP
 import { expiredCode, versions } from './versions.ts'
 import type { Draft, Letter, Kind, Section } from './model.ts'
 import { view, go, openLetter, updateLetters, useDemo, useInbox, useView, dropDraft, saveDraft, show, move, restore, dismiss, removeForever, finish } from './store.ts'
-import { Avatar, Button, Empty, IconButton, Options, Sheet } from './ui.tsx'
+import { Button, Empty, IconButton, Options, Sheet } from './ui.tsx'
 import type { Choice } from './ui.tsx'
 import { StarButton, ActionButtons } from './actions.tsx'
 import { ActionTools } from './actionTools.tsx'
@@ -27,6 +27,7 @@ import { matchesFilter } from './inboxView.ts'
 import { InboxTools, InboxHeading, InboxModes, useMailScope, type MailScope } from './inboxModes.tsx'
 import { LayersIcon, MessagesSquare, Sparkles } from './icons.ts'
 import { MailboxFilter,MailboxLabel } from './mailboxLabel.tsx'
+import { mailIdentity } from './profiles/MailIdentity.tsx'
 import { deliveredTo } from './identities.ts'
 import { FollowUpStatus,SentReminder } from './followUpControls.tsx'
 import { MobileTop, compose } from './sidebar.tsx'
@@ -73,13 +74,13 @@ function LetterLine({l,selected,query,updated}:{l:Letter,selected?:string,query:
   const inactive=updated||expiredCode(l,now)||l.invitation?.cancelled
   const phase=getPhase(l,now)
   const sent=l.folder==='sent'||l.previous==='sent'
-  const person=sent?tr('To {0}',l.to||l.cc||l.bcc||''):l.from
+  const person=mailIdentity(useInbox(),l,39,{recipient:sent})
   const summary=plainPreview(summaryOf(display))
   return <li ref={ref} className={clsx('mail-row',!l.read&&'unread')}>
     <button className="mail-hit" onClick={()=>openLetter(l,file?.index)}>
-      <Avatar l={sent?{from:l.to||l.cc||l.bcc||tr('Me'),address:parties(l)[0]}:l} size={39}/>
+      {person.avatar}
       <span className="row-body">
-        <span className="row-author"><b>{person}</b>
+        <span className="row-author"><b>{person.name}</b>
           <MailboxLabel mail={l} selected={selected}/>
           {sent&&<FollowUpStatus l={l}/>}
           {inactive?<em className="mail-kind complete">{tr(updated?'Superseded':l.invitation?.cancelled?'Cancelled':'Expired')}</em>:l.kind!=='read'&&<em className={'mail-kind '+(phase==='done'?'complete':l.kind)}>
@@ -194,7 +195,9 @@ function PreviousReply({reply,now}:{reply:Letter,now:number}){
 }
 
 export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fileIndex?:number,embedded?:boolean}){
-  const {letters,drafts,contacts}=useInbox()
+  const inbox=useInbox()
+  const {letters,drafts,contacts}=inbox
+  const sender=mailIdentity(inbox,l,43,{full:true})
   const {display,control,original:showOriginal,translated,again,bodyView}=useReadingView(l)
   const active=useView(s=>s.section==='all'&&s.inboxMode==='topics'?s.chat:undefined)
   const {byLetter}=chatIndex(letters,contacts)
@@ -273,7 +276,9 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
     <section className="sheet-scroll">
       <h2 tabIndex={-1} className="mail-title" dir="auto">{display.subject}</h2>
       <div className="reader-from">
-        <Avatar l={l} size={43}/><div><b>{l.from}</b><span>{l.address}</span>
+        {sender.avatar}<div>
+          <b>{sender.name}</b>
+          <span>{l.address}</span>
           {l.folder!=='trash'&&!!parties(l).length&&<button className="reader-chat" data-kubai-trigger="" onClick={()=>openChat(l,!!discussion)}><MessagesSquare size={15} trigger="parent"/>
             {discussion?tr('View discussion')+' · '+qty(discussion.letters.length,'message'):tr('Open chat')}</button>}</div>
         <time>{dateLabel(l.time)} {clock(l.time)}</time>
@@ -331,7 +336,7 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
 }
 
 export function Lookup({initial='',index=0}:{initial?:string,index?:number}){
-  const {letters}=useInbox()
+  const inbox=useInbox()
   const [input,setInput]=useState(initial)
   const [pick,setPick]=useState(index)
   const drill=({letter,file}:ReturnType<typeof searchMail>[number])=>{
@@ -340,7 +345,7 @@ export function Lookup({initial='',index=0}:{initial?:string,index?:number}){
   }
   const now=useView(s=>s.now)
   const list=useRef<HTMLDivElement>(null)
-  const results=searchMail(letters,input)
+  const results=searchMail(inbox.letters,input)
   useEffect(()=>{list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'})},[pick])
   return <Sheet title={tr('Search mail')} kind="spotlight" autofocus>
     <label className="spot-input"><Search size={21} strokeWidth={1.7}/><input autoComplete="off" data-focus="" role="combobox" aria-label={tr('Search term')} aria-controls="search-list" aria-autocomplete="list" aria-expanded="true" aria-activedescendant={results[pick]?'pick-'+pick:undefined}
@@ -352,12 +357,16 @@ export function Lookup({initial='',index=0}:{initial?:string,index?:number}){
     </label>
     <div aria-live="polite" className="lookup-meta">{input?qty(results.length,'result')+(results.length===80?' '+tr('(first 80 shown)'):''):tr('Recent messages')}</div>
     <div className="lookup-results" ref={list} role="listbox" id="search-list" aria-label={tr('Matching messages')}>
-      {results.map(({letter:l,file},i)=><button key={l.id} role="option" aria-selected={i===pick} id={'pick-'+i} tabIndex={-1}
-        onPointerMove={()=>{if(i!==pick)setPick(i)}} onClick={()=>drill(results[i])}>
-        <Avatar l={l} size={32}/><span><b>{file?<><Paperclip size={14}/> {file.name}</>:<ReadSubject l={l}/>}</b><small>{l.from} · {timeLabel(l.time,now)}{file&&<> · <ReadSubject l={l}/></>}</small></span>
-        <MailboxLabel mail={l}/>
-        {i===pick&&<CornerDownLeft size={17}/>}
-      </button>)}
+      {results.map(({letter:l,file},i)=>{
+        const sender=mailIdentity(inbox,l,32)
+        return <button key={l.id} role="option" aria-selected={i===pick} id={'pick-'+i} tabIndex={-1}
+          onPointerMove={()=>{if(i!==pick)setPick(i)}} onClick={()=>drill(results[i])}>
+          {sender.avatar}<span><b>{file?<><Paperclip size={14}/> {file.name}</>:<ReadSubject l={l}/>}</b>
+            <small>{sender.name} · {timeLabel(l.time,now)}{file&&<> · <ReadSubject l={l}/></>}</small></span>
+          <MailboxLabel mail={l}/>
+          {i===pick&&<CornerDownLeft size={17}/>}
+        </button>
+      })}
       {!results.length&&<Empty title={tr('No messages found')} icon={<FindIcon size={44} color="#6286b8"/>} text={tr('Try a name, an email address or a shorter keyword.')}/>}
     </div>
     <footer className="lookup-foot"><kbd><ArrowUp size={12}/><ArrowDown size={12}/></kbd>{tr('Select')}<kbd>Enter</kbd>{tr('Open')}<kbd>Esc</kbd>{tr('Close')}</footer>

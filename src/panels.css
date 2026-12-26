@@ -73,15 +73,15 @@
 }
 .ticket:before{content:"";position:absolute;height:168px;width:168px;top:-14px;right:-28px;z-index:-1;background:url('./assets/claude.svg') center/contain no-repeat;opacity:.105;transform:rotate(-14deg)}
 .ticket-top{display:flex;gap:10px;align-items:center}
-.ticket-top .avatar{background:white}
+.ticket-top>.avatar{background:white}
 .ticket-top b{font-size:17px;letter-spacing:-.025em;font-weight:650}
-.ticket-top span{font-size:12px;color:#945239;padding-left:10px;border-left:1px solid #e4c3ae}
+.ticket-top>span:last-child{font-size:12px;color:#945239;padding-left:10px;border-left:1px solid #e4c3ae}
 .ticket-amount{margin:14px 0 12px;font-size:14px;font-weight:560}
 .ticket-amount strong{font-size:35px;letter-spacing:-.05em;font-weight:650;margin-right:5px}
 .ticket-terms{display:flex;align-items:center;gap:5px;color:#7f4b35;font-size:12.5px}
 .ticket-terms svg:nth-of-type(2){margin-left:12px}
 [data-theme=dark] .ticket{background:linear-gradient(118deg,#382e30,#432f2a);border-color:#63463c;color:#f9ddce}
-[data-theme=dark] .ticket-top span,[data-theme=dark] .ticket-terms{color:#f3bfaa}
+[data-theme=dark] .ticket-top>span:last-child,[data-theme=dark] .ticket-terms{color:#f3bfaa}
 .terms{display:grid;gap:14px;margin:20px 4px;font-size:13.5px}
 .terms>div{display:flex;justify-content:space-between}
 .terms dt{color:var(--dim)}.terms dd{margin:0;color:var(--text);font-weight:550}

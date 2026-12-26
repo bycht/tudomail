@@ -20,6 +20,7 @@ import { InboxTools, InboxHeading, useMailScope, type MailScope } from './inboxM
 import { InboxLine } from './inboxList.tsx'
 import { ReadTopic, ReadExcerpt, useReadingView } from './readTranslation.tsx'
 import { MemberPortrait, Portrait } from './profiles/Portrait.tsx'
+import { mailIdentity } from './profiles/MailIdentity.tsx'
 
 const chatName=(g:Chat)=>g.name||tr('(No subject)')
 const participants=(topic:Topic)=>topic.people.map(p=>p.name).join(' · ')
@@ -63,11 +64,15 @@ function Turn({letter:l,previous,reply,active,group,index,originals,self}:{
   const role=address.toLowerCase().split(/[+@]/,1)[0]
   const person=sent?undefined:isTopic(group)?index.contacts.get(l.id)?.[0]:group
   const member=person&&memberForLetter(person,l)
+  const inbox=useInbox()
+  const sender=isTopic(group)&&group.people.length>1&&!continued?mailIdentity(inbox,l,34,{recipient:sent}):undefined
   const manage=()=>person&&member&&show({type:'contact',id:person.key,memberId:member.id})
   const direct=group.addresses.length===1&&address.trim().toLowerCase()===group.addresses[0]&&(!person||person.members.length===1)
   const recipient=sent?recipientNames(l,index):''
   const name=member?.profile.name||(sent?tr('To {0}',recipient):role==='support'?tr('Customer support'):role==='billing'?tr('Billing'):
     role==='security'?tr('Account security'):l.from&&l.from!==l.address&&l.from!==group.name?l.from:address)
+  const caption=sender?.grouped?sender.name:name
+  const senderLabel=(sender?.grouped?sender.label:name)+' · '+address
   const disclose=sent?recipient!==address:name!==address
   const stamp=formatTime(l.time,{year:'numeric',month:'short',day:'numeric',weekday:'short'})
   const preview=plainPreview(brief?summaryOf(display):body||display.text||tr(l.bodyHtml?'Image':'(No text)'))
@@ -80,14 +85,14 @@ function Turn({letter:l,previous,reply,active,group,index,originals,self}:{
     <article ref={ref} className={'turn'+(self?' self-mail':sent?' mine':'')+(continued?' continued':'')} data-letter={l.id} data-highlight={active} data-translated={translated||undefined} aria-label={address}>
       {!sent&&!self&&(continued?<span className="turn-indent"/>:member?
         <button type="button" className="turn-photo" title={address} aria-label={tr('Sender details for {0}',address)} onClick={manage}>
-          <MemberPortrait member={member} size={34} letter={l}/>
+          {sender?.grouped?sender.avatar:<MemberPortrait member={member} size={34} letter={l}/>}
         </button>:<Avatar l={l} size={34}/>)}
       <div className="turn-body">
         {!self&&<div className="turn-caption">
           {!continued&&<>
             {(!direct||member?.profile.name)&&(member?<button type="button" className="turn-sender" title={address}
-              aria-label={name+' · '+address} onClick={manage}>{name}</button>:disclose?<button type="button" className="turn-sender" title={address} aria-expanded={expanded} aria-label={name+' · '+address}
-                onClick={()=>toggle(!expanded)}>{expanded?address:name}</button>:<span title={address}>{name}</span>)}
+              aria-label={senderLabel} onClick={manage}>{caption}</button>:disclose?<button type="button" className="turn-sender" title={address} aria-expanded={expanded} aria-label={senderLabel}
+                onClick={()=>toggle(!expanded)}>{expanded?address:caption}</button>:<span title={address}>{caption}</span>)}
             <MailboxLabel mail={l}/>
           </>}
           <time title={address}>{clock(l.time)}</time>

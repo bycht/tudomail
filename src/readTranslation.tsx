@@ -7,6 +7,7 @@ import {show,useData} from './store.ts'
 import {languageLabel,readingPlan,sensitiveLetter} from './translationCore.ts'
 import {translateOne,translationConnected,useTranslatedLetter} from './translation.ts'
 import {plainPreview} from './plainLinks.ts'
+import {IssueSender} from './profiles/MailIdentity.tsx'
 import {bodyDictionary} from './bodyTranslation.ts'
 import './readTranslation.css'
 
@@ -111,7 +112,7 @@ export function ReadExcerpt({l,reply=false,originals=false}:{l:Letter,reply?:boo
   return <span ref={ref}>{reply?plainPreview(latestText(display.text)).slice(0,100)||display.subject:plainPreview(summaryOf(display))}</span>
 }
 
-export function IssuePreview({l}:{l:Letter}){
+export function IssuePreview({l,showSender}:{l:Letter,showSender:boolean}){
   const {letter,ref}=useTranslatedLetter(l)
-  return <div ref={ref}><b>{letter.subject}</b><p>{plainPreview(summaryOf(letter))}</p></div>
+  return <div ref={ref}>{showSender&&<IssueSender mail={l}/>}<b>{letter.subject}</b><p>{plainPreview(summaryOf(letter))}</p></div>
 }

@@ -5,7 +5,8 @@ import {openLetter,show,updateLetters,useInbox,useView,useDemo} from './store.ts
 import {useMail} from './sync.ts'
 import {ownerOf} from './identities.ts'
 import {MailboxLabel} from './mailboxLabel.tsx'
-import {Button,Avatar,Options,IconButton} from './ui.tsx'
+import {mailIdentity} from './profiles/MailIdentity.tsx'
+import {Button,Options,IconButton} from './ui.tsx'
 import {Clock,Check,ChevronRight,Reply} from './icons.ts'
 
 const labels={1:'In 1 day',3:'In 3 days',7:'In 7 days'} as const
@@ -79,12 +80,12 @@ export function SentReminder({l}:{l:Letter}){
 
 export function FollowUpCard({l,subject=l.subject}:{l:Letter,subject?:string}){
   const now=useView(s=>s.now)
-  const address=l.to||l.cc||l.bcc||''
+  const recipient=mailIdentity(useInbox(),l,42,{recipient:true})
   return <>
     <button className="card-hit" aria-label={tr('View sent message')+' · '+subject} onClick={()=>openLetter(l)}/>
-    <Avatar l={{from:address,address}} size={42}/>
+    {recipient.avatar}
     <div className="card-content">
-      <div className="meta"><b>{tr('To {0}',address)}</b><MailboxLabel mail={l}/><time>{timeLabel(l.time,now)}</time></div>
+      <div className="meta"><b>{recipient.name}</b><MailboxLabel mail={l}/><time>{timeLabel(l.time,now)}</time></div>
       <h2>{subject}</h2>
       <FollowUpTime l={l}/>
       <div className="card-footer">

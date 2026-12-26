@@ -32,12 +32,16 @@
 .inbox-entry[data-unread=true] .inbox-hit:before{
   content:"";position:absolute;top:30px;left:5px;width:6px;height:6px;background:var(--blue);border-radius:50%;
 }
-.inbox-hit>.avatar{margin-top:2px}
+.inbox-hit>:is(.avatar,.mail-portrait){margin-top:2px}
 .inbox-copy{display:grid;gap:3px;min-width:0;flex:1;text-align:left}
 .inbox-sender,.inbox-subject{display:flex;align-items:center;gap:6px;min-width:0}
 .inbox-sender b,.inbox-subject b,.inbox-snippet{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
 .inbox-sender b{color:var(--text);font-size:13px;font-weight:530;line-height:1.45}
 .inbox-sender .mailbox-badge{max-width:30%}
+.inbox-sender:has(.mail-names):has(.mailbox-badge){display:grid;grid-template-columns:minmax(0,1fr) auto auto;row-gap:2px}
+.inbox-sender:has(.mail-names):has(.mailbox-badge) b{grid-column:1/-1}
+.inbox-sender:has(.mail-names) .mailbox-badge{max-width:100%}
+.inbox-sender:has(.mail-names) time{grid-column:3}
 .inbox-sender .saved-star{color:#efb036;flex:none}
 .inbox-sender time{margin-left:auto;font-size:11.5px;color:var(--dim);line-height:1.45}
 .inbox-subject b{font-size:14px;line-height:1.45;color:var(--ink);font-weight:560}

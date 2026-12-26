@@ -3,43 +3,45 @@ import { briefings, summaryOf } from './brief.ts'
 import { qty, tr } from './i18n.ts'
 import { inBriefing, matchMail, timeLabel, type Letter } from './model.ts'
 import { openLetter, show, updateLetters, useInbox, useView } from './store.ts'
-import { Avatar, Button, Empty, IconButton } from './ui.tsx'
+import { Button, Empty, IconButton } from './ui.tsx'
 import { CheckCheck, ChevronRight, LayersIcon, Search, X } from './icons.ts'
 import { MailboxLabel } from './mailboxLabel.tsx'
+import { mailIdentity, IssueSender } from './profiles/MailIdentity.tsx'
 import { MobileTop } from './sidebar.tsx'
 import { useTranslatedLetter } from './translation.ts'
 import { ReadExcerpt } from './readTranslation.tsx'
 
 type Group=ReturnType<typeof briefings>[number]
 
-function Issue({letter:l}:{letter:Letter}){
+function Issue({letter:l,showSender}:{letter:Letter,showSender:boolean}){
   const now=useView(s=>s.now)
   const {letter,ref}=useTranslatedLetter(l)
   const summary=summaryOf(letter)
   const label=tr('Read {0}',letter.subject)
   return <button type="button" ref={ref} className="issue" aria-label={l.read?label:tr('Unread')+' · '+label} onClick={()=>openLetter(l)}>
-    <span><b>{summary}</b>{summary!==letter.subject&&<small>{letter.subject}</small>}</span>
+    <span><b>{showSender&&<IssueSender mail={l}/>}{summary}</b>{summary!==letter.subject&&<small>{letter.subject}</small>}</span>
     <time>{!l.read&&<i className="issue-unread"/>}{timeLabel(l.time,now)}</time><ChevronRight size={15}/>
   </button>
 }
 
 function Publication({group}:{group:Group}){
   const {latest,messages,unread,highlights}=group
+  const sender=mailIdentity(useInbox(),latest,35,{batch:messages})
   const earlier=highlights[1]&&messages.slice(1,5).find(l=>summaryOf(l)===highlights[1])
   const [limit,more]=useState(4)
   return <article className="publication">
     <header>
-      <Avatar l={latest} size={35}/>
-      <div><h2>{latest.from}<MailboxLabel mail={latest}/></h2>
+      {sender.avatar}
+      <div><h2>{sender.name}<MailboxLabel mail={latest}/></h2>
         <small>{latest.listId||latest.address}</small></div>
       {unread>0&&<i aria-label={tr('{0} unread',unread)}>{tr('{0} unread',unread)}</i>}
     </header>
-    <Issue letter={latest}/>
+    <Issue letter={latest} showSender={!sender.grouped}/>
     {messages.length>1&&<details>
       <summary><span>{unread>Number(!latest.read)&&<i className="issue-unread"/>}{tr('Earlier issues')} · {messages.length-1}</span>
         {earlier&&<small><ReadExcerpt l={earlier}/></small>}
       </summary>
-      {messages.slice(1,limit).map(l=><Issue key={l.id} letter={l}/>)}
+      {messages.slice(1,limit).map(l=><Issue key={l.id} letter={l} showSender={!sender.grouped}/>)}
       {messages.length>limit&&<Button tone="quiet" onClick={()=>more(limit+20)}>{tr('Load more')}</Button>}
     </details>}
   </article>

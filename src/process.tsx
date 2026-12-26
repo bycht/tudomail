@@ -3,10 +3,11 @@ import { demoAddress } from './seed.ts'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import clsx from 'clsx'
-import { Avatar, Button, CopyButton, Sheet, SelectBox } from './ui.tsx'
+import { Button, CopyButton, Sheet, SelectBox } from './ui.tsx'
 import { useDemo, useInbox, useView, dismiss, finishOverlay, updateLetters, openLetter, finish } from './store.ts'
 import { dateLabel, day, safeUrl, complete, uniqueSources, sourceKey, getPhase } from './model.ts'
 import { LocalSubscriptions } from './subscriptions.tsx'
+import { mailIdentity } from './profiles/MailIdentity.tsx'
 import { IssuePreview, useReadingView } from './readTranslation.tsx'
 import { plainPreview } from './plainLinks.ts'
 import type { Letter } from './model.ts'
@@ -51,6 +52,7 @@ export function Application({letter:l}:{letter:Letter}) {
   const [success,setSuccess]=useState(false)
   const link=safeUrl(l.link)
   const credit=l.stamp==='claude'
+  const sender=mailIdentity(useInbox(),l,success?32:credit?38:40)
   function send(){
     if (!demo) return
     run(()=>{
@@ -64,13 +66,13 @@ export function Application({letter:l}:{letter:Letter}) {
         <Success color="#1fb07d" size={62} trigger="none"/>
         <h2>{tr('Application submitted')}</h2>
         <p>{tr('Pending review in your demo inbox. No request left this device.')}</p>
-        <div className="receipt-line"><Avatar l={l} size={32}/><span>{credit?tr('Claude API credits'):l.from+' · '+display.subject}</span>{credit&&<b>$50</b>}</div>
+        <div className="receipt-line">{sender.avatar}<span>{sender.grouped?sender.name:credit?tr('Claude API credits'):l.from+' · '+display.subject}</span>{credit&&<b>$50</b>}</div>
       </div>:demo?<>
         {credit?<div className="ticket">
-          <div className="ticket-top"><Avatar l={l} size={38}/><b>Claude API</b><span>{tr('Developer trial')}</span></div>
+          <div className="ticket-top">{sender.avatar}<b>{sender.grouped?sender.name:'Claude API'}</b><span>{tr('Developer trial')}</span></div>
           <div className="ticket-amount"><strong>$50</strong> {tr('in trial credits')}</div>
           <div className="ticket-terms"><Check size={15}/>{tr('No card required')}<Check size={15}/>{tr('30 days from approval')}</div>
-        </div>:<div className="source-line"><Avatar l={l}/><div><b>{l.from} · {display.subject}</b><p>{plainPreview(display.text)}</p>{control}</div></div>}
+        </div>:<div className="source-line">{sender.avatar}<div><b>{sender.name} · {display.subject}</b><p>{plainPreview(display.text)}</p>{control}</div></div>}
         <dl className="terms">
           <div><dt>{tr('Account')}</dt><dd>{demoAddress}</dd></div>
           {credit?<><div><dt>{tr('Apply by')}</dt><dd>{dateLabel(l.time+7*day)}</dd></div>
@@ -78,7 +80,7 @@ export function Application({letter:l}:{letter:Letter}) {
         </dl>
         <div className="hint-row"><Info size={17}/>{tr('This demo stays on your device. No information goes to {0}.',l.from)}</div>
       </>:<>
-        <div className="source-line"><Avatar l={l}/><div><b>{l.from}</b><p>{l.address}</p></div></div>
+        <div className="source-line">{sender.avatar}<div><b>{sender.name}</b><p>{l.address}</p></div></div>
         <h2>{display.subject}</h2>
         {control}
         <p className="local-excerpt">{plainPreview(display.text).slice(0,420)}</p>
@@ -101,6 +103,7 @@ export function Subscriptions({ids}:{ids:string[]}){
 }
 
 function DemoSubscriptions({ids,list}:{ids:string[],list:Letter[]}){
+  const inbox=useInbox()
   const sources=uniqueSources(list)
   const now=useView(s=>s.now)
   const {busy,run}=useDelay()
@@ -151,6 +154,7 @@ function DemoSubscriptions({ids,list}:{ids:string[],list:Letter[]}){
         {ordered.map(l=>{
           const key=sourceKey(l)
           const group=list.filter(m=>sourceKey(m)===key)
+          const sender=mailIdentity(inbox,l,31,{batch:group})
           const checking=!review&&!handled
           const isManual=handled&&l.result==='Confirmation needed'
           const opened=reading===key
@@ -158,8 +162,8 @@ function DemoSubscriptions({ids,list}:{ids:string[],list:Letter[]}){
             <div className="sub-line">
               <button role={checking?'checkbox':undefined} aria-checked={checking?selected.has(key):undefined} disabled={busy}
                 onClick={()=>checking?toggle(key):setReading(opened?undefined:key)}>
-                {checking&&<SelectBox active={selected.has(key)}/>}<Avatar l={l} size={31}/>
-                <span><b>{l.from}</b><small>{l.listId || l.address || l.subject}</small></span>
+                {checking&&<SelectBox active={selected.has(key)}/>}{sender.avatar}
+                <span><b>{sender.name}</b><small>{l.listId || l.address || l.subject}</small></span>
               </button>
               {handled?isManual?<Button tone="soft" onClick={()=>setConfirming(key)}>{tr('Confirm')}</Button>:
                 <span className={clsx('sub-status',l.result==='Unsubscribed'&&'cancelled')}>{l.result==='Unsubscribed'&&<Check size={14}/>}{l.result&&tr(l.result)}</span>:
@@ -169,7 +173,7 @@ function DemoSubscriptions({ids,list}:{ids:string[],list:Letter[]}){
               <Button tone="line" onClick={()=>setConfirming(undefined)}>{tr('Later')}</Button>
               <Button tone="main" onClick={()=>manualDone(l)}>{tr('Confirm unsubscribe')}</Button></div>}
             {opened&&<div className="peek">
-              {group.map(m=><IssuePreview key={m.id} l={m}/>)}
+              {group.map(m=><IssuePreview key={m.id} l={m} showSender={!sender.grouped}/>)}
             </div>}
           </div>
         })}

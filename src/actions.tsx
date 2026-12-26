@@ -11,7 +11,7 @@ import { replyChoices } from './prepared.ts'
 import { openChat, go, useAI } from './store.ts'
 import type { Letter, Task } from './model.ts'
 import { useData, useDemo, useInbox, useView, openLetter, finish, move, restore, show, updateLetters, saveDraft, view, dismiss } from './store.ts'
-import { Avatar, Button, CopyButton, IconButton, Options } from './ui.tsx'
+import { Button, CopyButton, IconButton, Options } from './ui.tsx'
 import type { Choice } from './ui.tsx'
 import { ReplyFields } from './cardParts.tsx'
 import { ActionTools } from './actionTools.tsx'
@@ -21,6 +21,7 @@ import { InlineReply } from './compose.tsx'
 import { waiting } from './followUp.ts'
 import { FollowUpCard } from './followUpControls.tsx'
 import { MailboxLabel } from './mailboxLabel.tsx'
+import { mailIdentity } from './profiles/MailIdentity.tsx'
 import { Archive, CheckCheck, ChevronRight, CircleCheck, Clock, LayersIcon, MailOpen, MessagesSquare, More, Reply, RotateCcw, Star, Trash, Undo, Zap } from './icons.ts'
 
 export function StarButton({l}:{l:Letter}) {
@@ -166,7 +167,8 @@ function RemindButton({task}:{task:Task}){
 
 function BriefLine({l,onlyUnread}:{l:Letter,onlyUnread:boolean}){
   const {letter,ref}=useTranslatedLetter(l,'task')
-  return <button ref={ref} onClick={()=>openLetter(l)}><Avatar l={l} size={21}/><b>{l.from}</b><span>{onlyUnread&&letter.highlight||summaryOf(letter)}</span></button>
+  const sender=mailIdentity(useInbox(),l,21)
+  return <button ref={ref} onClick={()=>openLetter(l)}>{sender.avatar}<b>{sender.name}</b><span>{onlyUnread&&letter.highlight||summaryOf(letter)}</span></button>
 }
 
 function SubscriptionCard({task}:{task:Task}) {
@@ -175,12 +177,14 @@ function SubscriptionCard({task}:{task:Task}) {
   const onlyUnread=phase==='pending'&&!manual
   const recent=onlyUnread?sources.filter(l=>!l.read):sources
   const groups=briefings(recent)
+  const inbox=useInbox()
+  const sender=manual?mailIdentity(inbox,item,40,{batch:sources}):undefined
   const manage=()=>show({type:'subscriptions',ids:sources.map(m=>m.id)})
   return <>
       <button className="card-hit" tabIndex={-1} aria-hidden onClick={manual?manage:()=>go('digest')}/>
-    <span className="stack-mark"><LayersIcon size={35} color="#8360ee" trigger="none"/></span>
+    {sender?.grouped?sender.avatar:<span className="stack-mark"><LayersIcon size={35} color="#8360ee" trigger="none"/></span>}
     <div className="card-content">
-      <div className="meta"><b>{tr(manual?'Subscriptions':'Briefing')}</b><span className="meta-divider"/><span>{onlyUnread?qty(recent.length,'update'):qty(sources.length,'message')}</span>{phase==='later'&&<LaterLabel l={item}/>}</div>
+      <div className="meta"><b>{sender?.grouped?sender.name:tr(manual?'Subscriptions':'Briefing')}</b><span className="meta-divider"/><span>{onlyUnread?qty(recent.length,'update'):qty(sources.length,'message')}</span>{phase==='later'&&<LaterLabel l={item}/>}</div>
       {manual?<h2>{tr('Confirm {0}',qty(manual,'unsubscribe request'))}</h2>:
         <div className="brief-lines">{groups.slice(0,3).map(({key,latest})=>
           <BriefLine key={key} l={latest} onlyUnread={onlyUnread}/>)}</div>}
@@ -197,13 +201,18 @@ function DoneCard({task,display}:{task:Task,display:Letter}){
   const {item:l,sources}=task
   const demo=useDemo()
   const now=useView(s=>s.now)
-  const isGroup=l.kind==='newsletter'
+  const subscriptions=l.kind==='newsletter'
+  const sender=mailIdentity(useInbox(),l,40,{batch:subscriptions?sources:undefined})
+  const generic=subscriptions&&!sender.grouped
   return <>
-    <button className="card-hit" aria-label={isGroup?tr('View results'):tr('Open email from {0}',l.from)} onClick={()=>isGroup?show({type:'subscriptions',ids:sources.map(m=>m.id)}):openLetter(l)}/>
-    {isGroup?<span className="stack-mark"><LayersIcon size={33} color="#8360ee"/></span>:<Avatar l={l}/>}
+    <button className="card-hit" aria-label={subscriptions?tr('View results'):tr('Open email from {0}',sender.label)} onClick={()=>subscriptions?show({type:'subscriptions',ids:sources.map(m=>m.id)}):openLetter(l)}/>
+    {generic?<span className="stack-mark"><LayersIcon size={33} color="#8360ee"/></span>:sender.avatar}
     <div className="card-content">
-      <div className="meta"><b>{isGroup?tr('Subscriptions'):l.from}</b>{!isGroup&&<MailboxLabel mail={l}/>}<span className="meta-divider"/><span>{timeLabel(l.finished||l.time,now)}</span></div>
-      <h2>{isGroup?tr('Newsletter review'):l.kind==='otp'?l.subject:actionTitle(display)}</h2>
+      <div className="meta"><b>{generic?tr('Subscriptions'):sender.name}</b>
+        {!subscriptions&&<MailboxLabel mail={l}/>}
+        <span className="meta-divider"/><span>{timeLabel(l.finished||l.time,now)}</span>
+      </div>
+      <h2>{subscriptions?tr('Newsletter review'):l.kind==='otp'?l.subject:actionTitle(display)}</h2>
       <span className="result-badge"><CheckCheck size={15}/>{resultText(task,demo)}</span>
     </div>
     <div className="corner"><TaskMenu task={task}/></div>
@@ -213,15 +222,17 @@ function OtpCard({task}:{task:Task}) {
   const {item:l,phase}=task
   const now=useView(s=>s.now)
   const remaining=l.expires?Math.ceil((l.expires-now)/minute):null
-  const siblings=useInbox().letters.filter(m=>m.kind==='otp'&&!expiredCode(m,now)&&m.folder==='inbox'&&m.accountId===l.accountId&&(m.address||m.from)===(l.address||l.from)&&getPhase(m,now)===phase)
+  const inbox=useInbox()
+  const sender=mailIdentity(inbox,l,42)
+  const siblings=inbox.letters.filter(m=>m.kind==='otp'&&!expiredCode(m,now)&&m.folder==='inbox'&&m.accountId===l.accountId&&(m.address||m.from)===(l.address||l.from)&&getPhase(m,now)===phase)
   const latest=siblings.length>1&&siblings.reduce((a,b)=>b.time>a.time?b:a).id===l.id
   const exact=clock(l.time,true)
   const stamp=siblings.length>1 && new Date(l.time).toDateString()===new Date(now).toDateString()?exact:timeLabel(l.time,now)
   return <>
-    <button className="card-hit" aria-label={tr('Open code from {0}',l.from)} onClick={()=>openLetter(l)}/>
-    <Avatar l={l} size={42}/>
+    <button className="card-hit" aria-label={tr('Open code from {0}',sender.label)} onClick={()=>openLetter(l)}/>
+    {sender.avatar}
     <div className="card-content">
-      <h2>{l.from} <span>{tr('code')}</span></h2>
+      <h2>{sender.name} <span>{tr('code')}</span></h2>
       <div className="meta">{latest&&<span className="newest">{tr('Latest')}</span>}<time dateTime={new Date(l.time).toISOString()}>{stamp}</time>
         <MailboxLabel mail={l}/>
         {remaining!==null&&<><span className="meta-divider"/><span>{remaining>0?tr('{0} min left',remaining):tr('Expired')}</span></>}
@@ -242,14 +253,17 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
   const kind=l.kind
   const followUp=waiting(l)
   const compact=!followUp&&!done&&kind!=='otp'&&kind!=='newsletter'
+  const inbox=useInbox()
+  const sender=compact?mailIdentity(inbox,l,34):undefined
   const {letter:display,ref}=useTranslatedLetter(l,'task')
   const {title,text}=compact?todayCopy(display):{title:'',text:undefined}
   return <article ref={kind==='newsletter'||kind==='otp'?undefined:ref} className={clsx('action-card',done?'done':kind,compact&&'compact',editing&&'editing',focused&&'focused')} data-action={task.id}>
-    {followUp?<FollowUpCard l={l} subject={display.subject}/>:done?<DoneCard task={task} display={display}/>:kind==='otp'?<OtpCard task={task}/>:kind==='newsletter'?<SubscriptionCard task={task}/>:<>
-      {!editing&&<button className="card-hit" onClick={()=>openLetter(l)} aria-label={tr('View details')+' · '+title+' · '+l.from} title={l.from+' · '+tr('View email')}/>}
-      <Avatar l={l} size={34}/>
+    {followUp?<FollowUpCard l={l} subject={display.subject}/>:done?<DoneCard task={task} display={display}/>:kind==='otp'?<OtpCard task={task}/>:kind==='newsletter'?<SubscriptionCard task={task}/>:sender&&<>
+      {!editing&&<button className="card-hit" onClick={()=>openLetter(l)} aria-label={tr('View details')+' · '+title+' · '+sender.label} title={sender.label+' · '+tr('View email')}/>}
+      {sender.avatar}
       <div className="card-content">
         <div className="today-heading">
+          {sender.grouped&&sender.name}
           <h2>{title}</h2>
           <MailboxLabel mail={l}/>
           {phase==='later'&&<LaterLabel l={l}/>}

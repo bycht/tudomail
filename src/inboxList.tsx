@@ -5,8 +5,9 @@ import type {Letter} from './model.ts'
 import {Avatar,Options,type Choice} from './ui.tsx'
 import {RowMenu} from './mail.tsx'
 import {MailboxLabel} from './mailboxLabel.tsx'
+import {mailIdentity} from './profiles/MailIdentity.tsx'
 import {Archive,CheckCheck,Chats,Paperclip,Star,More,MailOpen} from './icons.ts'
-import {updateLetters,move,openLetter,useView,view} from './store.ts'
+import {updateLetters,move,openLetter,useInbox,useView,view} from './store.ts'
 import {summaryOf} from './brief.ts'
 import {useTranslatedLetter} from './translation.ts'
 import {ReadTopic} from './readTranslation.tsx'
@@ -26,7 +27,8 @@ export function InboxLine({row,letter,hit,active,account,query}:{row:InboxRow,le
   const now=useView(s=>s.now)
   const {discussion}=row
   const file=query?matchingFile(hit||letter,query):undefined
-  const name=discussion?.people.map(p=>p.name).join(language()==='en'?', ':'、')||letter.from
+  const sender=mailIdentity(useInbox(),letter,38)
+  const name=discussion?.people.map(p=>p.name).join(language()==='en'?', ':'、')||sender.name
   const {letter:display,ref}=useTranslatedLetter(hit||letter)
   const subject=discussion?.name||display.subject
   const summary=summaryOf(display)
@@ -39,9 +41,10 @@ export function InboxLine({row,letter,hit,active,account,query}:{row:InboxRow,le
   }
   return <div ref={file&&discussion?undefined:ref} className="inbox-entry" data-unread={row.unread>0}>
     <button type="button" className="mail-hit inbox-hit" aria-current={active?'true':undefined} onClick={choose}>
-      <Avatar l={letter} size={38}/>
+      {discussion&&discussion.people.length>1?<Avatar l={letter} size={38}/>:sender.avatar}
       <span className="inbox-copy">
-        <span className="inbox-sender"><b>{name}</b><MailboxLabel mail={letter} selected={account}/>
+        <span className="inbox-sender"><b>{name}</b>
+          <MailboxLabel mail={letter} selected={account}/>
           {star&&<Star className="saved-star" size={12} variant="fill"/>}
           <time>{timeLabel(row.members[0].time,now)}</time>
         </span>

@@ -1,3 +1,42 @@
+/* A grouped message keeps the conversation picture at its usual size. */
+.mail-portrait{position:relative;display:inline-flex;flex:none;pointer-events:none;isolation:isolate}
+.mail-portrait>.avatar,.member-portrait>.avatar{width:100%!important;height:100%!important}
+.member-portrait{
+  position:absolute;inset:auto -7% -6% auto;width:49%;height:49%;display:flex;
+  border-radius:50%;background:var(--paper);box-shadow:0 0 0 2px var(--paper)
+}
+.reader .member-portrait,.sub-line .member-portrait,.lookup-results .member-portrait{
+  background:var(--raised);box-shadow:0 0 0 2px var(--raised)
+}
+.mail-portrait:has(>.profile-stack){background:var(--soft);border-radius:50%;box-shadow:inset 0 0 0 1px var(--line)}
+.mail-portrait>.profile-stack{transform:translate(-6%,-6%) scale(.73);box-shadow:none}
+/* Keep the two group members side by side, clear of the sender at bottom right. */
+.mail-portrait>.profile-stack[data-count="2"]{transform:translateY(-9%) scale(.72)}
+.mail-portrait>.profile-stack[data-count="2"]>.avatar:first-child{inset:17% auto auto -10%}
+.mail-portrait>.profile-stack[data-count="2"]>.avatar:last-child{inset:17% -10% auto auto}
+.mail-names{
+  display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(0,auto);
+  align-items:baseline;gap:7px;min-width:0;max-width:100%;justify-content:start;
+  vertical-align:bottom;line-height:1.5;letter-spacing:0;color:var(--text)
+}
+.mail-names bdi{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.group-label{font-weight:630}
+.member-label{font-size:.92em;color:var(--dim);font-weight:450}
+.member-label::before{content:'·';margin-right:7px}
+.mail-names[data-full]{display:inline;white-space:normal}
+.mail-names[data-full] bdi{white-space:normal;overflow-wrap:anywhere;overflow:visible}
+.mail-names[data-full] .member-label{margin-left:7px}
+.issue-sender{display:flex;align-items:center;gap:9px;margin-bottom:6px;font-size:13px}
+.lookup-results .mail-names{max-width:75%}
+.today-heading>.mail-names{flex-basis:100%;font-size:13px}
+.meta b:has(.mail-names),.source-line>div:has(.mail-names){min-width:0;max-width:100%}
+@media(max-width:760px){
+  .mail-hit>.mail-portrait{width:34px!important;height:34px!important}
+}
+@media(max-width:590px){
+  .action-card>.mail-portrait{width:34px!important;height:34px!important;align-self:start}
+  .action-card.done .card-content .meta:has(.group-label){margin-right:32px;row-gap:3px}
+}
 /* Rotating through character art should never change the inbox row metrics. */
 .portrait-character{background-image:linear-gradient(#ffffff2b,transparent 75%)}
 .avatar.portrait-symbol>svg{width:88%;height:88%}

@@ -1,5 +1,5 @@
 import {conversations, parties, type ContactBook, type Conversation} from './contacts.ts'
-import type {Letter} from './model.ts'
+import {moveLetter, type Inbox, type Letter} from './model.ts'
 import {versions} from './versions.ts'
 import {validMessageId} from './threadHeaders.ts'
 import {selfMail} from './selfMail.ts'
@@ -31,9 +31,10 @@ function fallbackSubject(l:Letter){
   return name
 }
 
-function buildIndex(letters:Letter[],book?:ContactBook){
+// List rows and action cards need the same people as chat, without having
+// to build every discussion thread when opening Today.
+function buildContacts(letters:Letter[],book?:ContactBook){
   const self=selfMail(letters)
-  const {sentByTurn,turnId}=self
   const people=conversations(letters,book,self)
   const contacts=new Map<string,Conversation[]>()
   for(const person of people)for(const l of person.letters){
@@ -41,9 +42,39 @@ function buildIndex(letters:Letter[],book?:ContactBook){
     if(list)list.push(person)
     else contacts.set(l.id,[person])
   }
+  for(const [id,visible] of self.aliases){
+    const group=contacts.get(visible)
+    if(group)contacts.set(id,group)
+  }
+  return {self,people,contacts}
+}
+
+type ContactIndex={book?:ContactBook,index:ReturnType<typeof buildContacts>}
+const contactIndices=new WeakMap<Letter[],ContactIndex>()
+const trashIndices=new WeakMap<Letter[],ContactIndex>()
+function contactIndex(letters:Letter[],book?:ContactBook,trash=false){
+  const cache=trash?trashIndices:contactIndices
+  const cached=cache.get(letters)
+  if(cached&&cached.book===book)return cached.index
+  // Resolve trashed mail as it would appear after restoration, without
+  // introducing deleted participants into live conversations or counts.
+  const visible=trash?letters.map(l=>l.folder==='trash'?moveLetter(l,'restore'):l):letters
+  const index=buildContacts(visible,book)
+  cache.set(letters,{book,index})
+  return index
+}
+
+export function groupsForLetter(l:Letter,{letters,contacts}:Pick<Inbox,'letters'|'contacts'>){
+  const people=contactIndex(letters,contacts,l.folder==='trash').contacts.get(l.id)
+  return people?.filter(group=>group.manual||group.members.length>1)??[]
+}
+
+function buildIndex(letters:Letter[],book?:ContactBook){
+  const {self,people,contacts}=contactIndex(letters,book)
+  const {sentByTurn,turnId}=self
   // A sent message with several recipients is visible under each person,
   // but is a single turn in the discussion.
-  const ordered=letters.filter(l=>l.folder!=='trash'&&contacts.has(l.id)).sort((a,b)=>a.time-b.time)
+  const ordered=letters.filter(l=>l.folder!=='trash'&&!self.aliases.has(l.id)&&contacts.has(l.id)).sort((a,b)=>a.time-b.time)
   const parents=new Map(ordered.map(l=>[l.id,l.id]))
   function root(id:string){
     while(parents.get(id)!==id){
@@ -157,8 +188,7 @@ function buildIndex(letters:Letter[],book?:ContactBook){
   topics.sort((a,b)=>b.letters.at(-1)!.time-a.letters.at(-1)!.time)
   // Links from Sent and drafts can still point to either local ID.
   for(const [id,visible] of self.aliases){
-    const group=contacts.get(visible),topic=byLetter.get(visible)
-    if(group)contacts.set(id,group)
+    const topic=byLetter.get(visible)
     if(topic)byLetter.set(id,topic)
   }
   return {people,topics,byLetter,contacts,turnId,sentByTurn}

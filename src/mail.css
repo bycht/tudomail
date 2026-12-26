@@ -17,7 +17,7 @@
 .mail-hit{display:flex;align-items:flex-start;width:100%;min-width:0;text-align:left;gap:15px;padding:17px 22px 17px 27px;flex:1}
 .mail-hit:focus-visible{outline-offset:-3px}
 .mail-hit time{min-width:54px;text-align:right;font-size:12.5px;color:var(--dim);font-weight:450;flex-shrink:0}
-.row-body{display:grid;gap:4px;min-width:0;flex:1}
+.row-body{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;flex:1}
 .row-author{display:flex;gap:9px;align-items:center;color:var(--mid)}
 .row-author b{font-size:13.5px;color:var(--text);font-weight:530;overflow:hidden;text-overflow:ellipsis}
 .unread .row-author b{color:var(--ink);font-weight:660}
@@ -56,7 +56,7 @@
 .reader-from>div{min-width:0;display:grid;gap:4px}
 .reader-from time{margin-left:auto;white-space:nowrap;font-size:12px;color:var(--dim)}
 .reader-from b{font-size:15px;font-weight:600;overflow-wrap:anywhere}
-.reader-from span,.recipient{font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.reader-from>div>span,.recipient{font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
 .recipient{margin:-7px 0 22px}
 .reader-safety{display:flex;align-items:center;gap:7px;margin-bottom:13px;font-size:12px;color:var(--dim)}
 .reader-safety>button{display:flex;align-items:center;gap:6px;margin-left:auto;background:var(--soft-blue);color:var(--blue);font-size:12px;padding:5px 9px;border-radius:8px}
@@ -135,4 +135,8 @@
   .mail-text{font-size:15px;line-height:1.85}
   .reader .digits{font-size:22px}
   .spotlight .empty{padding:24px 12px}
+}
+@media(max-width:510px){
+  .reader-from:has(.group-label){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:2px}
+  .reader-from:has(.group-label) time{grid-column:2;margin-left:0}
 }

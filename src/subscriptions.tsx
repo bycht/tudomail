@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { IssuePreview } from './readTranslation.tsx'
 import {MailboxLabel} from './mailboxLabel.tsx'
+import {mailIdentity} from './profiles/MailIdentity.tsx'
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import { qty, tr } from './i18n.ts'
 import { Archive, Check, ChevronRight, ExternalLink, LayersIcon } from './icons.ts'
 import { archiveRule, inBriefing, listRecipient, sourceKey, type Letter, type UnsubscribeStatus } from './model.ts'
-import { Avatar, Button, CopyButton, SelectBox, Sheet } from './ui.tsx'
-import { archiveSubscriptions, dismiss, finish, finishOverlay, pref, useData } from './store.ts'
+import { Button, CopyButton, SelectBox, Sheet } from './ui.tsx'
+import { archiveSubscriptions, dismiss, finish, finishOverlay, pref, useData, useInbox } from './store.ts'
 import { useMail } from './sync.ts'
 import { recordUnsubscribe, submitUnsubscribes, subscriptionGroups, unsubscribeUrl, type SubscriptionGroup } from './unsubscribe.ts'
 
@@ -67,6 +68,7 @@ export function ReaderUnsubscribe({letter}:{letter:Letter}){
 }
 
 export function LocalSubscriptions({list}:{list:Letter[]}){
+  const inbox=useInbox()
   const accounts=useMail(s=>s.accounts)
   const {active,remaining}=useBatch()
   const busy=!!active
@@ -107,12 +109,13 @@ export function LocalSubscriptions({list}:{list:Letter[]}){
           const peek=()=>setOpened(expanded?undefined:key)
           const recipient=listRecipient(l)||accounts.find(a=>a.id===l.accountId)?.email
           const details=[l.listId||l.address||l.subject,recipient].filter(Boolean).join(' → ')
+          const sender=mailIdentity(inbox,l,31,{batch:messages})
           return <div key={key} className="sub-wrap">
             <div className="sub-line">
               <button role={checking?'checkbox':undefined} aria-checked={checking?selected.has(key):undefined} disabled={busy}
                 onClick={()=>checking?toggle(key):peek}>
-                {checking&&<SelectBox active={selected.has(key)}/>}<Avatar l={l} size={31}/>
-                <span><b>{l.from} <MailboxLabel mail={l}/></b><small title={details}>{details}</small></span>
+                {checking&&<SelectBox active={selected.has(key)}/>}{sender.avatar}
+                <span><b>{sender.name} <MailboxLabel mail={l}/></b><small title={details}>{details}</small></span>
               </button>
               <button className="peek-button" onClick={peek} aria-expanded={expanded}
                 aria-label={tr('View messages from {0} · {1}',l.from,messages.length)}>{qty(messages.length,'email')}<ChevronRight size={14}/></button>
@@ -126,7 +129,7 @@ export function LocalSubscriptions({list}:{list:Letter[]}){
               </>}
             </div>}
             {expanded&&<div className="peek">
-              {messages.map(m=><IssuePreview key={m.id} l={m}/>)}
+              {messages.map(m=><IssuePreview key={m.id} l={m} showSender={!sender.grouped}/>)}
               {url?<div className="url-full"><p>{url}</p><div><CopyButton value={url} quiet/></div></div>:
                 <p>{tr('No usable link found. Check the original message or the sender’s website.')}</p>}
             </div>}
