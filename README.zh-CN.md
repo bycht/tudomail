@@ -29,12 +29,16 @@
 
 **直接在邮件里选座。** 树影剧场发来一串已占的座号。你和朋友想坐在一起，哪里还有连座？
 
-在离线示例的座位图上点 **B3**，Tudo Mail 会连同旁边的 **B4** 一起选中。再点「拟一封选座回信」，草稿里就有了两个座号。最终座位仍需剧场确认。
+在离线示例里点 **B3**，就会同时选中 **B4**。点「拟一封选座回信」，两个座号就会填进[回信草稿](./release/previews/seats-reply-zh-CN.png)。座位需剧场确认。
 
-<picture>
-  <source media="(prefers-reduced-motion: no-preference)" srcset="./release/previews/action-seats.svg">
-  <img src="./release/previews/action-seats.png" width="960" alt="选座流程示意。点 B3 自动选中邻座 B4，拟回信时两个座号一起写入草稿。">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/seats-mobile-zh-CN-dark.png">
+    <source media="(max-width: 600px)" srcset="./release/previews/seats-mobile-zh-CN.png">
+    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/seats-zh-CN-dark.png">
+    <img src="./release/previews/seats-zh-CN.png" width="600" alt="树影剧场的邮件中已选中 B3 和 B4，座位图下方有「拟一封选座回信」按钮和剧场原信。">
+  </picture>
+</p>
 
 开启[「AI 待办」](./docs/ai-actions.md#what-you-see-in-today)后，AI 会从新邮件里找出请求和截止时间，还能帮你起草回复。座位图这样的专用工具只在你提出需求时生成。点[「按需生成工具」](./docs/ai-actions.md#request-a-custom-tool)，告诉 AI 你想怎么处理这封信。
 

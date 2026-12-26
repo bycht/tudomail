@@ -29,12 +29,16 @@ Waiting on someone else? Choose [Remind me if no reply](./docs/guide.md#codes-an
 
 **Pick two seats right in the email.** The theater sends a list of seats already taken. Where can the two of you sit together?
 
-In the offline demo, click **B3** on the seating chart. Tudo Mail selects **B4** next to it. Draft a reply and both numbers are ready for you to review. The seats still need confirmation from the theater.
+In the Simplified Chinese offline demo, click **B3** and Tudo Mail selects **B4** next to it. Use the blue button to [draft a reply](./release/previews/seats-reply-zh-CN.png) with both seat numbers. The theater still needs to confirm your seats.
 
-<picture>
-  <source media="(prefers-reduced-motion: no-preference)" srcset="./release/previews/action-seats.svg">
-  <img src="./release/previews/action-seats.png" width="960" alt="Illustration of B3 and B4 lighting up together on a seating chart and appearing in a reply draft.">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/seats-mobile-zh-CN-dark.png">
+    <source media="(max-width: 600px)" srcset="./release/previews/seats-mobile-zh-CN.png">
+    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/seats-zh-CN-dark.png">
+    <img src="./release/previews/seats-zh-CN.png" width="600" alt="B3 and B4 selected in the Chinese demo, with a blue draft reply button above the theater’s original email.">
+  </picture>
+</p>
 
 On your own mail, [AI Actions](./docs/ai-actions.md#what-you-see-in-today) can spot requests and deadlines and draft replies. Tudo Mail builds custom tools like this seating chart only when you ask. Choose [Design an action](./docs/ai-actions.md#request-a-custom-tool) and describe what you need.
 
