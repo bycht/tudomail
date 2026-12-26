@@ -1,5 +1,5 @@
 <div align="center">
-  <h1><img src="./release/previews/mascot.svg" width="40" align="middle" alt=""> Tudo Mail</h1>
+  <h1><img src="./release/previews/mascot.svg" width="40" align="middle" alt=""><br>Tudo Mail</h1>
   <p><b>Open-source email for Windows. One to-do list across all your inboxes.</b></p>
   <p><a href="https://github.com/bycht/tudomail/releases/latest">Download for Windows</a> · <a href="#try-the-demo">Try the demo</a> · <a href="./README.zh-CN.md">简体中文</a></p>
   <a href="https://github.com/bycht/tudomail/releases"><img src="https://img.shields.io/github/v/release/bycht/tudomail?label=version&amp;style=flat-square" alt="Latest release"></a>
