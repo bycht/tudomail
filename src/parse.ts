@@ -9,6 +9,7 @@ import type { Letter, Kind } from './model.ts'
 import { replyTargets } from './followUp.ts'
 import { threadReferences, validMessageId } from './threadHeaders.ts'
 import { latestText } from './brief.ts'
+import { extractBody } from './mailBody.ts'
 
 export interface Incoming {
   from?: string
@@ -187,13 +188,16 @@ export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,reci
   }
   const oneClick=oneClickUrl(mail.headers)
   const unsub=header('list-unsubscribe')?.match(/<(https:\/\/[^>]+)>/i)?.[1]||html.unsub
+  const bodyHtml=extractBody(mail)
+  const text=mail.text?.trim()||html.text
   const letter=analyze({
-    from:first?.name, address:first?.address, replyTo,subject:mail.subject, time:Date.parse(mail.date||'') || fallbackTime,
-    text:mail.text?.trim()||html.text, messageId:mail.messageId, listId:header('list-id')?.match(/<([^>]+)>/)?.[1],
+    from:first?.name, address:first?.address, replyTo,subject:mail.subject||(!text&&bodyHtml?'(No subject)':undefined), time:Date.parse(mail.date||'') || fallbackTime,
+    text, messageId:mail.messageId, listId:header('list-id')?.match(/<([^>]+)>/)?.[1],
     unsub,
     external:html.external,
     files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(a.filename || 'Unnamed attachment').slice(0,256)),
   })
+  letter.bodyHtml=bodyHtml??null
   const inline=mail.attachments.filter(a=>!a.related).slice(0,50).flatMap((a,i)=>
     a.mimeType.startsWith('image/')&&(a.disposition==='inline'||!!a.contentId&&a.disposition!=='attachment')?[i]:[])
   if(inline.length)letter.inlineFiles=inline

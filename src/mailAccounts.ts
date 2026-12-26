@@ -1,4 +1,5 @@
 import { addressList, selectRecipients } from './recipients.ts'
+import type { MailBody } from './mailBody.ts'
 import { referencesFor } from './threadHeaders.ts'
 import { reconcileFollowUps, scheduleFollowUp, waiting } from './followUp.ts'
 import { addLocalMail, complete, id, type Draft, type Inbox, type Letter, type UnsubscribeStatus } from './model.ts'
@@ -70,6 +71,7 @@ export type MailClient = {
   change(id:string,action:AccountChange):Promise<MailResult<MailAccount[]>>
   sync(id:string,cursor?:MailCursor,older?:boolean,sent?:boolean):Promise<MailResult<MailPage>>
   threadInfo?(query:ThreadQuery):Promise<MailResult<ThreadInfo[]>>
+  readBody?(input:RemoteMessage):Promise<MailResult<MailBody|null>>
   send(input:Delivery,committing?:()=>void):Promise<MailResult<Receipt>>
   undoSend?(id:string):Promise<boolean>
   unsubscribe(input:UnsubscribeRequest):Promise<MailResult<UnsubscribeStatus>>
@@ -220,14 +222,14 @@ export function mergeSentPage(inbox:Inbox,accountId:string,page:MailPage){
   return {...inbox,letters:[...added,...letters],sentCursors:{...inbox.sentCursors,[accountId]:page.cursor}}
 }
 
-export function recordDelivery(inbox:Inbox,draft:Draft,account:Sender,receipt:Receipt,mailboxId=account.id):Inbox{
+export function recordDelivery(inbox:Inbox,draft:Draft,account:Sender,receipt:Receipt,mailboxId=account.id,authored?:Letter['authored']):Inbox{
   const {time,messageId}=receipt
   if(inbox.letters.some(l=>l.id==='sent-'+draft.id))return inbox
   const rejected=new Set(receipt.rejected||[])
   const drafts=inbox.drafts.filter(d=>d.id!==draft.id)
-  if(rejected.size)drafts.unshift({...draft,id:id(),time,...selectRecipients(draft,email=>rejected.has(email))})
+  if(rejected.size)drafts.unshift({...draft,id:id(),time,text:authored?.text??draft.text,...selectRecipients(draft,email=>rejected.has(email))})
   const sent:Letter={id:'sent-'+draft.id,accountId:account.id,address:account.email,from:account.name||account.email,
-    mailboxId,followUp:scheduleFollowUp(draft,time),
+    mailboxId,followUp:scheduleFollowUp(draft,time),...(authored?{authored}:{}),
     ...selectRecipients(draft,email=>!rejected.has(email)),subject:draft.subject.trim()||'(No subject)',text:draft.text.trim(),time,kind:'read',folder:'sent',
     read:true,reference:draft.parent,messageId,files:draft.files?.map(f=>f.name),
     threadRefs:draft.parent?referencesFor(inbox.letters.find(l=>l.id===draft.parent)):undefined}

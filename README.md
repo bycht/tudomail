@@ -1,8 +1,8 @@
 <div align="center">
   <h1><img src="./release/previews/mascot.svg" width="80" align="middle" alt=""><br>Tudo Mail</h1>
   <p><b>Open-source email for Windows. One to-do list across all your inboxes.</b></p>
-  <p><a href="https://github.com/bycht/tudomail/releases/latest">Download for Windows</a> · <a href="#try-the-demo">Try the demo</a> · <a href="./README.zh-CN.md">简体中文</a></p>
-  <a href="https://github.com/bycht/tudomail/releases"><img src="https://img.shields.io/github/v/release/bycht/tudomail?label=version&amp;style=flat-square" alt="Latest release"></a>
+  <p><a href="https://github.com/bycht/tudomail/releases/tag/v0.14.4">Download the Windows preview</a> · <a href="#try-the-demo">Try the demo</a> · <a href="./README.zh-CN.md">简体中文</a></p>
+  <a href="./package.json"><img src="https://img.shields.io/badge/preview-0.14.4-287B65?style=flat-square" alt="Preview 0.14.4"></a>
   <a href="./docs/guide.md#get-started"><img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
 </div>
@@ -31,7 +31,7 @@
 
 **Install on Windows**
 
-Download the x64 installer or portable ZIP from [Releases](https://github.com/bycht/tudomail/releases/latest). Both builds are unsigned. [Check the SHA-256 hash](./docs/guide.md#get-started) before running either. For the ZIP, extract the entire folder and open `Tudo Mail.exe`.
+Download the x64 installer or portable ZIP from the [Windows preview](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both builds are unsigned. [Check the SHA-256 hash](./docs/guide.md#get-started) before running either. For the ZIP, extract the entire folder and open `Tudo Mail.exe`.
 
 The app opens with sample mail. Choose English, 简体中文, or 日本語 in **Settings → Language**.
 
@@ -69,11 +69,11 @@ The example runs locally without an AI connection. For your own mail, choose [**
 - **Mailbox access.** The Windows app uses read-only IMAP access and sends via SMTP. Read status, stars, archiving, and drafts stay on this device. [Local storage](./docs/guide.md#local-data)
 - **AI is off by default.** In **Settings → AI actions**, connect a ChatGPT plan or OpenAI API key with GPT-6.3 Astra access. Once connected, Tudo Mail automatically sends the subject and excerpts of eligible new messages to OpenAI. Detected sign-in and pickup codes stay local. [What gets shared?](./docs/ai-actions.md#what-leaves-your-device)
 
-## In Development
+## Preview features
 
-The following preview covers work in progress. These features are not yet available on `main` or in the v1.11.0 Windows release.
+The Windows preview includes the following features. Tudo Mail now uses `0.x` version numbers during development. This preview follows the earlier `1.x` builds.
 
-**Original formatting.** Read messages with headings, tables, buttons, and inline images. External images stay hidden until you choose **Show images** for that message on Windows. Open an older synced message to retrieve its layout, or reimport the original `.eml` file to restore formatting.
+**Original formatting.** Read originals and translations with the same headings, tables, buttons, and inline images. On Windows, choose **Show images** for one message or opt in under **Settings → Mail → Automatically show external images**. Direct image requests can reveal your IP address and when you opened a message. Open an older synced message to retrieve its layout, or reimport the original `.eml` file to restore formatting.
 
 **Two-way translation.** In **Settings → Two-way translation**, set your reading language to English and your reply language to **Match incoming message**. Read a Japanese email in English, write back in English, then select **Preview translation** to check the Japanese reply. **Show original** brings back the incoming message.
 

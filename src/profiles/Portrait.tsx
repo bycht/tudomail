@@ -1,0 +1,65 @@
+import type {ReactNode} from 'react'
+import { Cal, BoxIcon, Gear, Plane, SafeIcon, GoldStar, Shine, Chats, MoonIcon } from '../icons.ts'
+import Mail from 'kubai-icons-react/icons/mail'
+import FileText from 'kubai-icons-react/icons/file-text'
+import Zap from 'kubai-icons-react/icons/zap'
+import type { ContactAvatar, Conversation, Member } from '../contacts.ts'
+import type { Letter } from '../model.ts'
+import { Avatar } from '../ui.tsx'
+import { mascotUrl } from './characters/index.ts'
+import { COLORS } from '../orca/catalog.ts'
+
+export const icons={
+  Mail:{Icon:Mail,color:'#4086ff'}, Cal:{Icon:Cal,color:'#f26572'},
+  Plane:{Icon:Plane,color:'#458efa'}, BoxIcon:{Icon:BoxIcon,color:'#399e91'},
+  Gear:{Icon:Gear,color:'#708baa'}, FileText:{Icon:FileText,color:'#578dff'},
+  SafeIcon:{Icon:SafeIcon,color:'#28ad88'}, Star:{Icon:GoldStar,color:'#f3a632'},
+  Zap:{Icon:Zap,color:'#ff8b39'}, Sparkles:{Icon:Shine,color:'#9362f6'},
+  Chats:{Icon:Chats,color:'#4f8ef7'}, Moon:{Icon:MoonIcon,color:'#736fe8'}
+}
+export const memberName=(m:Member)=>m.profile.name||m.from||m.address
+
+export function Picture({avatar,size,children}:{avatar?:ContactAvatar,size:number,children?:ReactNode}){
+  const style={width:size,height:size}
+  if(avatar?.kind==='image'&&/^data:image\/(webp|png|jpeg);base64,/.test(avatar.src))
+    return <img className="avatar" style={style} src={avatar.src} alt="" draggable={false}/>
+  if(avatar?.kind==='mascot'){
+    const backgroundColor=/^#[0-9a-f]{6}$/i.test(avatar.color)?avatar.color:COLORS[0]
+    return <img className="avatar portrait-character" alt="" draggable={false}
+      style={{...style,backgroundColor}} src={mascotUrl(avatar.id,avatar.outfit)}/>
+  }
+  if(avatar?.kind==='icon'&&Object.hasOwn(icons,avatar.id)){
+    const {Icon,color}=icons[avatar.id as keyof typeof icons]
+    return <span className="avatar portrait-symbol" aria-hidden style={{...style,backgroundColor:avatar.color}}>
+      <Icon size={size} color={color} trigger="none"/>
+    </span>
+  }
+  return children
+}
+
+export function MemberPortrait({member,size,letter,original=false}:{member:Member,size:number,letter?:Letter,original?:boolean}){
+  return <Picture avatar={original?undefined:member.profile.avatar} size={size}>
+    <Avatar l={letter||{from:member.from||member.address,address:member.address,stamp:member.stamp}} size={size}/>
+  </Picture>
+}
+
+export function MemberStack({members,size}:{members:Member[],size:number}){
+  if(members.length===1)return <MemberPortrait member={members[0]} size={size}/>
+  const visible=members.slice(0,4)
+  const unit=Math.round(size*(visible.length===2?.65:.54))
+  return <span className="avatar profile-stack" aria-hidden data-count={visible.length} style={{width:size,height:size}}>
+    {visible.map(member=><MemberPortrait key={member.id} member={member} size={unit}/>)}
+  </span>
+}
+
+export function Portrait({group,size=40}:{group:Conversation,size?:number}){
+  const source=group.avatar?.kind==='source'?group.avatar:undefined
+  const logo=source&&group.members.find(m=>m.id===source.id)
+  if(logo)return <MemberPortrait member={logo} original={!source.follow} size={size}/>
+  const stack=group.avatar?.kind==='stack'||(!group.avatar||source)&&group.manual
+  return <Picture avatar={group.avatar} size={size}>
+    {stack?<MemberStack members={group.members} size={size}/>:<Avatar l={{
+      from:group.primary.from||group.defaultName,stamp:group.stamp,address:group.primary.address
+    }} size={size}/>}
+  </Picture>
+}

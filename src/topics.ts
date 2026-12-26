@@ -2,6 +2,7 @@ import {conversations, parties, type ContactBook, type Conversation} from './con
 import type {Letter} from './model.ts'
 import {versions} from './versions.ts'
 import {validMessageId} from './threadHeaders.ts'
+import {selfMail} from './selfMail.ts'
 
 export type Topic={
   key:string
@@ -31,7 +32,9 @@ function fallbackSubject(l:Letter){
 }
 
 function buildIndex(letters:Letter[],book?:ContactBook){
-  const people=conversations(letters,book)
+  const self=selfMail(letters)
+  const {sentByTurn,turnId}=self
+  const people=conversations(letters,book,self)
   const contacts=new Map<string,Conversation[]>()
   for(const person of people)for(const l of person.letters){
     const list=contacts.get(l.id)
@@ -51,7 +54,9 @@ function buildIndex(letters:Letter[],book?:ContactBook){
     return id
   }
   function link(id:string,other?:string){
-    if(!other||!parents.has(other))return
+    if(!other)return
+    other=turnId(other)
+    if(!parents.has(other))return
     const a=root(id),b=root(other)
     if(a!==b)parents.set(a,b)
   }
@@ -67,31 +72,41 @@ function buildIndex(letters:Letter[],book?:ContactBook){
   }
   const native=new Map<string,string>()
   const versionsById=versions(letters).root
-  for(const l of ordered){
-    link(l.id,l.reference)
-    link(l.id,versionsById.get(l.id))
+  const hasParent=new Set<string>()
+  const hasThread=new Set<string>()
+  // Use each copy's own headers and account scope with the same visible ID.
+  function connect(l:Letter,id:string){
+    link(id,l.reference)
+    link(id,versionsById.get(id))
+    if(l.reference||refs(l)?.length)hasParent.add(id)
     for(const {accountId,threadId} of scopes(l)){
       if(threadId){
+        hasThread.add(id)
         const key=keyFor(accountId,threadId)
-        link(l.id,native.get(key))
-        native.set(key,l.id)
+        link(id,native.get(key))
+        native.set(key,id)
       }
-      for(const id of refs(l)||[]){
-        if(!validMessageId(id))continue
-        const key=keyFor(accountId,id)
+      for(const ref of refs(l)||[]){
+        if(!validMessageId(ref))continue
+        const key=keyFor(accountId,ref)
         const parent=ids.get(key)
         // Sibling replies can arrive before the original has been synced.
-        if(parent===undefined)ids.set(key,l.id)
-        else if(parent)link(l.id,parent)
+        if(parent===undefined)ids.set(key,id)
+        else if(parent)link(id,parent)
       }
     }
+  }
+  for(const l of ordered){
+    connect(l,l.id)
+    const sent=sentByTurn.get(l.id)
+    if(sent&&sent!==l)connect(sent,l.id)
   }
 
   // A headerless message can complete a thread, but must never bridge two
   // independently identified threads that happen to have the same subject.
   const identified=new Set<string>()
   for(const l of ordered){
-    if(l.reference||refs(l)?.length||l.remote?.threadId||l.sentThreadId||l.copies?.some(c=>c.threadId)||versionsById.has(l.id))
+    if(hasParent.has(l.id)||hasThread.has(l.id)||versionsById.has(l.id))
       identified.add(root(l.id))
   }
   const last=new Map<string,Letter>()
@@ -103,8 +118,8 @@ function buildIndex(letters:Letter[],book?:ContactBook){
     for(const key of keys){
       const prior=last.get(key)
       last.set(key,l)
-      if(!prior||l.reference||refs(l)?.length||l.time-prior.time>30*86400_000)continue
-      if(!prefix.test(l.subject.trim())&&(l.folder==='sent')===(prior.folder==='sent'))continue
+      if(!prior||hasParent.has(l.id)||l.time-prior.time>30*86400_000)continue
+      if(!prefix.test(l.subject.trim())&&(sentByTurn.has(l.id)||sentByTurn.has(prior.id)||(l.folder==='sent')===(prior.folder==='sent')))continue
       candidates.add(root(prior.id))
     }
     if(candidates.size!==1)continue
@@ -140,7 +155,13 @@ function buildIndex(letters:Letter[],book?:ContactBook){
     for(const l of items)byLetter.set(l.id,topic)
   }
   topics.sort((a,b)=>b.letters.at(-1)!.time-a.letters.at(-1)!.time)
-  return {people,topics,byLetter,contacts}
+  // Links from Sent and drafts can still point to either local ID.
+  for(const [id,visible] of self.aliases){
+    const group=contacts.get(visible),topic=byLetter.get(visible)
+    if(group)contacts.set(id,group)
+    if(topic)byLetter.set(id,topic)
+  }
+  return {people,topics,byLetter,contacts,turnId,sentByTurn}
 }
 
 const indices=new WeakMap<Letter[],{book?:ContactBook,index:ReturnType<typeof buildIndex>}>()

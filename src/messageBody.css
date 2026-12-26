@@ -1,0 +1,11 @@
+.mail-layout{max-width:100%;color:#202124;white-space:normal}
+[data-theme=dark] .mail-layout{background:#fff;border-radius:8px;padding:14px}
+.mail-text a{text-decoration:underline;text-underline-offset:2px}
+.mail-pictures{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;white-space:normal;
+  margin:0 0 14px;color:var(--dim);font-size:12px;line-height:1.6}
+.mail-pictures button{font-weight:550;color:var(--blue);padding-block:3px}
+.mail-pictures button:hover{text-decoration:underline;text-underline-offset:3px}
+.mail-quote summary{cursor:pointer;list-style:none;border-radius:5px;background:var(--hover);color:var(--mid);
+  width:fit-content;padding:0 7px;font:700 12px/16px Arial;letter-spacing:1px;margin:12px 0}
+.mail-quote summary:hover{color:var(--ink);background:var(--line)}
+.mail-quote div{border-inline-start:2px solid var(--border);padding-inline-start:12px;color:var(--mid)}

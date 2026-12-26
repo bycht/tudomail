@@ -9,6 +9,7 @@ import { dismiss, saveDraft, dropDraft, useData, useDemo, useInbox, show, view, 
 import { mailProblem,useMail } from './sync.ts'
 import { missingAttachment } from './attachmentHint.ts'
 import { queueDelivery } from './delivery.ts'
+import { useReplyTranslation } from './replyTranslationUI.tsx'
 import { senderFor,sendingAddresses } from './mailAccounts.ts'
 import { FollowUpPicker } from './followUpControls.tsx'
 import { Dot } from './mailboxLabel.tsx'
@@ -21,6 +22,8 @@ function Editor({draft, parent, inline=false, end,partial,chat=false}:{draft:Dra
   const {accounts,sending}=useMail()
   const connected=!demo&&!!window.breeze?.mail&&(accounts.length>0||!!(draft.accountId||parent?.accountId))
   const [form,setForm]=useState<Draft>(()=>({...draft,accountId:draft.accountId||(!demo?senderFor(draft,parent,accounts)?.id||(parent?.remote?.sent?undefined:parent?.accountId):undefined)}))
+  const [composing,setComposing]=useState(false)
+  const reply=useReplyTranslation(form,parent,composing)
   const sender=senderFor(form,parent,accounts)
   const available=sendingAddresses(accounts)
   const labels=useData(s=>s.labels)
@@ -60,6 +63,7 @@ function Editor({draft, parent, inline=false, end,partial,chat=false}:{draft:Dra
   }
   const edit=(changes:Partial<Draft>)=>{
     const next={...form,...changes}
+    if('to' in changes||'cc' in changes||'bcc' in changes)delete next.replyLanguage
     setForm(next)
     setWarning('')
     setDiscard(false)
@@ -86,28 +90,31 @@ function Editor({draft, parent, inline=false, end,partial,chat=false}:{draft:Dra
     if(hasChanges) toast(tr('Draft discarded'),{action:{label:tr('Undo'),onClick:()=>saveDraft(form)}})
   }
   async function send(){
-    if(locked||useMail.getState().sending||discard)return
+    if(locked||useMail.getState().sending||discard||reply.blocked)return
     if (!validTo) { setWarning(connected?addressHint:tr('Enter one valid email address.'));return }
     if (!form.text.trim()&&!form.files?.length) {setWarning(tr('Write a message first.'));textArea.current?.focus();return}
     if(connected||demo){
       if(connected&&(!sender||!window.breeze?.mail)){setWarning(mailProblem('account'));return}
       if(!useView.getState().saved){setWarning(mailProblem('storage'));return}
       setWarning('')
-      await queueDelivery(form,parent,end,connected?sender:undefined,mailbox?.id)
+      await queueDelivery(reply.outgoing,parent,end,connected?sender:undefined,mailbox?.id,reply.authored)
       return
     }
-    const uri=draftUri(form)
+    const uri=draftUri(reply.outgoing)
     if(!uri || uri.length>8000) {setWarning(tr('This message is too long to open directly. Copy it into your mail app. Your draft is saved.'));return}
     if(window.breeze){
-      const {to,subject,text}=form
+      const {to,subject,text}=reply.outgoing
       void window.breeze.compose({to,subject,text}).then(opened=>{
         if(!opened)setWarning(tr('Couldn’t open your mail app. Copy your message or set a default mail app in Windows.'))
       })
     }else window.location.href=uri
     setWarning(tr('Finish sending in your mail app. Your draft is saved here.'))
   }
-  const alternatives=parent&&replyChoices(parent)
-  const canSwitch=alternatives&&(!form.text.trim()||alternatives.some(item=>item.reply===form.text))
+  const alternatives=reply.suggestions&&replyChoices(reply.suggestions)
+  const canSwitch=alternatives&&(!reply.text.trim()||alternatives.some(item=>item.reply===reply.text))
+  const suggestions=reply.suggestions?.suggestions
+  const sendLabel=reply.label?tr(demo?'Send demo in {0}':connected?'Send in {0}':'Open mail app · {0}',reply.label):
+    tr(demo?'Send demo':connected?'Send':'Open mail app')
   const saved=useView(s=>s.saved)
   return <form className={inline?'inline-edit editor':'editor'} onSubmit={ev=>{ev.preventDefault();send()}} onKeyDown={ev=>{
     if(ev.nativeEvent.isComposing||locked) return
@@ -150,17 +157,19 @@ function Editor({draft, parent, inline=false, end,partial,chat=false}:{draft:Dra
       {badAddresses&&!warning&&<p role="status" className="notice danger-text">{addressHint}</p>}
       <label className="address-line"><span>{tr('Subject')}</span><input disabled={locked} maxLength={320} value={form.subject} placeholder={tr('Add a subject')} onChange={ev=>edit({subject:ev.target.value})}/></label>
     </>}
-    <textarea disabled={locked} data-focus={!inline&&form.to?'':undefined} ref={textArea} rows={chat?2:inline?3:8} placeholder={parent?tr('Write a reply…'):tr('Write your message…')} aria-label={parent?tr('Reply'):tr('Message body')} value={form.text} maxLength={65000} onChange={ev=>edit({text:ev.target.value})}/>
+    <textarea disabled={locked} data-focus={!inline&&form.to?'':undefined} ref={textArea} rows={chat?2:inline?3:8} placeholder={parent?tr('Write a reply…'):tr('Write your message…')} aria-label={parent?tr('Reply'):tr('Message body')} value={reply.text} maxLength={65000}
+      onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={ev=>edit({text:ev.target.value})}/>
+    {reply.status}
     {!chat&&!locked&&canSwitch&&<div className="quick-replies prepared-replies" role="group" aria-label={tr('Choose a reply')}>
-      {alternatives.map(({value,reply})=><button key={value} type="button" aria-pressed={reply===form.text} onClick={()=>{
-        edit({text:reply});textArea.current?.focus()
+      {alternatives.map(({value,reply:text})=><button key={value} type="button" aria-pressed={text===reply.text} onClick={()=>{
+        edit({text});textArea.current?.focus()
       }}>{value}</button>)}
     </div>}
-    {!chat&&!locked&&!!parent?.suggestions && <details className="suggested-drafts">
+    {!chat&&!locked&&!!suggestions && <details className="suggested-drafts">
       <summary><Sparkles size={15} color="#7797ee" trigger="none"/>{tr('Reply suggestions')}</summary>
-      <div className="quick-replies">{parent.suggestions.map((s,i)=><button type="button" key={s} onClick={event=>{
-        const current=form.text.trimEnd()
-        const preset=parent.suggestions?.some(phrase=>phrase===current)
+      <div className="quick-replies">{suggestions.map((s,i)=><button type="button" key={s} onClick={event=>{
+        const current=reply.text.trimEnd()
+        const preset=suggestions.some(phrase=>phrase===current)
         edit({text:!current||preset?s:current.endsWith(s)?current:current+'\n'+s})
         event.currentTarget.closest('details')?.removeAttribute('open')
         textArea.current?.focus()
@@ -185,10 +194,10 @@ function Editor({draft, parent, inline=false, end,partial,chat=false}:{draft:Dra
         {!hint&&<span className="edit-save">{hasChanges&&saved?<><Check size={13}/>{tr('Draft saved')}</>:demo?tr('Demo only'):connected?null:tr('Send in your mail app')}</span>}
         {hint&&!connected&&!demo&&<span role="status">{tr('Attach the file in your mail app.')}</span>}
         <i/>
-        {!demo && !connected && !!form.text && <CopyButton value={form.text} quiet label={tr('Copy text')}/>}
-        <Button type="submit" tone="main" busy={working} disabled={!!sending||attaching||(!canSend&&(connected||inline&&!form.text.trim()))}>
-          {!working&&(demo||connected?<Send size={16} trigger="parent"/>:<ExternalLink size={16} trigger="parent"/>)}{working?tr('Sending…'):demo?tr('Send demo'):connected?tr('Send'):tr('Open mail app')}
-        </Button>
+        {!demo && !connected && !!form.text && !reply.blocked && <CopyButton value={reply.outgoing.text} quiet label={tr('Copy text')}/>}
+        {reply.controls(<Button type="submit" tone="main" busy={working} disabled={!!sending||attaching||reply.blocked||(!canSend&&(connected||inline&&!form.text.trim()))}>
+          {!working&&(demo||connected?<Send size={16} trigger="parent"/>:<ExternalLink size={16} trigger="parent"/>)}<span>{working?tr('Sending…'):sendLabel}</span>
+        </Button>,replyLanguage=>edit({replyLanguage}),locked)}
       </>}
     </div>
   </form>

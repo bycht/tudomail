@@ -1,9 +1,10 @@
 {
   "name": "tudomail",
-  "version": "1.11.0",
+  "version": "0.14.4",
   "license": "MIT",
   "description": "Tudo Mail turns your inbox into actions you can finish on this device.",
   "scripts": {
+    "version:sync": "node scripts/sync-version.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "start": "node --experimental-strip-types server/main.ts",
     "dev": "vite --host 127.0.0.1",
@@ -33,6 +34,8 @@
     "ipaddr.js": "^2.5.0",
     "jose": "^6.3.1",
     "kubai-icons-react": "^0.32.0",
+    "lettersanitizer": "1.0.9",
+    "linkify-it": "6.1.2",
     "lru-cache": "11.6.6",
     "mailauth": "8.2.3",
     "motion": "^15.0.3",

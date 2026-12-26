@@ -1,4 +1,4 @@
-Tudo Mail 1.11.0 · Windows
+Tudo Mail 0.14.4 · Windows
 
 Open Tudo Mail from Windows or run Tudo Mail.exe in the extracted
 app folder. Keep the files in that folder together.
@@ -27,6 +27,33 @@ sending address. Choose an authorized account or Other SMTP server.
 
 Read and reply
 
+Drag the left edge of the floating reading pane to resize it. Tudo Mail
+remembers your choice. Double-click the edge to restore automatic sizing.
+
+Open an email to see its original layout and inline images. Choose
+Show plain text from the message menu to switch views. Show images
+loads external images for this message and may reveal that you opened it.
+You can opt in to automatic image loading in Settings > Mail.
+Translations keep tables, buttons and pictures in their original layout.
+Keep an older synced message open while Tudo Mail retrieves its layout.
+To restore the layout of an old file import, import the same .eml again.
+
+Settings > Two-way translation lets you choose a reading language and
+match the incoming language when replying. Preview the outgoing text or
+change the language beside Send. Show original restores the received
+message. In Sent, View what was sent shows the delivered wording.
+Translation is optional. When enabled with a connected account, Astra
+identifies the language of new, recent and viewed messages, including
+older mail. Those messages and paused reply drafts go to OpenAI.
+Your ChatGPT plan or API billing applies.
+
+Translate older mail in Settings processes remaining eligible messages
+on this device across all accounts, including archived and sent mail.
+Close Settings to keep working, or pause and resume the batch there.
+With automatic translation off, open a message and choose Translate to
+translate just that message. Match incoming message works on old mail
+even if you keep the original visible. No batch translation is required.
+
 Inbox and Today combine your mail. The first download includes the latest
 50 messages per account. Use Load earlier mail for older messages. Mail
 arrives while the app is open. Reading, starring and filing are local.
@@ -37,8 +64,12 @@ follow a discussion or People for your history with a person or organization.
 Inbox remembers your choice. In an original email, choose View discussion
 or Open chat to look up the exchange. The back arrow returns to the list.
 Click a bubble to see the original. Use its reply arrow to answer that message.
+In People, matching Inbox and Sent copies of mail to yourself share one card.
+Choose Write to myself to start a new email, or use the arrow to reply.
 Click the header to rename a contact, merge contacts or separate an
-address. Check the address before sending. A logo cannot verify identity.
+address. Under Default, choose the combined picture, follow a sender's
+current picture, or keep their original logo. Click Use picture, then
+Save changes. Check the address before sending. A logo cannot verify identity.
 
 Topics, People and Sent read the provider's Sent folder when available. For .eml
 files, enter your own addresses under Identify my sent mail during import.

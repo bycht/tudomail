@@ -19,6 +19,7 @@ const lobehubLicense=kubaiLicense.replace(/Copyright[^\n]+/,'Copyright (c) LobeH
 licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude, Figma, Google, Microsoft and OpenAI marks'])
 licenses.set(await readFile('desktop/mail/ISPDB-LICENSE.txt','utf8'), ['Thunderbird ISPDB · Desktop mail server settings'])
 licenses.set(await readFile('src/assets/sender-logos-LICENSE.txt','utf8'), ['2FA Directory · Service domains and brand icons'])
+licenses.set(await readFile('src/orca/LICENSE.txt','utf8'), ['Orca · Avatar picker and image generation'])
 const notices=[
   'Tudo Mail · Third-party notices',
   'Inter · SIL Open Font License 1.1, included below.',

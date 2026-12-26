@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { summaryOf } from './brief.ts'
+import { IssuePreview } from './readTranslation.tsx'
 import {MailboxLabel} from './mailboxLabel.tsx'
 import { create } from 'zustand'
 import { toast } from 'sonner'
@@ -126,7 +126,7 @@ export function LocalSubscriptions({list}:{list:Letter[]}){
               </>}
             </div>}
             {expanded&&<div className="peek">
-              {messages.map(m=><div key={m.id}><b>{m.subject}</b><p>{summaryOf(m)}</p></div>)}
+              {messages.map(m=><IssuePreview key={m.id} l={m}/>)}
               {url?<div className="url-full"><p>{url}</p><div><CopyButton value={url} quiet/></div></div>:
                 <p>{tr('No usable link found. Check the original message or the sender’s website.')}</p>}
             </div>}

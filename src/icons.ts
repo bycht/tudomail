@@ -89,6 +89,7 @@ import KubaiFilter from 'kubai-icons-react/line/icons/filter'
 import KubaiExpand from 'kubai-icons-react/line/icons/expand'
 import KubaiCloudSun from 'kubai-icons-react/line/icons/cloud-sun'
 import KubaiSave from 'kubai-icons-react/line/icons/save'
+import KubaiLanguages from 'kubai-icons-react/line/icons/languages'
 
 export const IconMotion=createContext(true)
 
@@ -102,6 +103,7 @@ function withMotion(Icon:typeof KubaiPlane) {
 }
 
 export const Plane = withMotion(KubaiPlane)
+export const Languages = withMotion(KubaiLanguages)
 export const Chats = withMotion(KubaiChats)
 export const OpenMail = withMotion(KubaiOpenMail)
 export const MailPlus = withMotion(KubaiMailPlus)

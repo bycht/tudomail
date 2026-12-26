@@ -39,7 +39,10 @@ export async function startAssistant(){
       return editing===id||overlay?.type==='compose'&&overlay.draft.parent===id
     },
     write:local=>{failures=0;pref({local})},
-    prepare:mail=>ai.prepare({...mail,lang:useData.getState().lang}),
+    prepare:mail=>{
+      const {lang,translation:{enabled,reading}}=useData.getState()
+      return ai.prepare({...mail,lang:enabled&&(reading==='en'||reading==='zh-CN'||reading==='ja')?reading:lang})
+    },
     cancel:()=>ai.cancel(),
     progress:progress=>update({progress}),
     pause:error=>{
@@ -106,6 +109,7 @@ export async function connectAI(input:Connection){
     if(result.provider&&!result.error&&approved.size){
       pref(({local})=>({local:{...local,letters:local.letters.map(l=>approved.has(l.id)?{...l,history:undefined}:l)}}))
     }
+    if(previous&&result.provider&&!result.error)pref(s=>({translation:{...s.translation,cloud:false}}))
     failures=0
     apply(result)
   }catch{if(id===attempt)update(s=>({account:{...s.account,error:'connection'},busy:undefined}))}
@@ -134,6 +138,7 @@ export async function disconnectAI(){
   const ai=window.breeze?.ai
   if(!ai||useAI.getState().busy)return
   attempt++
+  pref(s=>({translation:{...s.translation,cloud:false}}))
   window.clearTimeout(retry)
   queue?.stop()
   update({busy:'disconnecting'})

@@ -8,6 +8,9 @@ import {assistant} from '../src/locale/assistant.ts'
 import {client} from '../src/locale/client.ts'
 import {imports} from '../src/locale/imports.ts'
 import {mailTools} from '../src/locale/mailTools.ts'
+import {translation} from '../src/locale/translation.ts'
+import {readTranslation} from '../src/locale/readTranslation.ts'
+import {replyTranslation} from '../src/locale/replyTranslation.ts'
 import {analyze} from '../src/parse.ts'
 import {checkCard,excerpt} from '../src/prepared.ts'
 import {demoInbox} from '../src/seed.ts'
@@ -21,7 +24,7 @@ test.afterEach(()=>setLanguage('en'))
 test('Every translation retains the source placeholders, including reordered slots',()=>{
   const seen=new Set<string>()
   const slots=(s:string)=>s.match(/\{\d+\}/g)?.sort()||[]
-  for(const group of [workspace,mail,actions,assistant,imports,client,mailTools]){
+  for(const group of [workspace,mail,actions,assistant,imports,client,mailTools,translation,readTranslation,replyTranslation]){
     for(const [key,pair] of Object.entries(group)){
       assert(!seen.has(key),key)
       seen.add(key)

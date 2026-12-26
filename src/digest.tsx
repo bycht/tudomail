@@ -7,21 +7,25 @@ import { Avatar, Button, Empty, IconButton } from './ui.tsx'
 import { CheckCheck, ChevronRight, LayersIcon, Search, X } from './icons.ts'
 import { MailboxLabel } from './mailboxLabel.tsx'
 import { MobileTop } from './sidebar.tsx'
+import { useTranslatedLetter } from './translation.ts'
+import { ReadExcerpt } from './readTranslation.tsx'
 
 type Group=ReturnType<typeof briefings>[number]
 
 function Issue({letter:l}:{letter:Letter}){
   const now=useView(s=>s.now)
-  const summary=summaryOf(l)
-  const label=tr('Read {0}',l.subject)
-  return <button type="button" className="issue" aria-label={l.read?label:tr('Unread')+' · '+label} onClick={()=>openLetter(l)}>
-    <span><b>{summary}</b>{summary!==l.subject&&<small>{l.subject}</small>}</span>
+  const {letter,ref}=useTranslatedLetter(l)
+  const summary=summaryOf(letter)
+  const label=tr('Read {0}',letter.subject)
+  return <button type="button" ref={ref} className="issue" aria-label={l.read?label:tr('Unread')+' · '+label} onClick={()=>openLetter(l)}>
+    <span><b>{summary}</b>{summary!==letter.subject&&<small>{letter.subject}</small>}</span>
     <time>{!l.read&&<i className="issue-unread"/>}{timeLabel(l.time,now)}</time><ChevronRight size={15}/>
   </button>
 }
 
 function Publication({group}:{group:Group}){
   const {latest,messages,unread,highlights}=group
+  const earlier=highlights[1]&&messages.slice(1,5).find(l=>summaryOf(l)===highlights[1])
   const [limit,more]=useState(4)
   return <article className="publication">
     <header>
@@ -33,7 +37,7 @@ function Publication({group}:{group:Group}){
     <Issue letter={latest}/>
     {messages.length>1&&<details>
       <summary><span>{unread>Number(!latest.read)&&<i className="issue-unread"/>}{tr('Earlier issues')} · {messages.length-1}</span>
-        {highlights[1]&&<small>{highlights[1]}</small>}
+        {earlier&&<small><ReadExcerpt l={earlier}/></small>}
       </summary>
       {messages.slice(1,limit).map(l=><Issue key={l.id} letter={l}/>)}
       {messages.length>limit&&<Button tone="quiet" onClick={()=>more(limit+20)}>{tr('Load more')}</Button>}

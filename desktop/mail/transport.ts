@@ -1,13 +1,13 @@
 import type { ImapFlowOptions } from 'imapflow'
 import { createHash } from 'node:crypto'
-import type { ResolveProxy } from '../../server/imapConnection.ts'
+import { imapClientInfo, type ResolveProxy } from '../../server/imapConnection.ts'
 import { recipients } from '../../src/recipients.ts'
 import { mailPassword } from '../../src/providers.ts'
 import type { MailEvent } from '../../src/mailAccounts.ts'
 import {inboxSessions} from './sessions.ts'
 import { createTransport } from 'nodemailer'
 import type { MailTransport } from './service.ts'
-import { fetchFile, fetchPage, fetchSource, fetchThreadInfo, sourceLimit } from './receive.ts'
+import { fetchBody, fetchFile, fetchPage, fetchSource, fetchThreadInfo, sourceLimit } from './receive.ts'
 import { epoch, MailFailure, requireMail, type StoredAccount } from './settings.ts'
 
 export function imapOptions(a:StoredAccount):ImapFlowOptions{
@@ -15,7 +15,7 @@ export function imapOptions(a:StoredAccount):ImapFlowOptions{
   return {host,port,secure:port===993,doSTARTTLS:port===143?true:undefined,
     auth:{user:a.login,pass:mailPassword(host,a.password)},
     tls:{minVersion:'TLSv1.2',servername:host,rejectUnauthorized:true},
-    clientInfo:{name:'Tudo Mail',version:'1.11.0',vendor:'Tudo'},
+    clientInfo:imapClientInfo(),
     disableAutoIdle:true,disableCompression:true,logger:false,logRaw:false,
     maxLiteralSize:sourceLimit,maxResponseSize:sourceLimit+262144,
     connectionTimeout:12_000,greetingTimeout:10_000,socketTimeout:25_000}
@@ -88,6 +88,11 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
       return open(settings.imapOptions(a),signal,(client,box)=>
         fetchThreadInfo(client,epoch(box.uidValidity,query.sent?sentSpace(a,box.path):a.namespace),query),
         query.sent?undefined:a.id,query.sent)
+    },
+    async readBody(a,input,signal){
+      const sent=input.sent===true
+      return open(settings.imapOptions(a),signal,(client,box)=>
+        fetchBody(client,epoch(box.uidValidity,sent?sentSpace(a,box.path):a.namespace),input),sent?undefined:a.id,sent)
     },
     async source(a,input,signal){
       return open(settings.imapOptions(a),signal,(client,box)=>fetchSource(client,epoch(box.uidValidity,a.namespace),input),a.id)

@@ -15,6 +15,7 @@ import type { MailboxLabels } from './identities.ts'
 import { parties, type ContactBook } from './contacts.ts'
 import {chatIndex} from './topics.ts'
 import {inboxMode,type InboxMode} from './inboxView.ts'
+import {translationPreferences,type TranslationPreferences} from './translationCore.ts'
 
 interface Data {
   demo: Inbox
@@ -24,17 +25,20 @@ interface Data {
   named?:boolean
   theme: 'light'|'dark'|'system'
   lang: Language
+  translation:TranslationPreferences
   motion: boolean
   sort: Sort
   inboxMode: InboxMode
   folded: boolean
+  readerWidth?:number
   labels:MailboxLabels
   notifyCodes:boolean
   notifyFollowUps:boolean
   onlineLogos:boolean
+  autoMailImages?:boolean
 }
 const fresh: Data = {demo:demoInbox(),local:{letters:[],drafts:[]},box:'demo',name:demoName,theme:'light',lang:'en',motion:true,sort:'smart',folded:false,
-  inboxMode:'list',labels:{},notifyCodes:true,notifyFollowUps:true,onlineLogos:true}
+  inboxMode:'list',labels:{},notifyCodes:true,notifyFollowUps:true,onlineLogos:true,translation:translationPreferences()}
 export const useData = create<Data>(()=>fresh)
 // Keep the stored inbox canonical. Language changes only affect the view.
 useData.subscribe((next,prev)=>{if(next.lang!==prev.lang)setLanguage(next.lang)})
@@ -44,7 +48,7 @@ const localizedLetters=new WeakMap<Letter[],{lang:Language,demo:boolean,letters:
 function visibleInbox(state:Data){
   const {lang}=state
   const box=state[state.box]
-  if(lang==='en')return box
+  if(lang==='en'||state.box==='demo'&&state.translation.enabled)return box
   const demo=state.box==='demo'
   const cached=inboxViews.get(box)
   if(cached?.lang===lang&&cached.demo===demo)return cached.value
@@ -79,7 +83,7 @@ export function useFeedLetters(){
   return demo||!preparing.size?letters:letters.filter(l=>!preparing.has(l.id)||l.kind==='newsletter'||!!l.plan?.provisional||readyReply(l))
 }
 
-export type Overlay = {type:'letter', id:string,file?:number} | {type:'contact',id:string} | {type:'compose',draft: Draft,partial?:boolean} |
+export type Overlay = {type:'letter', id:string,file?:number} | {type:'contact',id:string,memberId?:string} | {type:'compose',draft: Draft,partial?:boolean} |
   {type:'offer',id:string} | {type:'subscriptions', ids:string[]} |
   {type:'snooze',ids:string[],mode?:ReminderMode,suggested?:number,label?:string,slot?:number} | {type:'focus',id:string,order?:string[]} | {type:'search',query?:string,index?:number} |
   {type:'mailSetup',id?:string} | {type:'import',files?:File[]} | {type:'settings'|'ai'|'help'|'account'|'navigation'}
@@ -160,14 +164,17 @@ export function openChat(l:Letter,discussion=false){
     inboxMode:topic?'topics':'people',chat:topic?l.id:group?.key,
     chatOrigin:topic&&!fromList?group?.key:undefined,anchor:l.id})
 }
-export function saveContacts(contacts:ContactBook,chat:string){
+export function saveContacts(contacts:ContactBook,chat:string,originalChat:string){
   const box=data().box
   const previous=inbox().contacts
   saveBox({...inbox(),contacts})
   view({chat,inboxMode:'people',chatOrigin:undefined,anchor:undefined})
-  toast.success(tr('Contacts updated'),{action:{label:tr('Undo'),onClick:()=>{
+  toast.success(tr('Contacts updated'),{id:'contact-change',action:{label:tr('Undo'),onClick:()=>{
     const current=data()[box]
-    if(current.contacts===contacts)saveBox({...current,contacts:previous},box)
+    if(current.contacts!==contacts)return
+    saveBox({...current,contacts:previous},box)
+    const active=useView.getState()
+    if(data().box===box&&active.inboxMode==='people'&&active.chat===chat)view({chat:originalChat})
   }}})
 }
 export function switchBox(box: Box) {
@@ -188,16 +195,20 @@ function saveBox(next: Inbox, box = data().box) {
   pref(box === 'demo'?{demo:next}:{local:next})
 }
 export function importLetters(letters: Letter[]) {
-  const {updated,added}=addLocalMail(data().local,letters.map(l=>({...l,arrived:Date.now()})))
+  const {updated,added,restored}=addLocalMail(data().local,letters.map(l=>({...l,arrived:Date.now()})))
   const archived=added.filter(l=>l.folder==='archive').length
   saveBox(updated,'local')
   switchBox('local')
   if (added.some(l=>l.folder==='sent')) {go('all');view({inboxMode:'people'})}
   else if (archived && archived===added.length) go('archive')
   else if (!useAI.getState().progress.size && !added.some(l=>l.folder==='inbox'&&l.kind!=='read')) go('all')
-  const skipped = letters.length-added.length
-  toast.success((added.length ? tr('Imported {0}',qty(added.length,'message')):tr('No new messages')) +
-    (archived?' · '+tr('{0} auto-archived',archived):'')+(skipped?' · '+tr('Skipped {0}',qty(skipped,'duplicate')):''))
+  const skipped = letters.length-added.length-restored
+  toast.success([
+    added.length?tr('Imported {0}',qty(added.length,'message')):!restored&&tr('No new messages'),
+    archived&&tr('{0} auto-archived',archived),
+    restored&&tr('Restored formatting for {0}',qty(restored,'message')),
+    skipped&&tr('Skipped {0}',qty(skipped,'duplicate')),
+  ].filter(Boolean).join(' · '))
 }
 export function archiveSubscriptions(messages:Letter[]){
   if (data().box!=='local')return
@@ -288,14 +299,14 @@ export function dropDraft(id:string) {
   const account=inbox()
   saveBox({...account,drafts:account.drafts.filter(d=>d.id!==id)})
 }
-export function sendDemo(draft:Draft) {
+export function sendDemo(draft:Draft,authored?:Letter['authored']) {
   if(!isAddress(draft.to)||(!draft.text.trim()&&!draft.files?.length))return false
   const m=data().demo
   if(!m.drafts.some(d=>d.id===draft.id))return false
   const timestamp=Date.now()
   const mail:Letter={id:id(),address:demoAddress,from:'Me',to:draft.to,followUp:scheduleFollowUp(draft,timestamp),
     subject:draft.subject.trim()||'(No subject)',text:draft.text.trim(),time:timestamp,kind:'read',folder:'sent',read:true,
-    files:draft.files?.map(f=>f.name),reference:draft.parent}
+    files:draft.files?.map(f=>f.name),reference:draft.parent,authored}
   const letters=[mail,...m.letters.map(l=>l.id!==draft.parent?l:waiting(l)?{...l,followUp:undefined}:{...l,...complete('Replied',timestamp)})]
   saveBox({...m,letters,drafts:m.drafts.filter(d=>d.id!==draft.id)},'demo')
   toast.success(tr('Demo message sent'))
@@ -305,6 +316,23 @@ export function sendDemo(draft:Draft) {
 let stored=Promise.resolve()
 export const persisted=()=>stored
 function dbFailure() {view({saved:false})}
+// The workspace is saved on every draft edit. Keep large mail layouts and
+// inline pictures out of the serialized record, with their lifetime still
+// tied to the letter in this same IndexedDB transaction.
+const bodies=new WeakMap<import('./mailBody.ts').MailBody,Blob>()
+function forStorage(state:Data){
+  const letters=state.local.letters.map(l=>{
+    const body=l.bodyHtml
+    if(!body||body instanceof Blob||!body.images&&!body.css&&body.tree.length<4096)return l
+    let value=bodies.get(body)
+    if(!value){
+      value=new Blob([JSON.stringify(body)],{type:'application/json'})
+      bodies.set(body,value)
+    }
+    return {...l,bodyHtml:value}
+  })
+  return {...state,local:{...state.local,letters}}
+}
 export async function hydrate(samples?:()=>Inbox) {
   const preview=location.protocol==='file:'&&document.documentElement.dataset.preview==='chats'
   const actions=location.protocol==='file:'&&document.documentElement.dataset.preview==='actions'
@@ -316,7 +344,7 @@ export async function hydrate(samples?:()=>Inbox) {
     const store=createStore(native?'tudomail-native-preview-2':actions?'tudomail-actions-preview-1':preview?'tudomail-chats-preview-1':'breezemail-v1','workspace')
     const v = await get<Data>('account',store)
     if (v && Array.isArray(v.demo?.letters) && Array.isArray(v.local?.letters) && (v.box==='demo'||v.box==='local')) {
-      pref({...v,inboxMode:inboxMode(v.inboxMode),lang:validLanguage(v.lang),local:migrateResults(v.local),...refreshDemoProfile(v.name,v.demo)})
+      pref({...v,inboxMode:inboxMode(v.inboxMode),lang:validLanguage(v.lang),translation:translationPreferences(v.translation),local:migrateResults(v.local),...refreshDemoProfile(v.name,v.demo)})
     }
     // Preview updates add only newly published samples. Keep earlier edits,
     // completed cards and deliberately removed samples as the reader left them.
@@ -333,8 +361,8 @@ export async function hydrate(samples?:()=>Inbox) {
         await set(version,true,store)
       }
     }
-    await set('account',data(),store)
-    useData.subscribe(state=>{stored=set('account',state,store).catch(dbFailure)})
+    await set('account',forStorage(data()),store)
+    useData.subscribe(state=>{stored=set('account',forStorage(state),store).catch(dbFailure)})
   } catch {dbFailure()}
   view({ready:true,inboxMode:data().inboxMode})
 }

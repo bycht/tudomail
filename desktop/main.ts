@@ -4,11 +4,13 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import { createAssistant } from './ai/service.ts'
+import { createAvatarService } from './avatars/service.ts'
 import { writeFile } from 'node:fs/promises'
 import { protectedStore } from './protected.ts'
 import { createMailbox } from './mail/service.ts'
 import {createSendWindow} from '../src/sendWindow.ts'
 import {createLogoLookup} from './logos.ts'
+import {loadBodyImages} from './mail/bodyImages.ts'
 import { discover } from './mail/discover.ts'
 import { readAccounts } from './mail/settings.ts'
 import { mailTransport } from './mail/transport.ts'
@@ -42,6 +44,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'breeze',privileges:{
 }}])
 
 let main:BrowserWindow|undefined
+const avatars=createAvatarService()
 const grace=createSendWindow(id=>{
   if(main&&!main.isDestroyed()&&main.webContents.getURL()===origin)main.webContents.send('breeze:mail:committing',id)
 })
@@ -112,9 +115,13 @@ async function setupBridge(){
   })
   planCheck('ready',ai.status().provider==='chatgpt'?'connected':'idle')
   const focused=(e:IpcMainInvokeEvent)=>trusted(e)&&main?.isFocused()
+  ipcMain.handle('breeze:avatars:agents',e=>trusted(e)?avatars.agents():[])
+  ipcMain.handle('breeze:avatars:generate',(e,input:unknown)=>focused(e)?avatars.generate(input):{ok:false,error:'unavailable'})
+  ipcMain.handle('breeze:avatars:cancel',(e,id:unknown)=>{if(trusted(e)&&typeof id==='string')return avatars.cancel(id)})
   const logos=session.fromPartition('persist:sender-logos')
   const lookup=createLogoLookup((url,init)=>logos.fetch(url,{...init,bypassCustomProtocolHandlers:true}))
   ipcMain.handle('breeze:sender-logo',(e,domain)=>trusted(e)?lookup(domain):undefined)
+  ipcMain.handle('breeze:body-images',(e,urls:unknown)=>focused(e)?loadBodyImages(urls):[])
   ipcMain.handle('breeze:saveCalendar',async(e,item:unknown)=>{
     if(!focused(e)||!main)return false
     const file=calendarFile(item)
@@ -152,6 +159,7 @@ async function setupBridge(){
   ipcMain.handle('breeze:mail:change',(e,id,action)=>focused(e)?mail.api.change(id,action):denied)
   ipcMain.on('breeze:mail:cancel',e=>{if(trusted(e))mail.api.cancel()})
   ipcMain.handle('breeze:mail:threadInfo',(e,query)=>trusted(e)?mail.api.threadInfo!(query):denied)
+  ipcMain.handle('breeze:mail:readBody',(e,input)=>trusted(e)?mail.api.readBody!(input):denied)
   ipcMain.handle('breeze:mail:sync',async(e,id,cursor,older,sent)=>{
     if(!trusted(e))return denied
     const result=await mail.api.sync(id,cursor,older,sent===true)
@@ -177,7 +185,10 @@ async function setupBridge(){
   })
   ipcMain.handle('breeze:ai:disconnect',e=>focused(e)?ai.disconnect():trusted(e)?{...ai.status(),error:'connection'}:{})
   ipcMain.handle('breeze:ai:resume',e=>focused(e)?ai.resume():trusted(e)?{...ai.status(),error:'connection'}:{})
-  ipcMain.on('breeze:ai:cancel',e=>{if(trusted(e))ai.cancel()})
+  ipcMain.on('breeze:ai:cancel',e=>{if(trusted(e))ai.cancelCurrent()})
+  ipcMain.handle('breeze:ai:translate',(e,input)=>trusted(e)?ai.translate(input):{error:'disabled'})
+  ipcMain.on('breeze:ai:cancel-translation',e=>{if(trusted(e))ai.cancelTranslation()})
+  ipcMain.on('breeze:ai:cancel-reply-translation',e=>{if(trusted(e))ai.cancelReplyTranslation()})
   ipcMain.handle('breeze:ai:prepare',async(e,input)=>{
     if(!trusted(e))return {error:'disabled'}
     const result=await ai.prepare(input)
@@ -248,6 +259,9 @@ function createWindow(){
     },
   })
   const contents=win.webContents
+  contents.on('did-start-navigation',event=>{if(event.isMainFrame&&!event.isSameDocument)avatars.close()})
+  contents.on('render-process-gone',avatars.close)
+  contents.once('destroyed',avatars.close)
   contents.on('did-start-loading',notices.clear)
   contents.on('render-process-gone',notices.clear)
   contents.on('did-start-loading',()=>grace.cancel())

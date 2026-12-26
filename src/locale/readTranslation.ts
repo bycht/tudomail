@@ -1,0 +1,17 @@
+export const readTranslation = {
+  'Translate to {0}':['翻译为{0}','{0}に翻訳'],
+  'Translate this message':['翻译这封邮件','このメールを翻訳'],
+  'Send only this message to OpenAI for translation?':['仅将这封邮件发给 OpenAI 翻译？','このメールだけを OpenAI に送信して翻訳しますか？'],
+  'Translate again':['重新翻译','もう一度翻訳'],
+  'No translation needed':['无需翻译','翻訳は不要です'],
+  'Show original': ['查看原文','原文を表示'],
+  'Show translation': ['查看译文','翻訳を表示'],
+  'View what was sent': ['查看发出内容','送信した内容を表示'],
+  'View my wording': ['查看我的原稿','自分の原稿を表示'],
+  'Translating message…': ['正在翻译邮件…','メールを翻訳中…'],
+  'Translation unavailable': ['暂时无法翻译','翻訳できませんでした'],
+  'Check your translation settings': ['请检查双向翻译设置','双方向翻訳の設定を確認してください'],
+  'Retry translation': ['重试翻译','再翻訳'],
+  'Translated message': ['邮件译文','翻訳したメール'],
+  'Read full message': ['查看完整邮件','メール全文を表示'],
+} as const

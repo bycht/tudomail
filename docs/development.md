@@ -16,6 +16,7 @@ npm run desktop
 | Command | Purpose |
 | --- | --- |
 | `npm run check` | Check TypeScript |
+| `npm run version:sync` | Copy the version from `package.json` to the lockfile, quick start, README badges and preview download links without bumping or publishing |
 | `npm run icons` | Render the editable SVG as PNGs and a multi-size Windows icon and rebuild the offline editor |
 | `npm test` | Test actions, import, migration, account access, background preparation and desktop safeguards |
 | `npm run desktop` | Build and launch the desktop client |

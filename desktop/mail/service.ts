@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type {createSendWindow} from '../../src/sendWindow.ts'
 import { createUnsubscriber } from './unsubscribe.ts'
 import { threadBatchSize } from '../../src/threadHistory.ts'
+import type { MailBody } from '../../src/mailBody.ts'
 import type { AccountChange, AliasSetup, Delivery, MailClient, MailCursor, MailResult, MailSetup, Receipt, RemoteFile, RemoteMessage, MailPage, ThreadQuery, ThreadInfo } from '../../src/mailAccounts.ts'
 import { asSender, newAlias, cursorOf, MailFailure, newAccount, publicAccount, readAccounts, requireMail, validEpoch, validUID, validateDelivery, type StoredAccount } from './settings.ts'
 
@@ -15,6 +16,7 @@ export interface MailTransport {
   verify(account:StoredAccount,signal:AbortSignal):Promise<void>
   read(account:StoredAccount,cursor:MailCursor|undefined,older:boolean,signal:AbortSignal,sent?:boolean):Promise<MailPage>
   threadInfo?(account:StoredAccount,query:ThreadQuery,signal:AbortSignal):Promise<ThreadInfo[]>
+  readBody?(account:StoredAccount,input:RemoteMessage,signal:AbortSignal):Promise<MailBody|null>
   deliver(account:StoredAccount,input:Delivery):Promise<Receipt>
   download(account:StoredAccount,input:RemoteFile,signal:AbortSignal):Promise<boolean>
   source?(account:StoredAccount,input:RemoteMessage,signal:AbortSignal):Promise<Buffer>
@@ -183,6 +185,28 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport,g
       requireMail(readHeaders,'unavailable')
       await reads.get(query.accountId)?.done
       return withRead(query.accountId,(a,signal)=>readHeaders(a,query,signal))
+    }),
+    readBody:input=>guarded(async()=>{
+      requireMail(input&&validEpoch(input.validity)&&validUID(input.uid)&&(input.sent===undefined||typeof input.sent==='boolean'))
+      const readBody=transport.readBody
+      requireMail(readBody,'unavailable')
+      const account=accountFor(input.accountId)
+      let pending=reads.get(account.id)
+      if(pending){
+        // Sent or thread history can take the slot as Inbox finishes.
+        // Bound the entire wait, even when more than one read goes first.
+        const deadline=Promise.withResolvers<never>()
+        const timer=setTimeout(()=>deadline.reject(new MailFailure('busy')),30_000)
+        try{
+          while(pending){
+            await Promise.race([pending.done,deadline.promise])
+            requireMail(stillConnected(account,accounts),'account')
+            pending.controller.signal.throwIfAborted()
+            pending=reads.get(account.id)
+          }
+        }finally{clearTimeout(timer)}
+      }
+      return withRead(account.id,(a,signal)=>readBody(a,input,signal))
     }),
     send:input=>guarded(()=>send(input)),
     unsubscribe:input=>guarded(()=>unsubscriber.submit(input)),

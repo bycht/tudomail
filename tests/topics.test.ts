@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {chatIndex,subjectOf} from '../src/topics.ts'
-import {chatTarget,importDirection} from '../src/contacts.ts'
+import {chatTarget,conversations,importDirection} from '../src/contacts.ts'
+import {makeInbox} from '../src/inboxView.ts'
+import {receivedFromSelf,selfSender} from '../src/selfMail.ts'
+import type {MailAccount} from '../src/mailAccounts.ts'
 import {parseRaw} from '../src/parse.ts'
 import {maxReferences,referencesFor,threadReferences} from '../src/threadHeaders.ts'
 import {makeDraft,type Letter} from '../src/model.ts'
@@ -21,6 +24,96 @@ const sent=(id:string,time:number,changes:Partial<Letter>={})=>item(id,time,{
 })
 const source=(threadId:string)=>({threadId,uid:2,validity:'1'})
 const ids=(g:{letters:Letter[]})=>g.letters.map(l=>l.id)
+
+test('A self-addressed report synced through both folders has one readable turn and no discussion',async()=>{
+  const bytes=Buffer.from(['From: Me <'+me+'>','To: '+me,'Subject: Daily report','Message-ID: <report@home.example>',
+    'Date: Fri, 25 Dec 2026 00:00:00 +0800','','Today’s report'].join('\r\n'))
+  const client={fetchAll:async(_range:string,query:{source?:boolean})=>query.source?[{uid:1,source:bytes}]:
+    [{uid:1,seq:1,threadId:'845',size:bytes.length}]}
+  const load=async(sent:boolean)=>(await fetchPage(client as unknown as Parameters<typeof fetchPage>[0],'work',
+    {exists:1,uidNext:2,uidValidity:1n},undefined,false,new AbortController().signal,undefined,sent)).letters[0]
+  const incoming=await load(false),outgoing=await load(true)
+  for(const letters of [[incoming,outgoing],[outgoing,incoming]]){
+    const box=makeInbox(letters)
+    const {people,topics,contacts}=box.index
+    assert.equal(people.length,1)
+    assert.deepEqual(ids(people[0]),[incoming.id])
+    assert.equal(people[0].letters[0],incoming)
+    assert.equal(people[0].unread,1)
+    assert.equal(contacts.get(outgoing.id)?.[0],people[0])
+    assert.deepEqual(topics,[])
+    assert.equal(box.rows[0].discussion,undefined)
+    assert.equal(box.byId.get(outgoing.id),outgoing)
+    assert.equal(box.byId.get(incoming.id),incoming)
+    assert.equal(incoming.read,false)
+  }
+})
+
+test('Self mail keeps the real parent, including a local receipt, alias, archive and late reply',()=>{
+  const report=sent('report',1,{to:me,accountId:'alias',mailboxId:'work',text:'Notes\r\nHere',files:['notes.pdf']})
+  const inbox=item('in',2,{address:me.toUpperCase(),messageId:report.messageId,text:'Notes\nHere',folder:'archive',
+    read:true,files:['notes.pdf'],remote:{...source('daily'),recipients:[me]}})
+  const reply=sent('reply',3,{to:me,reference:report.id,subject:'More information'})
+  const index=chatIndex([reply,inbox,report])
+  assert.deepEqual(ids(index.people[0]),['in','reply'])
+  assert.deepEqual(ids(index.byLetter.get('report')!),['in','reply'])
+  assert.equal(index.byLetter.get('in'),index.byLetter.get('report'))
+  assert.equal(index.turnId('report'),'in')
+  assert.equal(index.sentByTurn.get('in'),report)
+  assert.equal(index.people[0].unread,0)
+  assert.deepEqual(ids(conversations([report,inbox])[0]),['in'])
+  const next={...reply,reference:undefined,threadRefs:[report.messageId!]}
+  assert.deepEqual(chatIndex([report,inbox,next]).topics.map(ids),[['in','reply']])
+})
+
+test('Self mail never hides other recipients, unrelated mailboxes, ambiguous copies or different content',()=>{
+  const report=sent('report',1,{to:me,text:'Report',contentDigest:'full'})
+  const inbox=item('in',1,{address:me,messageId:report.messageId,text:'Report',contentDigest:'full',
+    remote:{...source('one'),recipients:[me]}})
+  for(const patch of [{to:lin,cc:me},{to:me+', '+lin},{cc:lin},{bcc:lin},{accountId:'other'},{address:lin},
+    {subject:'Other'},{messageId:'<next@studio.example>'},{contentDigest:'changed'},{text:'Correction'},
+    {files:['new.pdf']},{remote:{...source('one'),sent:true,limited:true}}]){
+    const changed={...report,...patch}
+    const group=chatIndex([inbox,changed]).people.find(p=>p.addresses.includes(me))!
+    assert.equal(group.letters.length,2,JSON.stringify(patch))
+  }
+  assert.equal(chatIndex([inbox,{...inbox,id:'another'},report]).people[0].letters.length,3)
+  assert.equal(chatIndex([inbox,{...report,id:'another'},report]).people[0].letters.length,3)
+  const shared={...inbox,copies:[{...source('two'),accountId:'two'}]}
+  const other={...report,id:'another',accountId:'two'}
+  assert.equal(chatIndex([shared,report,other]).people[0].letters.length,3)
+  assert.deepEqual(ids(makeInbox([shared,report,other],undefined,'two').index.people[0]),['in'])
+  assert.equal(chatIndex([inbox,{...report,folder:'trash',previous:'sent'}]).people[0].letters[0],inbox)
+  assert.equal(chatIndex([report,{...inbox,folder:'trash'}]).people[0].letters[0],report)
+})
+
+test('Without a Message-ID, only a matching provider thread, recipient, timestamp and content suffice',()=>{
+  const report=sent('report',1,{to:me,messageId:undefined,remote:{...source('one'),sent:true}})
+  const inbox=item('in',1,{address:me,messageId:undefined,text:report.text,remote:{...source('one'),recipients:[me]}})
+  assert.deepEqual(ids(chatIndex([report,inbox]).people[0]),['in'])
+  for(const change of [{remote:{...source('two'),recipients:[me]}},{remote:source('one')},{time:2},{text:'New report'}])
+    assert.equal(chatIndex([report,{...inbox,...change}]).people[0].letters.length,2)
+})
+
+test('Partially synced self mail never makes recurring subjects into replies',()=>{
+  const a=sent('first',1,{to:me,remote:{...source('one'),sent:true}})
+  const b=sent('second',day,{to:me,remote:{...source('two'),sent:true}})
+  const incoming=item('in',day,{address:me,text:b.text,messageId:b.messageId})
+  assert.equal(chatIndex([a,b,incoming]).topics.length,0)
+  const replyTitle='Re: '+a.subject
+  assert.equal(chatIndex([a,{...b,subject:replyTitle},{...incoming,subject:replyTitle}]).topics.length,0)
+  assert.deepEqual(chatIndex([a,{...b,reference:a.id},incoming]).topics.map(ids),[['first','in']])
+})
+
+test('An inbox-only self card requires a matching connected identity and a single recipient',()=>{
+  const accounts=[{id:'work',email:lin,aliases:[{id:'alias',email:me}]}] as MailAccount[]
+  const inbox=item('in',1,{address:me.toUpperCase(),remote:{...source('self'),recipients:[me]}})
+  assert.equal(selfSender(inbox,accounts)?.id,'alias')
+  assert.equal(receivedFromSelf(inbox,accounts),true)
+  assert.equal(receivedFromSelf(inbox,[]),false)
+  assert.equal(receivedFromSelf({...inbox,accountId:'other'},accounts),false)
+  assert.equal(receivedFromSelf({...inbox,remote:{...source('self'),recipients:[me,song]}},accounts),false)
+})
 
 test('One contact has interleaved subjects. One discussion can include several contacts and each turn appears once',()=>{
   const a=item('a',1,{folder:'archive',history:true,read:true})

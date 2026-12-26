@@ -1,7 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { ImapFlow, type ImapFlowOptions } from 'imapflow'
+import pkg from '../package.json' with {type:'json'}
 
 export type ResolveProxy=(url:string)=>Promise<string>
+
+export function imapClientInfo(){
+  return {name:pkg.productName,version:pkg.version,vendor:'Tudo'}
+}
 
 const unreachable=new Set([
   'CONNECT_TIMEOUT','GREETING_TIMEOUT','ENOTFOUND','EAI_AGAIN','ETIMEDOUT',

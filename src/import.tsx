@@ -2,7 +2,7 @@ import { tr, known, qty } from './i18n.ts'
 import { useState, useRef, useEffect } from 'react'
 import clsx from 'clsx'
 import { useData, show, switchBox, dismiss, importLetters, useView } from './store.ts'
-import { kinds, isAddress, matchesRule, type Letter } from './model.ts'
+import { importKinds, kinds, isAddress, matchesRule, type Letter } from './model.ts'
 import { senderLabel } from './samples.ts'
 import { importDirection, parties } from './contacts.ts'
 import { addressList } from './recipients.ts'
@@ -112,11 +112,12 @@ export function ImportDialog({files}:{files?:File[]}) {
       if(token===last.current)preview([],[tr('Couldn’t reach the mail service. Try again or import files instead.')])
     }
   }
-  const seen = new Set(existing.map(l=>l.id))
-  const duplicates=letters.map(l=>{if(seen.has(l.id))return true;seen.add(l.id);return false})
-  const available=duplicates.filter(v=>!v).length
   const imported=mode!=='remote'&&letters.some(l=>l.to||l.cc)
   const previewList=imported?letters.map(l=>importDirection(l,own)):letters
+  const kindsByRow=importKinds(existing,previewList)
+  const duplicates=kindsByRow.map(kind=>kind==='duplicate')
+  const available=duplicates.filter(v=>!v).length
+  const restoring=kindsByRow.some((kind,i)=>kind==='format'&&!excluded.has(i))
   const selected=previewList.filter((_,i)=>!duplicates[i]&&!excluded.has(i))
   const invalidOwn=imported&&!!own.trim()&&(!addressList(own).length||addressList(own).some(a=>
     !isAddress(a)||!previewList.some(l=>l.folder==='sent'&&l.address.toLowerCase()===a.toLowerCase())))
@@ -139,7 +140,7 @@ export function ImportDialog({files}:{files?:File[]}) {
             disabled={duplicates[i]} onClick={()=>{const next=new Set(excluded);if(next.has(i))next.delete(i);else next.add(i);exclude(next)}}>
           <SelectBox active={!duplicates[i]&&!excluded.has(i)}/><Avatar localOnly l={l.folder==='sent'?{from:parties(l)[0]||l.from,address:parties(l)[0]}:l} size={33}/>
           <span className="import-copy"><b>{l.subject}</b><small>{l.folder==='sent'?tr('To {0}',l.to||l.cc||''):senderLabel(l)}{l.listId?' · '+l.listId:l.action&&l.action!==l.subject?' · '+l.action:''}</small></span>
-          <span className={clsx('mail-kind',!duplicates[i]&&l.kind)}>{duplicates[i]?tr('Duplicate'):l.folder==='sent'?tr('Sent'):matchesRule(l,rules)?tr('Auto-archive'):tr(kinds[l.kind])}</span>
+          <span className={clsx('mail-kind',kindsByRow[i]==='new'&&l.kind)}>{duplicates[i]?tr('Duplicate'):kindsByRow[i]==='format'?tr('Restore formatting'):l.folder==='sent'?tr('Sent'):matchesRule(l,rules)?tr('Auto-archive'):tr(kinds[l.kind])}</span>
         </button>)}
       </div>:<>
         <div className="segments import-tabs">
@@ -174,7 +175,7 @@ export function ImportDialog({files}:{files?:File[]}) {
     </section>
     {(openPreview||mode!=='file')&&<footer className="sheet-foot">
       {openPreview?<><Button tone="quiet" onClick={()=>choose(mode)}><ArrowLeft size={15}/>{tr('Back')}</Button><i/>
-        {available>0?<Button tone="main" busy={committing} disabled={!count||invalidOwn} onClick={()=>{setCommitting(true);importLetters(selected)}}>{tr('Import {0}',qty(count,'message'))}</Button>:
+        {available>0?<Button tone="main" busy={committing} disabled={!count||invalidOwn} onClick={()=>{setCommitting(true);importLetters(selected)}}>{tr(restoring?'Confirm {0}':'Import {0}',qty(count,'message'))}</Button>:
           <Button tone="main" onClick={()=>switchBox('local')}>{tr('Open local inbox')}</Button>}</>:
         mode==='remote'?<>
           {window.breeze?.mail&&<Button tone="quiet" onClick={()=>show({type:'mailSetup'})}>{tr('Add account')}</Button>}<i/>

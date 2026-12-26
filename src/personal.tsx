@@ -6,6 +6,7 @@ import type { Box } from './model.ts'
 import { Sheet, Button } from './ui.tsx'
 import { Check, ChevronRight, Keyboard, Monitor, Moon, Sun, SmartMail, Tray, Trash, Upload, Gear, Keys, RotateCcw, Inbox, Archive } from './icons.ts'
 import { AIRow } from './aiSettings.tsx'
+import { TranslationSettings } from './translationSettings.tsx'
 import { useMail } from './sync.ts'
 import { mod } from './sidebar.tsx'
 
@@ -37,7 +38,7 @@ export function Shortcuts(){
   </Sheet>
 }
 export function Preferences(){
-  const {theme,motion,local,lang,notifyCodes,notifyFollowUps,onlineLogos}=useData()
+  const {theme,motion,local,lang,notifyCodes,notifyFollowUps,onlineLogos,autoMailImages}=useData()
   const name=useProfileName()
   const demo=useDemo()
   const {accounts,status,error,sending}=useMail()
@@ -67,6 +68,7 @@ export function Preferences(){
         </div>
         <button className="setting" onClick={()=>show({type:'help'})}><Keyboard size={18}/><span>{tr('Keyboard shortcuts')}</span><ChevronRight size={16}/></button>
       </section>
+      <TranslationSettings/>
       {window.breeze?.notices&&<section className="settings-block">
         <h3>{tr('Desktop notifications')}</h3>
         <div className="setting notify-setting">
@@ -80,6 +82,10 @@ export function Preferences(){
       </section>}
       <section className="settings-block">
         <h3>{tr('Mail')}</h3>
+        {window.breeze?.bodyImages&&<div className="setting notify-setting">
+          <span>{tr('Automatically show external images')}<small id="mail-images-hint">{tr('Loading images directly can reveal your IP address and when you open mail to the sender.')}</small></span>
+          <Switch.Root checked={autoMailImages===true} onCheckedChange={autoMailImages=>pref({autoMailImages})} className="toggle" aria-label={tr('Automatically show external images')} aria-describedby="mail-images-hint"><Switch.Thumb className="switch-thumb"/></Switch.Root>
+        </div>}
         {window.breeze?.senderLogo&&<div className="setting notify-setting">
           <span>{tr('Look up missing logos')}<small id="sender-logo-hint">{tr('Only the organization domain is sent to Twenty.')}</small></span>
           <Switch.Root checked={onlineLogos} onCheckedChange={onlineLogos=>pref({onlineLogos})} className="toggle" aria-label={tr('Look up missing logos')} aria-describedby="sender-logo-hint"><Switch.Thumb className="switch-thumb"/></Switch.Root>

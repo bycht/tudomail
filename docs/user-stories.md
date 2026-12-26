@@ -157,6 +157,17 @@ The print shop lists two prices. I want to see which costs less at my quantity, 
 - Edits recalculate locally. I can change a value, reset it or return to saved values after a restart. If an edit fails I can correct it using the last working view. An unfinished calculation cannot be adopted.
 - I can inspect a proposed reply before sending. The tool cannot change recipients, automatically submit a form or open an external page. I can still reply or finish the task using the mailbox controls.
 
+## 14 · Read and reply across languages
+
+I want to read a conversation and compose a reply in my preferred language while my correspondent receives the message in the language they used.
+
+- I can set reading and reply languages separately, review usage terms and leave translation off.
+- Inbox, Today, the reader and conversations show translated content when available. I can check the original without changing a reply or a task.
+- I can translate one older message without turning on automatic translation, or process older mail in the background and pause or resume from Settings.
+- I can reply to an untranslated archive message in my own language and preview the reply in the original sender's language.
+- A reply matches the message I am answering. I can preview the outgoing wording, select another language or choose my own text. Ambiguous destinations require a choice.
+- A failed or stale translation cannot be sent. Undo and retry retain my draft. Sent lets me compare the text I wrote with the text actually submitted.
+
 ## What to check in a usability session
 
 | Task | Observable outcome |

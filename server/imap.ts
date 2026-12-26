@@ -1,5 +1,5 @@
 import type { ImapFlow, ImapFlowOptions } from 'imapflow'
-import { connectImap, type ResolveProxy } from './imapConnection.ts'
+import { connectImap, imapClientInfo, type ResolveProxy } from './imapConnection.ts'
 import { isAddress, type Letter } from '../src/model.ts'
 import { parseRaw } from '../src/parse.ts'
 import { mailPassword, mailProvider, recentLimit } from '../src/providers.ts'
@@ -65,7 +65,7 @@ export function connectionOptions(input:unknown):ImapFlowOptions {
     host:provider.host, port:993, secure:true,
     tls:{rejectUnauthorized:true,servername:provider.host,minVersion:'TLSv1.2'},
     auth:{user,pass:mailPassword(provider.host,pass)},
-    clientInfo:{name:'Tudo Mail', version:'1.4.3', vendor:'Tudo'},
+    clientInfo:imapClientInfo(),
     disableAutoIdle:true, disableCompression:true,
     logger:false, logRaw:false, maxLiteralSize:maxMail, maxResponseSize:maxMail+65536,
     connectionTimeout:12000, greetingTimeout:10000, socketTimeout:18000

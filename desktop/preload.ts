@@ -4,7 +4,13 @@ import type {DesktopBridge} from './bridge.ts'
 import type {NoticeEvent} from '../src/notices.ts'
 
 const api: DesktopBridge = {
+  avatars:{
+    agents:()=>ipcRenderer.invoke('breeze:avatars:agents'),
+    generate:request=>ipcRenderer.invoke('breeze:avatars:generate',request),
+    cancel:requestId=>ipcRenderer.invoke('breeze:avatars:cancel',requestId)
+  },
   senderLogo:domain=>ipcRenderer.invoke('breeze:sender-logo',domain),
+  bodyImages:urls=>ipcRenderer.invoke('breeze:body-images',urls),
   saveText:text=>ipcRenderer.invoke('breeze:saveText',text),
   saveCalendar:item=>ipcRenderer.invoke('breeze:saveCalendar',item),
   notices:{
@@ -30,6 +36,7 @@ const api: DesktopBridge = {
     cancel:()=>ipcRenderer.send('breeze:mail:cancel'),
     sync:(id,cursor,older,sent)=>ipcRenderer.invoke('breeze:mail:sync',id,cursor,older,sent),
     threadInfo:query=>ipcRenderer.invoke('breeze:mail:threadInfo',query),
+    readBody:input=>ipcRenderer.invoke('breeze:mail:readBody',input),
     async send(input,committing){
       const commit=(_:Electron.IpcRendererEvent,id:string)=>{if(id===input.id)committing?.()}
       ipcRenderer.on('breeze:mail:committing',commit)
@@ -49,6 +56,9 @@ const api: DesktopBridge = {
     disconnect: () => ipcRenderer.invoke('breeze:ai:disconnect'),
     cancel: () => ipcRenderer.send('breeze:ai:cancel'),
     prepare: input => ipcRenderer.invoke('breeze:ai:prepare',input),
+    translate: input => ipcRenderer.invoke('breeze:ai:translate',input),
+    cancelTranslation: () => ipcRenderer.send('breeze:ai:cancel-translation'),
+    cancelReplyTranslation: () => ipcRenderer.send('breeze:ai:cancel-reply-translation'),
   },
   theme: (value,lang) => ipcRenderer.send('breeze:theme',value,lang),
   preview: (email,code) => ipcRenderer.invoke('breeze:preview',{email,code}),

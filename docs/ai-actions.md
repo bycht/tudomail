@@ -1,5 +1,23 @@
 # AI actions in Tudo Mail
 
+## Two-way translation
+
+In **Settings → Two-way translation**, choose a reading language independently of the interface. **Match incoming message** uses the email being answered. Choose a language next to Send for a mixed conversation or a changed recipient list. **Preview translation** shows the outgoing body. Editing invalidates the preview and blocks sending until the new translation is ready. **Use my exact wording** sends the text you wrote.
+
+Mail stays in its original language on the server. Translations for the selected language are cached with the local message. In Sent you can read your own wording and inspect the actual sent copy. Undo and failed delivery preserve your draft. Replies keep the original subject. New messages without a parent use the text you write.
+
+Translation starts off. Built-in demo translations stay local. When enabled with a connected AI account, GPT-6.3 Astra identifies the language and translates real messages. New arrivals and the 50 most recent inbox and sent messages are prepared in the background. Older messages are translated as they appear on screen. The message, its display text and your reply draft after a typing pause can be sent to OpenAI. To maintain context, direct replies can include up to 6,000 characters of the original message. Even same-language mail uses the model to identify the language. This is separate from the history choice for AI actions.
+
+Long messages may use more than one request. Your selected ChatGPT plan or OpenAI API billing applies. After connecting or changing providers, allow translation in Settings if prompted. Recognized sign-in and pickup codes stay local. The translator does not receive attachments or recipient headers. Check the original and preview before relying on important details.
+
+### Older mail
+
+**Match incoming message** also works on a direct reply to an old or archived message, including mail from before you connected AI. With **Keep original** selected, Astra can identify the language as you write without translating the received body. There is no need to run a batch first.
+
+With automatic reading off, open an email and choose **Translate to**. The target is your reading language, or the interface language if you chose **Keep original**. When automatic translation has no permission, you can authorize just that message. The reader can reuse its saved translation. Choose **Translate again** from the message menu to request a fresh one.
+
+For a batch, enable two-way translation, select a reading language and choose **Translate older mail**. This sends the remaining local messages from all accounts to OpenAI, including imported, archived and sent messages. It skips Trash, detected sensitive mail, drafts and existing translations in that language. Closing Settings keeps the batch running. Pausing lets the current message finish and leaves automatic reading active. After a restart, start the batch again to pick up the remaining messages.
+
 [Overview](../README.md) · [Connect](#connect-on-windows) · [Today](#what-you-see-in-today) · [Custom tools](#request-a-custom-tool) · [Data sharing](#what-leaves-your-device)
 
 You can use the inbox, conversations, local summaries and code detection without an AI connection. Connect Astra on Windows to get suggested replies, reminders and tools tailored to the message.

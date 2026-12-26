@@ -77,15 +77,15 @@ export function SentReminder({l}:{l:Letter}){
   </div>
 }
 
-export function FollowUpCard({l}:{l:Letter}){
+export function FollowUpCard({l,subject=l.subject}:{l:Letter,subject?:string}){
   const now=useView(s=>s.now)
   const address=l.to||l.cc||l.bcc||''
   return <>
-    <button className="card-hit" aria-label={tr('View sent message')+' · '+l.subject} onClick={()=>openLetter(l)}/>
+    <button className="card-hit" aria-label={tr('View sent message')+' · '+subject} onClick={()=>openLetter(l)}/>
     <Avatar l={{from:address,address}} size={42}/>
     <div className="card-content">
       <div className="meta"><b>{tr('To {0}',address)}</b><MailboxLabel mail={l}/><time>{timeLabel(l.time,now)}</time></div>
-      <h2>{l.subject}</h2>
+      <h2>{subject}</h2>
       <FollowUpTime l={l}/>
       <div className="card-footer">
         <FollowUpButtons l={l}/>

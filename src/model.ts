@@ -25,6 +25,9 @@ export type UnsubscribeStatus = 'submitted' | 'manual' | 'failed' | 'unknown'
 export type RemoteSource={validity:string,uid:number,limited?:boolean,recipients?:string[],sent?:boolean,threadId?:string|null}
 export interface Letter {
   id: string
+  /** The writer's local copy. text always contains the actual wire body. */
+  authored?: {text:string,language:string}
+  translation?: import('./translationCore.ts').SavedTranslation
   accountId?: string
   messageId?: string
   threadRefs?: string[]
@@ -43,6 +46,8 @@ export interface Letter {
   bcc?: string
   subject: string
   text: string
+  /** Missing on older copies. Null when the MIME message has no usable rich part. */
+  bodyHtml?: import('./mailBody.ts').MailBody|Blob|null
   time: number
   stamp?: Stamp
   kind: Kind
@@ -87,6 +92,7 @@ export interface Letter {
 
 export interface Draft {
   id: string
+  replyLanguage?: string
   followDays?: FollowDays
   accountId?: string
   files?: Attachment[]
@@ -251,7 +257,9 @@ export function matchMail(l: Letter, search: string) {
   if(!search.trim())return true
   const match=matchingFile(l,search)
   if(match&&match.rank>1)return true
-  const content = [l.from,l.address,l.to,l.cc,l.bcc,l.subject,l.summary,l.action,l.plan?.lead,l.extra,l.savedSheets?.map(s=>s.label+' '+s.text).join(' '),l.tools?.map(t=>t.label).join(' '),l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),l.text,l.code,l.result,kinds[l.kind],l.result&&tr(l.result),tr(kinds[l.kind])].filter(Boolean).join(' ').toLocaleLowerCase()
+  const content = [l.from,l.address,l.to,l.cc,l.bcc,l.subject,l.summary,l.action,l.plan?.lead,l.extra,l.savedSheets?.map(s=>s.label+' '+s.text).join(' '),l.tools?.map(t=>t.label).join(' '),l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),
+    l.authored?.text,l.translation?.pairs.map(([,translated])=>translated).join(' '),
+    l.text,l.code,l.result,kinds[l.kind],l.result&&tr(l.result),tr(kinds[l.kind])].filter(Boolean).join(' ').toLocaleLowerCase()
   return search.toLocaleLowerCase().trim().split(/\s+/).every(word => content.includes(word)||!!match&&searchName(match.name).includes(searchName(word)))
 }
 export function searchMail(letters:Letter[],input:string){
@@ -310,13 +318,28 @@ export function matchesRule(l:Letter,rules?:ArchiveRule[]){
   const candidate=archiveRule(l)
   return !!candidate&&rules.some(rule=>rule.key===candidate.key)
 }
-export function addLocalMail(current:Inbox, incoming:Letter[]){
-  const seen=new Set(current.letters.map(l=>l.id))
-  const added:Letter[]=[]
-  for(const mail of incoming){
-    if(seen.has(mail.id))continue
+// Preview and commit use the same checks. A reused Message-ID alone must
+// never replace an existing message's contents or change its local state.
+export function importKinds(existing:Letter[],incoming:Letter[]){
+  const saved=new Map(existing.map(l=>[l.id,l]))
+  const seen=new Set<string>()
+  return incoming.map(mail=>{
+    if(seen.has(mail.id))return 'duplicate'
+    const old=saved.get(mail.id)
+    if(old&&(old.remote||mail.remote||old.bodyHtml!==undefined||!mail.bodyHtml||
+      old.address!==mail.address||old.subject!==mail.subject||old.text!==mail.text))return 'duplicate'
     seen.add(mail.id)
-    added.push(matchesRule(mail,current.rules)?moveLetter(mail,'archive'):mail)
+    return old?'format':'new'
+  })
+}
+export function addLocalMail(current:Inbox, incoming:Letter[]){
+  const kinds=importKinds(current.letters,incoming)
+  const formats=new Map<string,Letter['bodyHtml']>()
+  const added:Letter[]=[]
+  for(const [i,mail] of incoming.entries()){
+    if(kinds[i]==='format')formats.set(mail.id,mail.bodyHtml)
+    if(kinds[i]==='new')added.push(matchesRule(mail,current.rules)?moveLetter(mail,'archive'):mail)
   }
-  return {updated:{...current,letters:[...added,...current.letters]},added}
+  const letters=formats.size?current.letters.map(l=>formats.has(l.id)?{...l,bodyHtml:formats.get(l.id)}:l):current.letters
+  return {updated:{...current,letters:[...added,...letters]},added,restored:formats.size}
 }

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { FetchMessageObject, ImapFlow } from 'imapflow'
 import PostalMime from 'postal-mime'
 import { analyze, parseRaw, parseLimits, visibleAddresses } from '../../src/parse.ts'
+import { extractBody } from '../../src/mailBody.ts'
 import { threadReferences } from '../../src/threadHeaders.ts'
 import type { Letter } from '../../src/model.ts'
 import type { MailCursor, MailPage, RemoteFile, RemoteMessage, ThreadInfo, ThreadQuery } from '../../src/mailAccounts.ts'
@@ -76,10 +77,10 @@ async function messages(client:Reader,meta:Meta[],accountId:string,validity:stri
         letter.threadRefs=threadReferences([{key:'in-reply-to',value:entry.envelope.inReplyTo}])
       const threadId=providerId(entry.threadId)
       if(sent){
-        const {address,from,subject,text,time,messageId,threadRefs,files,inlineFiles,contentDigest}=letter
+        const {address,from,subject,text,bodyHtml,time,messageId,threadRefs,files,inlineFiles,contentDigest}=letter
         letters.push({
           id:'imap-sent-'+accountId+'-'+validity+'-'+uid,accountId,mailboxId:accountId,folder:'sent',kind:'read',
-          from,address,subject,text,time,messageId,threadRefs,files,inlineFiles,contentDigest,read:true,star:!!entry.flags?.has('\\Flagged'),
+          from,address,subject,text,bodyHtml,time,messageId,threadRefs,files,inlineFiles,contentDigest,read:true,star:!!entry.flags?.has('\\Flagged'),
           to:letter.to||visibleAddresses(entry.envelope?.to),cc:letter.cc||visibleAddresses(entry.envelope?.cc)||undefined,
           remote:{sent:true,uid,validity,limited,threadId},
         })
@@ -149,6 +150,12 @@ export async function fetchSource(client:Reader,validity:string,file:RemoteMessa
   const item=await client.fetchOne(String(file.uid),{uid:true,source:true},{uid:true})
   requireMail(item&&item.uid===file.uid&&item.source?.length&&item.source.length<=sourceLimit,'file')
   return item.source
+}
+// Restore only the display body for a message synced by a text-only version.
+// The original MIME and unrelated attachments stay in the main process.
+export async function fetchBody(client:Reader,validity:string,input:RemoteMessage){
+  const mail=await PostalMime.parse(await fetchSource(client,validity,input),parseLimits)
+  return extractBody(mail)??null
 }
 export async function fetchFile(client:Reader,validity:string,file:RemoteFile){
   const mail=await PostalMime.parse(await fetchSource(client,validity,file),parseLimits)

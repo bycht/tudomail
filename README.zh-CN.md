@@ -1,8 +1,8 @@
 <div align="center">
   <h1><img src="./release/previews/mascot.svg" width="80" align="middle" alt=""><br>Tudo Mail</h1>
   <p><b>开源的 Windows 邮件客户端，把多个邮箱里要回复、要跟进的事列在「今天」。</b></p>
-  <p><a href="https://github.com/bycht/tudomail/releases/latest">下载 Windows 版</a> · <a href="#试用示例邮箱">试用示例邮箱</a> · <a href="./README.md">English</a></p>
-  <a href="https://github.com/bycht/tudomail/releases"><img src="https://img.shields.io/github/v/release/bycht/tudomail?label=version&amp;style=flat-square" alt="最新版本"></a>
+  <p><a href="https://github.com/bycht/tudomail/releases/tag/v0.14.4">下载 Windows 预览版</a> · <a href="#试用示例邮箱">试用示例邮箱</a> · <a href="./README.md">English</a></p>
+  <a href="./package.json"><img src="https://img.shields.io/badge/预览版-0.14.4-287B65?style=flat-square" alt="预览版 0.14.4"></a>
   <a href="./docs/guide.md#get-started"><img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT 许可证"></a>
 </div>
@@ -31,7 +31,7 @@
 
 **安装 Windows 版**
 
-从 [Releases](https://github.com/bycht/tudomail/releases/latest) 下载 x64 安装包或免安装 ZIP。两者均未签名，运行前请[核对 SHA-256](./docs/guide.md#get-started)。免安装版需完整解压，再打开 `Tudo Mail.exe`。
+从 [Windows 预览版发布页](https://github.com/bycht/tudomail/releases/tag/v0.14.4)下载 x64 安装包或免安装 ZIP。两者均未签名，运行前请[核对 SHA-256](./docs/guide.md#get-started)。免安装版需完整解压，再打开 `Tudo Mail.exe`。
 
 首次打开会进入示例邮箱。在 **Settings → Language** 里选「简体中文」即可切换语言。
 
@@ -71,9 +71,9 @@
 
 ## 开发预览
 
-以下功能仍在开发中，当前的 `main` 分支和 Windows 版 v1.11.0 均未包含。
+Windows 预览版已支持以下功能。Tudo Mail 在正式发布前统一使用 `0.x` 版号，本次预览版比此前的 `1.x` 版本更新。
 
-**保留邮件排版**　阅读时可看到标题、表格、按钮和内嵌图片。外部图片默认隐藏，Windows 版点「显示图片」只加载当前邮件的图片。打开旧邮件时会从已连接的邮箱补取排版。以前从文件导入的邮件，重新导入同一份 `.eml` 即可恢复排版。
+**保留邮件排版**　原文和译文共用标题、表格、按钮和内嵌图片。外部图片默认隐藏，Windows 版可点「显示图片」，也可在「设置 → 邮件」开启「自动显示外部图片」。直接加载图片可能让发件人知道你的 IP 地址和开信时间。旧邮件打开后会从已连接的邮箱补取排版。以前从文件导入的邮件，重新导入同一份 `.eml` 即可恢复排版。
 
 **双向翻译**　在「设置 → 双向翻译」把阅读语言设为简体中文，回复语言设为「跟随来信」。收到日文邮件，就能用中文读信、写回复，点「预览译文」核对将发出的日文。点「查看原文」可核对来信。
 

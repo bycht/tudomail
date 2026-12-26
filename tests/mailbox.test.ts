@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
+import pkg from '../package.json' with {type:'json'}
+import {connectionOptions} from '../server/imap.ts'
 import {analyze} from '../src/parse.ts'
 import {createPreparationQueue} from '../src/prepareQueue.ts'
 import {createMailbox,type MailTransport} from '../desktop/mail/service.ts'
@@ -25,6 +28,25 @@ function page(accountId:string,uid:number,time:number,validity='7'):MailPage {
     address:'someone@company.example',from:'Mia',subject:'Meeting',text:'Can you join?',folder:'inbox',time,kind:'reply'}
   return {cursor:{validity,high:uid},letters:[letter]}
 }
+
+test('Desktop and web IMAP clients and release files use the project version',()=>{
+  const lock=JSON.parse(readFileSync(new URL('../package-lock.json',import.meta.url),'utf8'))
+  assert.equal(lock.version,pkg.version)
+  assert.equal(lock.packages[''].version,pkg.version)
+  const guide=readFileSync(new URL('../release/Quick start.txt',import.meta.url),'utf8')
+  assert.equal(guide.split(/\r?\n/,1)[0],`${pkg.productName} ${pkg.version} · Windows`)
+  for(const file of ['README.md','README.zh-CN.md','docs/guide.md']){
+    const readme=readFileSync(new URL('../'+file,import.meta.url),'utf8')
+    const links=readme.match(/https:\/\/github\.com\/bycht\/tudomail\/releases\/[^"\s)]+/g)
+    assert.ok(links?.every(link=>link.endsWith('/tag/v'+pkg.version)),file)
+    if(file==='docs/guide.md')continue
+    const badge=readme.split('\n').find(line=>line.includes('href="./package.json"'))
+    assert.ok(badge?.includes(`-${pkg.version}-`) && badge.includes(` ${pkg.version}"`),file)
+  }
+  assert.equal(imapOptions(newAccount(sample,'a')).clientInfo?.version,pkg.version)
+  assert.equal(connectionOptions({email:'fixture@gmail.com',code:'fixture'}).clientInfo?.version,pkg.version)
+})
+
 test('Domain settings require secure mail transports, validate identity and block header injection',()=>{
   assert.equal(detectService('a@web.example'),'custom')
   assert.equal(detectService('a@Gmail.com'),'gmail')

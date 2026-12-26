@@ -84,11 +84,11 @@ export async function planModel(http:Transport,signal:AbortSignal,credential:str
   return ASTRA_MODEL
 }
 
-// Never publish streamed fragments. A complete, validated result replaces one card atomically.
-async function completed(response:Response,mail:MailExcerpt):Promise<Preparation>{
-  if(!response.body)return {error:'invalid'}
+// Never publish streamed fragments to a reader or the delivery queue.
+async function completed(response:Response):Promise<string|undefined>{
+  if(!response.body)return
   const reader=response.body.getReader()
-  let result:Preparation|undefined
+  let result:string|undefined
   let bytes=0
   const decoder=new TextDecoder()
   const parser=createParser({maxBufferSize:1_000_000,onEvent({data}){
@@ -109,8 +109,8 @@ async function completed(response:Response,mail:MailExcerpt):Promise<Preparation
       throw new AIError('unavailable')
     const parts=answer.output.filter((item:{type:string})=>item.type==='message')
       .flatMap((item:{content:unknown[]})=>item.content)
-    if(parts.length!==1||parts[0].type!=='output_text')throw new AIError('invalid')
-    result=parse(parts[0].text,mail)
+    if(parts.length!==1||parts[0]?.type!=='output_text'||typeof parts[0].text!=='string'||!parts[0].text)throw new AIError('invalid')
+    result=parts[0].text
   },onError(e){if(e.type==='max-buffer-size-exceeded')throw new AIError('invalid')}})
   try {
     while(!result) {
@@ -120,18 +120,23 @@ async function completed(response:Response,mail:MailExcerpt):Promise<Preparation
       if(bytes>2_000_000)throw new AIError('invalid')
       parser.feed(decoder.decode(value,{stream:true}))
     }
-    return result||{error:'invalid'}
+    return result
   }finally{await reader.cancel().catch(()=>{})}
 }
 
-export async function generate(http:Transport,signal:AbortSignal,credential:string,mail:MailExcerpt){
-  const instructions=guide(mail)
-  const message={role:'user',content:mail.goal?viewInput(mail):automaticInput(mail)}
-  const schema=mail.goal?viewSchema:cardSchema
+type Task={instructions:string,content:string,name:'mail_view'|'today_card'|'mail_translation',schema:object}
+export async function structuredOutput(http:Transport,signal:AbortSignal,credential:string,{instructions,content,name,schema}:Task){
   const res=await request(http,resource+'/responses',signal,{
     method:'POST',headers:{...headersForGPT(credential),'Content-Type':'application/json',Accept:'text/event-stream'},
-    body:JSON.stringify({model:ASTRA_MODEL,store:false,stream:true,instructions,input:[message],
-      text:{format:{type:'json_schema',name:mail.goal?'mail_view':'today_card',strict:true,schema}}}),
+    body:JSON.stringify({model:ASTRA_MODEL,store:false,stream:true,instructions,input:[{role:'user',content}],
+      text:{format:{type:'json_schema',name,strict:true,schema}}}),
   })
-  return completed(res,mail)
+  return completed(res)
+}
+
+export async function generate(http:Transport,signal:AbortSignal,credential:string,mail:MailExcerpt){
+  return parse(await structuredOutput(http,signal,credential,{
+    instructions:guide(mail),content:mail.goal?viewInput(mail):automaticInput(mail),
+    name:mail.goal?'mail_view':'today_card',schema:mail.goal?viewSchema:cardSchema,
+  }),mail)
 }

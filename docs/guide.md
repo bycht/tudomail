@@ -4,7 +4,7 @@
 
 ## Get started
 
-1. Choose the installer or ZIP from the [latest Windows release](https://github.com/bycht/tudomail/releases/latest). Both builds are unsigned. Compare the SHA-256 hash of your download with the matching entry in the `.sha256` file.
+1. Choose the installer or ZIP from the [Windows preview](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both builds are unsigned. Compare the SHA-256 hash of your download with the matching entry in the `.sha256` file.
 2. Run the installer and open **Tudo Mail** from Start. For the portable version, extract the entire ZIP and run `Tudo Mail.exe` inside the extracted folder. Keep the files together.
 3. The app opens with sample mail. Choose **Add account** when you are ready to connect your mailbox. The demo simulates sending, applying for offers and unsubscribing. **Settings → Reset demo inbox** resets only the sample data.
 
@@ -130,7 +130,10 @@ For a file import, expand **Identify my sent mail** in the preview and enter you
 ## Local data
 
 - Local rules find requests, codes, offers and newsletters in English, Simplified Chinese and Japanese. If the suggested action is wrong, change the message type in the original. You can use all local rules with AI disconnected.
-- The reader displays plain text and blocks remote images. It keeps up to 120,000 characters of body text, message metadata and attachment names. Keep your original messages and attachments.
+- The floating reading pane adjusts to the window. Drag its left edge to choose a width for future messages. Double-click the edge to return to automatic sizing. With the divider focused, use the left and right arrow keys to resize or Enter to reset. Small screens use the full width.
+- The reader preserves supported HTML formatting, tables, links and embedded images. Responsive messages adapt to the reading pane. Translations replace the visible wording in place. Original text remains where a translation is unavailable. Switching back to the original keeps buttons, loaded images and expanded quotes in place. The message menu offers a plain-text view. Long delivery links there show the host and retain the destination when the address is complete.
+- On Windows, **Show images** requests external HTTPS pictures for the open message. **Settings → Mail → Automatically show external images** enables this for messages you open. It is off by default. Direct image requests can reveal your IP address and when you read a message. The web and standalone editions leave external images hidden. Embedded PNG, JPEG, GIF and WebP pictures can display offline.
+- Opening a message synced before this update can fetch its layout from the connected mailbox. To restore formatting for a previously imported file, import the same original `.eml` again. The reader keeps up to 120,000 text characters, metadata, attachment names and a bounded local layout. Very large or unsupported messages fall back to text. Keep your originals.
 - Each desktop profile, browser origin and standalone HTML file keeps its own IndexedDB data. There is no cloud sync or extra database encryption. Clearing app or site data removes saved copies, drafts and preferences.
 - [AI actions](./ai-actions.md#what-leaves-your-device) are optional. Review which parts of a message can leave the device before connecting.
 

@@ -8,7 +8,7 @@ import { replyChoices,fieldReply } from './prepared.ts'
 
 // Values stay in this form until the user explicitly opens the native editor.
 // No model call, network request, or automatic send happens on a keystroke.
-export function ReplyFields({labels,open,secondary}:{labels:string[],open:(draft:string)=>void,secondary:ReactNode}){
+export function ReplyFields({labels,display=labels,open,secondary}:{labels:string[],display?:string[],open:(draft:string)=>void,secondary:ReactNode}){
   const [expanded,expand]=useState(false)
   const [values,change]=useState<string[]>(()=>labels.map(()=>''))
   const draft=fieldReply(labels,values)
@@ -17,7 +17,7 @@ export function ReplyFields({labels,open,secondary}:{labels:string[],open:(draft
     {secondary}
   </div>
   return <form className="task-fields" aria-label={tr('Fill in reply')} onSubmit={event=>{event.preventDefault();if(draft)open(draft)}}>
-    <div>{labels.map((label,i)=><label key={label}><span>{label}</span>
+    <div>{labels.map((label,i)=><label key={label}><span>{display[i]||label}</span>
       <input autoComplete="off" type="text" maxLength={140} value={values[i]||''}
         onChange={event=>{const text=event.currentTarget.value;change(current=>current.map((v,n)=>i===n?text:v))}} required/>
     </label>)}</div>
@@ -28,16 +28,18 @@ export function ReplyFields({labels,open,secondary}:{labels:string[],open:(draft
   </form>
 }
 
-export function CardParts({l,showChoices}:{l:Letter,showChoices:boolean}) {
+export function CardParts({l,display=l,showChoices}:{l:Letter,display?:Letter,showChoices:boolean}) {
   if(!l.plan)return null
   const checked=l.checked||[]
-  return <>{l.plan.blocks.map(({type,label,items})=>{
+  return <>{l.plan.blocks.map(block=>{
+    const {type}=block
+    const {label,items}=type==='copy'?block:display.plan?.blocks.find(b=>b.type===type)||block
     if(type==='fields')return null
     if(type==='choices'&&(!showChoices||!replyChoices(l)))return null
     if(type==='deadline')return <div className="task-part part-deadline" key={type}><span className="part-name">{tr('Due')}</span><b>{items[0].value}</b></div>
     if(type==='comparison'||type==='timeline')return <ol key={type} className={'task-group part-'+type}
       aria-label={tr(type==='comparison'?'Compare details':'Schedule in this email')}>
-      {items.map(({value})=><li key={value}>{value}</li>)}
+      {items.map(({value},i)=><li key={i}>{value}</li>)}
     </ol>
     if(type==='checklist')return <div key={type} className="task-checks" role="group" aria-label={tr('Checklist')}>
       {items.map(({value},i)=>

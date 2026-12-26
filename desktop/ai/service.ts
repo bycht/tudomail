@@ -8,10 +8,15 @@ import { validLanguage } from '../../src/i18n.ts'
 import { canUsePlan, Denied, refresh, revoke, signIn } from './oauth.ts'
 import type { Grant, Registration } from './oauth.ts'
 import { planModel, generate } from './generate.ts'
+import { translateMail, translationInput } from './translate.ts'
+import type { TranslationResult } from '../../src/translationApi.ts'
 import { AIError, failure,resource } from './http.ts'
 import type { Transport } from './http.ts'
 
 type Active={provider:'chatgpt',grant:Grant,model:string}|(ProviderKey & {model:string})
+type Work='prepare'|'translate'|'reply'
+const timeout=75_000
+const refreshWindow=90_000
 // Do not silently send an old key to a new destination or upgrade a metered
 // API connection. An existing ChatGPT grant can rediscover Astra in its own catalog.
 function needsSwitch(active:Active){
@@ -24,6 +29,12 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
   let saved:RecordData={host:'urn:uuid:'+randomUUID()}
   let storageFailed=false
   let operation:AbortController|undefined
+  let revision=0
+  let translationRevision=0
+  let inference:{kind:Work,done:Promise<void>,release:()=>void,waiting:boolean}|undefined
+  let reply:AbortController|undefined
+  let disconnecting=false
+  let pausing:{reason:NonNullable<RecordData['pause']>,controller:AbortController,done:Promise<void>}|undefined
   let checked:CheckedKey|undefined
   let expiration:ReturnType<typeof setTimeout>|undefined
   function clearKey(){
@@ -32,7 +43,8 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
   }
   async function checkKey(input:APIInput):Promise<APIResult>{
     clearKey()
-    if(storageFailed||operation||!input||!!saved.active!==(input.replace===true))return {error:'cancelled'}
+    stopForAccountChange()
+    if(disconnecting||pausing||storageFailed||operation||!input||!!saved.active!==(input.replace===true))return {error:'cancelled'}
     if(input.provider!=='openai')return {error:'endpoint'}
     let account:ProviderKey
     if(input.reuse===true){
@@ -65,7 +77,7 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
   try{saved=await storage.read()||saved}catch{storageFailed=true}
   async function commit(next:RecordData,signal?:AbortSignal){
     signal?.throwIfAborted()
-    try {await storage.write(next,signal);saved=next;storageFailed=false}
+    try {await storage.write(next,signal);signal?.throwIfAborted();saved=next;storageFailed=false}
     catch{signal?.throwIfAborted();storageFailed=true;throw new AIError('storage')}
   }
   function status():AccountState{
@@ -77,14 +89,45 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
     const error=active.provider==='chatgpt'&&!canUsePlan(active.grant)?'scope':pause
     return {provider:active.provider,base:active.provider==='chatgpt'?undefined:active.base,since:saved.since,account:active.provider==='chatgpt'?returning:undefined,model:ASTRA_MODEL,error}
   }
-  function cancel(){
-    clearKey()
+  function releaseOperation(){
+    inference?.release()
+    inference=undefined
     operation?.abort()
     operation=undefined
   }
+  // A Today job may become obsolete while waiting for a translation.
+  // Cancel that waiter without interrupting a reader or editor.
+  function cancelCurrent(){
+    clearKey()
+    revision++
+    if(inference&&inference.kind!=='prepare'){inference.waiting=false;return}
+    releaseOperation()
+  }
+  function cancelReplyTranslation(){
+    reply?.abort()
+    reply=undefined
+    if(inference?.kind==='reply')releaseOperation()
+  }
+  function cancel(){
+    cancelCurrent()
+    cancelTranslation()
+    pausing?.controller.abort()
+    pausing=undefined
+  }
+  function cancelTranslation(){
+    cancelReplyTranslation()
+    translationRevision++
+    if(inference?.kind==='translate')releaseOperation()
+    else if(inference)inference.waiting=false
+  }
+  function stopForAccountChange(){
+    revision++
+    cancelTranslation()
+  }
   async function connect(input:Connection):Promise<AccountState>{
     if(storageFailed)return {error:'storage'}
-    if(operation||!input||typeof input.includeExisting!=='boolean'||!['chatgpt','openai'].includes(input.provider))return {error:'connection'}
+    stopForAccountChange()
+    if(disconnecting||pausing||operation||!input||typeof input.includeExisting!=='boolean'||!['chatgpt','openai'].includes(input.provider))return {error:'connection'}
     const prior=saved.active
     const registration=saved.profile
     if(prior&&!input.replace&&(input.provider!=='chatgpt'||!status().error||prior.provider!==input.provider))return {error:'connection'}
@@ -128,10 +171,13 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
     }finally{if(operation===controller)operation=undefined}
   }
   async function disconnect():Promise<AccountState>{
+    if(disconnecting)return {error:'connection'}
+    disconnecting=true
     cancel()
     const {profile,active}=saved
     try{await commit({host:saved.host,welcomed:saved.welcomed,profile})}
     catch{return {error:'storage'}}
+    finally{disconnecting=false}
     if(active?.provider==='chatgpt'&&profile && !await revoke(planHttp,profile,active.grant))
       return {...status(),error:'unconfirmed'}
     return status()
@@ -157,18 +203,61 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       if((raw as MailExcerpt).subscription===true)input.subscription=true
     }
     if(saved.since&&(typeof arrived!=='number'||!Number.isFinite(arrived)||arrived<saved.since))return {error:'disabled'}
+    return run('prepare',(network,signal,credential)=>generate(network,signal,credential,{...input,lang:validLanguage((raw as MailExcerpt).lang)}))
+  }
+  async function translate(raw:unknown):Promise<TranslationResult>{
+    const input=translationInput(raw)
+    if('error' in input)return input
+    const draft=input.purpose==='reply'
+    if(checked||operation&&!inference)return {error:'busy'}
+    if(draft){
+      if(reply||inference?.kind==='reply'||operation&&!readyForReply())return {error:'busy'}
+    }else if(inference&&(inference.kind!=='prepare'||inference.waiting))return {error:'busy'}
+    return run(draft?'reply':'translate',(network,signal,credential)=>translateMail(network,signal,credential,input))
+  }
+  // While a reply is running, another caller must never need to rotate the
+  // grant it is using. A near-expiry grant or a catalog upgrade stays serial.
+  function readyForReply(){
+    const active=saved.active
+    return active&&active.model===ASTRA_MODEL&&!needsSwitch(active)&&
+      (active.provider!=='chatgpt'||active.grant.expires>Date.now()+refreshWindow+timeout)
+  }
+  // Billing and authentication pauses belong to the connection. A concurrent
+  // request can finish, but neither lane may start again until resume.
+  async function pause(reason:NonNullable<RecordData['pause']>){
+    if(saved.pause)return
+    if(pausing)return pausing.done
+    const controller=new AbortController()
+    const job=pausing={reason,controller,done:commit({...saved,pause:reason},controller.signal)}
+    try{await job.done}finally{if(pausing===job)pausing=undefined}
+  }
+  async function run<T>(kind:Work,generateResult:(network:Transport,signal:AbortSignal,credential:string)=>Promise<T>):Promise<T|Extract<Preparation,{error:string}>>{
+    if(kind!=='reply'&&inference&&inference.kind!==kind&&!inference.waiting){
+      const stamp=revision,translationStamp=translationRevision
+      inference.waiting=true
+      await inference.done
+      if(revision!==stamp||kind==='translate'&&translationRevision!==translationStamp)return {error:'cancelled'}
+    }
     const {active,profile}=saved
-    if(!active||storageFailed||needsSwitch(active))return {error:'disabled'}
-    if(operation)return {error:'offline'}
+    if(disconnecting||!active||storageFailed||needsSwitch(active))return {error:'disabled'}
+    const independent=kind==='reply'&&readyForReply()
+    if(operation&&!independent)return {error:'offline'}
     if(saved.pause)return {error:saved.pause}
-    const controller=operation=new AbortController()
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(75_000)])
+    if(pausing)return {error:pausing.reason}
+    const controller=new AbortController()
+    const {promise,resolve}=Promise.withResolvers<void>()
+    if(independent)reply=controller
+    else{
+      operation=controller
+      inference={kind,done:promise,release:resolve,waiting:false}
+    }
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(timeout)])
     try {
       let credential:string
       if(active.provider==='chatgpt'){
         if(!profile||!canUsePlan(active.grant))return {error:'disabled'}
         let grant=active.grant
-        if(grant.expires<=Date.now()+90_000){
+        if(grant.expires<=Date.now()+refreshWindow){
           grant=await refresh(planHttp,signal,profile.client,grant)
           signal.throwIfAborted()
           await commit({...saved,active:{...active,grant}},signal)
@@ -185,23 +274,28 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
         await commit({...saved,active:{...saved.active,model}},signal)
       }
       signal.throwIfAborted()
-      const result=await generate(network,signal,credential,{...input,lang:validLanguage((raw as MailExcerpt).lang)})
+      const result=await generateResult(network,signal,credential)
       signal.throwIfAborted()
       return result
     }catch(err){
       const reason=failure(err,controller.signal)
       if(reason==='limit'||reason==='login'||reason==='unavailable'){
-        try{await commit({...saved,pause:reason},signal)}catch{return {error:'disabled'}}
+        try{await pause(reason)}catch{return {error:'disabled'}}
       }
       return {error:reason==='storage'||reason==='connection'?'disabled':reason}
-    }finally{if(operation===controller)operation=undefined}
+    }finally{
+      if(operation===controller){operation=undefined;inference=undefined}
+      if(reply===controller)reply=undefined
+      resolve()
+    }
   }
   async function resume():Promise<AccountState>{
+    if(pausing)try{await pausing.done}catch{return status()}
     if(saved.active&&needsSwitch(saved.active))return status()
     if(saved.pause && saved.pause!=='login'){
       try {await commit({...saved,pause:undefined})}catch{return {error:'storage'}}
     }
     return status()
   }
-  return {status,checkKey,clearKey,connect,disconnect,cancel,prepare,resume}
+  return {status,checkKey,clearKey,connect,disconnect,cancel,cancelCurrent,prepare,translate,cancelTranslation,cancelReplyTranslation,resume}
 }

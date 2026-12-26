@@ -12,6 +12,8 @@ export const imports = {
   "Review messages": ["确认导入的邮件","メールを確認"],
   "{0} of {1} selected": ["已选 {0} / {1} 封","{1} 件中 {0} 件を選択"],
   "Duplicate": ["重复邮件","重複"],
+  "Restore formatting": ["恢复排版","書式を復元"],
+  "Restored formatting for {0}": ["已恢复 {0}的排版","{0}の書式を復元しました"],
   "Files": ["文件","ファイル"],
   "Paste": ["粘贴","貼り付け"],
   "Mailbox": ["邮箱","メール連携"],

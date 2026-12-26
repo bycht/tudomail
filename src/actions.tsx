@@ -4,7 +4,8 @@ import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import clsx from 'clsx'
 import { getPhase, makeDraft, minute, clock, resultText, timeLabel } from './model.ts'
-import { briefings, cardCopy, todayCopy } from './brief.ts'
+import { briefings, cardCopy, todayCopy, summaryOf } from './brief.ts'
+import { useTranslatedLetter } from './translation.ts'
 import {expiredCode} from './versions.ts'
 import { replyChoices } from './prepared.ts'
 import { openChat, go, useAI } from './store.ts'
@@ -87,7 +88,7 @@ function LaterLabel({l}:{l:Letter}){
   const now=useView(s=>s.now)
   return <span className="later-info"><Clock size={14}/>{timeLabel(l.later!,now,true)}</span>
 }
-export function ActionButtons({l,location='feed'}:{l:Letter,location?:'feed'|'letter'|'focus'}){
+export function ActionButtons({l,display=l,location='feed'}:{l:Letter,display?:Letter,location?:'feed'|'letter'|'focus'}){
   const box=useInbox()
   const found=box.drafts.find(d=>d.parent===l.id)
   const demo=useDemo()
@@ -120,7 +121,7 @@ export function ActionButtons({l,location='feed'}:{l:Letter,location?:'feed'|'le
   const secondary=<Button tone={reader?(complete||review?'soft':'line'):'quiet'} className="resolve-task" onClick={resolve}>
     {!reader&&<CircleCheck size={16} trigger="parent"/>}{label}
   </Button>
-  const respond=<Button tone={reader?(reply?'main':'line'):'soft'} onClick={()=>openReply(l.plan?.draft)}>
+  const respond=<Button tone={reader?(reply?'main':'line'):'soft'} onClick={()=>openReply(display.plan?.draft||l.plan?.draft)}>
     <Reply size={16} trigger="parent" strokeWidth={1.9}/>{found?tr('Resume reply'):tr('Reply')}
   </Button>
   const promotion=<Button tone="soft" onClick={()=>show({type:'offer',id:l.id})}><Zap size={16} variant="solid-tint" trigger="parent"/>{demo?l.stamp==='claude'?tr('Apply for credits'):tr('Join beta'):tr('Review offer')}</Button>
@@ -137,12 +138,16 @@ export function ActionButtons({l,location='feed'}:{l:Letter,location?:'feed'|'le
   if(offer)return row(promotion)
   if(reply){
     const labels=l.plan?.blocks.find(b=>b.type==='fields')?.items.map(it=>it.value)
-    if(labels)return <ReplyFields key={l.id} labels={labels} open={openReply} secondary={secondary}/>
+    if(labels)return <ReplyFields key={l.id} labels={labels} display={display.plan?.blocks.find(b=>b.type==='fields')?.items.map(it=>it.value)} open={openReply} secondary={secondary}/>
     const choices=replyChoices(l)
+    const captions=replyChoices(display)
     if(!choices)return row(respond)
     if(!choosing)return row(<Button tone="soft" onClick={()=>choose(true)} aria-expanded={false}><Reply size={16}/>{tr('Reply')}</Button>)
     return <div className="today-actions prepared-choices" role="group" aria-label={tr('Reply with a choice')}>
-      {choices.map(({value,reply})=><Button tone="soft" key={value} onClick={()=>openReply(reply)} aria-label={tr('Reply with {0}',value)}><span>{value}</span></Button>)}
+      {choices.map(({value,reply},i)=>{
+        const caption=captions?.[i]?.value||value
+        return <Button tone="soft" key={value} onClick={()=>openReply(captions?.[i]?.reply||reply)} aria-label={tr('Reply with {0}',caption)}><span>{caption}</span></Button>
+      })}
       <Button onClick={()=>openReply()}>{tr('Other reply')}</Button>
       <Button tone="quiet" onClick={()=>choose(false)}>{tr('Back')}</Button>
     </div>
@@ -160,6 +165,11 @@ function RemindButton({task}:{task:Task}){
   </IconButton>
 }
 
+function BriefLine({l,onlyUnread}:{l:Letter,onlyUnread:boolean}){
+  const {letter,ref}=useTranslatedLetter(l,'task')
+  return <button ref={ref} onClick={()=>openLetter(l)}><Avatar l={l} size={21}/><b>{l.from}</b><span>{onlyUnread&&letter.highlight||summaryOf(letter)}</span></button>
+}
+
 function SubscriptionCard({task}:{task:Task}) {
   const {sources,item,phase}=task
   const manual=sources.filter(l=>l.result==='Confirmation needed').length
@@ -173,8 +183,8 @@ function SubscriptionCard({task}:{task:Task}) {
     <div className="card-content">
       <div className="meta"><b>{tr(manual?'Subscriptions':'Briefing')}</b><span className="meta-divider"/><span>{onlyUnread?qty(recent.length,'update'):qty(sources.length,'message')}</span>{phase==='later'&&<LaterLabel l={item}/>}</div>
       {manual?<h2>{tr('Confirm {0}',qty(manual,'unsubscribe request'))}</h2>:
-        <div className="brief-lines">{groups.slice(0,3).map(({key,latest,highlights})=>
-          <button key={key} onClick={()=>openLetter(latest)}><Avatar l={latest} size={21}/><b>{latest.from}</b><span>{onlyUnread&&latest.highlight||highlights[0]}</span></button>)}</div>}
+        <div className="brief-lines">{groups.slice(0,3).map(({key,latest})=>
+          <BriefLine key={key} l={latest} onlyUnread={onlyUnread}/>)}</div>}
       <div className="subs-foot">
         {!manual&&<Button tone="soft" onClick={()=>go('digest')}>{tr('Open briefing')}<ChevronRight size={15}/></Button>}
         {!!manual&&<Button tone="main" onClick={manage}>{tr('Continue')}</Button>}
@@ -184,7 +194,7 @@ function SubscriptionCard({task}:{task:Task}) {
   </>
 }
 
-function DoneCard({task}:{task:Task}){
+function DoneCard({task,display}:{task:Task,display:Letter}){
   const {item:l,sources}=task
   const demo=useDemo()
   const now=useView(s=>s.now)
@@ -194,7 +204,7 @@ function DoneCard({task}:{task:Task}){
     {isGroup?<span className="stack-mark"><LayersIcon size={33} color="#8360ee"/></span>:<Avatar l={l}/>}
     <div className="card-content">
       <div className="meta"><b>{isGroup?tr('Subscriptions'):l.from}</b>{!isGroup&&<MailboxLabel mail={l}/>}<span className="meta-divider"/><span>{timeLabel(l.finished||l.time,now)}</span></div>
-      <h2>{isGroup?tr('Newsletter review'):l.kind==='otp'?l.subject:actionTitle(l)}</h2>
+      <h2>{isGroup?tr('Newsletter review'):l.kind==='otp'?l.subject:actionTitle(display)}</h2>
       <span className="result-badge"><CheckCheck size={15}/>{resultText(task,demo)}</span>
     </div>
     <div className="corner"><TaskMenu task={task}/></div>
@@ -233,9 +243,10 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
   const kind=l.kind
   const followUp=waiting(l)
   const compact=!followUp&&!done&&kind!=='otp'&&kind!=='newsletter'
-  const {title,text}=compact?todayCopy(l):{title:'',text:undefined}
-  return <article className={clsx('action-card',done?'done':kind,compact&&'compact',editing&&'editing',focused&&'focused')} data-action={task.id}>
-    {followUp?<FollowUpCard l={l}/>:done?<DoneCard task={task}/>:kind==='otp'?<OtpCard task={task}/>:kind==='newsletter'?<SubscriptionCard task={task}/>:<>
+  const {letter:display,ref}=useTranslatedLetter(l,'task')
+  const {title,text}=compact?todayCopy(display):{title:'',text:undefined}
+  return <article ref={kind==='newsletter'||kind==='otp'?undefined:ref} className={clsx('action-card',done?'done':kind,compact&&'compact',editing&&'editing',focused&&'focused')} data-action={task.id}>
+    {followUp?<FollowUpCard l={l} subject={display.subject}/>:done?<DoneCard task={task} display={display}/>:kind==='otp'?<OtpCard task={task}/>:kind==='newsletter'?<SubscriptionCard task={task}/>:<>
       {!editing&&<button className="card-hit" onClick={()=>openLetter(l)} aria-label={tr('View details')+' · '+title+' · '+l.from} title={l.from+' · '+tr('View email')}/>}
       <Avatar l={l} size={34}/>
       <div className="card-content">
@@ -249,7 +260,7 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
         <div className={clsx('edit-space',editing&&'is-open')}>
           <div>{editing&&<InlineReply key={l.id} l={l}/>}</div>
         </div>
-        {!editing&&<ActionButtons key={l.id} l={l} location={focused?'focus':'feed'}/>}
+        {!editing&&<ActionButtons key={l.id} l={l} display={display} location={focused?'focus':'feed'}/>}
       </div>
       <div className="corner">
         {l.star&&<StarButton l={l}/>}

@@ -14,6 +14,11 @@ import { CardParts } from './cardParts.tsx'
 import { ReaderUnsubscribe } from './subscriptions.tsx'
 import { LiveTool } from './live/LiveTool.tsx'
 import { summaryOf } from './brief.ts'
+import { useTranslatedLetter } from './translation.ts'
+import { ReadSubject, useReadingView } from './readTranslation.tsx'
+import { MessageBody } from './messageBody.tsx'
+import { ReaderResize } from './readerResize.tsx'
+import { plainPreview } from './plainLinks.ts'
 import { parties } from './contacts.ts'
 import { chatIndex } from './topics.ts'
 import { openChat } from './store.ts'
@@ -31,7 +36,7 @@ import { ArrowLeft, Download, RotateCcw, Spinner, ArrowDown, ArrowUp, Archive, T
 function toggleRead(l:Letter){
   updateLetters([l.id],{read:!l.read},l.read?tr('Marked as unread'):tr('Marked as read'))
 }
-export function RowMenu({l}:{l:Letter}){
+export function RowMenu({l,subject=l.subject}:{l:Letter,subject?:string}){
   const items:Choice[]=[
     {name:l.read?tr('Mark as unread'):tr('Mark as read'),icon:l.read?<MailUnread size={16}/>:<MailOpen size={16}/>,run:()=>toggleRead(l)},
     {name:l.star?tr('Remove star'):tr('Add star'),icon:<Star size={16}/>,run:()=>updateLetters([l.id],{star:!l.star})}
@@ -40,7 +45,7 @@ export function RowMenu({l}:{l:Letter}){
   if(l.folder==='archive') items.push({name:tr('Move to Inbox'),icon:<Inbox size={16}/>,run:()=>move([l.id],'inbox')})
   if(l.folder!=='trash')items.push({name:tr('Move to Trash'),icon:<Trash size={16}/>,run:()=>move([l.id],'trash'),danger:true,divider:true})
   else items.push({name:tr('Restore message'),icon:<Undo size={16}/>,run:()=>move([l.id],'restore')})
-  return <Options items={items} label={tr('Message options')+' · '+l.subject} trigger={<button className="icon-btn" data-kubai-trigger=""><More size={17} trigger="parent"/></button>}/>
+  return <Options items={items} label={tr('Message options')+' · '+subject} trigger={<button className="icon-btn" data-kubai-trigger=""><More size={17} trigger="parent"/></button>}/>
 }
 function FolderIcon({section}:{section:Section}){
   const Illustration={today:OpenMail, all:Tray,starred:GoldStar,drafts:DraftIcon,sent:Plane,archive:BoxIcon,trash:Bin,digest:LayersIcon}[section]
@@ -63,13 +68,14 @@ function DraftLine({d}:{d:Draft}) {
 }
 function LetterLine({l,selected,query,updated}:{l:Letter,selected?:string,query:string,updated:boolean}){
   const now=useView(s=>s.now)
+  const {letter:display,ref}=useTranslatedLetter(l)
   const file=matchingFile(l,query)
   const inactive=updated||expiredCode(l,now)||l.invitation?.cancelled
   const phase=getPhase(l,now)
   const sent=l.folder==='sent'||l.previous==='sent'
   const person=sent?tr('To {0}',l.to||l.cc||l.bcc||''):l.from
-  const summary=summaryOf(l)
-  return <li className={clsx('mail-row',!l.read&&'unread')}>
+  const summary=plainPreview(summaryOf(display))
+  return <li ref={ref} className={clsx('mail-row',!l.read&&'unread')}>
     <button className="mail-hit" onClick={()=>openLetter(l,file?.index)}>
       <Avatar l={sent?{from:l.to||l.cc||l.bcc||tr('Me'),address:parties(l)[0]}:l} size={39}/>
       <span className="row-body">
@@ -80,12 +86,12 @@ function LetterLine({l,selected,query,updated}:{l:Letter,selected?:string,query:
             {tr(phase==='later'?'Snoozed':l.result||kinds[l.kind])}</em>}
           {!!l.files?.length&&<Paperclip size={14}/>}
         </span>
-        <span className="subject-line">{file?.name||l.subject}</span>
-        {file?<span className="preview-line">{l.subject}</span>:summary!==l.subject?<span className="preview-line">{summary}</span>:!l.text&&<span className="preview-line">{l.remote?.limited?tr('Open the original in webmail to read this message.'):tr('(No text)')}</span>}
+        <span className="subject-line">{file?.name||display.subject}</span>
+        {file?<span className="preview-line">{display.subject}</span>:summary!==display.subject?<span className="preview-line">{summary}</span>:!l.text&&!l.bodyHtml&&<span className="preview-line">{l.remote?.limited?tr('Open the original in webmail to read this message.'):tr('(No text)')}</span>}
       </span>
       <time>{timeLabel(l.time,now)}</time>
     </button>
-    <div className="row-option"><StarButton l={l}/><RowMenu l={l}/></div>
+    <div className="row-option"><StarButton l={l}/><RowMenu l={l} subject={display.subject}/></div>
   </li>
 }
 
@@ -179,8 +185,17 @@ export function MailList({scope}:{scope:MailScope}){
   </div>
 }
 
+function PreviousReply({reply,now}:{reply:Letter,now:number}){
+  const {ref,display,control}=useReadingView(reply,'list')
+  return <div className="mail-previous" ref={ref}>
+    <p>{tr('My reply')} · {timeLabel(reply.time,now)}{control}</p>
+    <div dir="auto">{plainPreview(display.text)}</div>
+  </div>
+}
+
 export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fileIndex?:number,embedded?:boolean}){
   const {letters,drafts,contacts}=useInbox()
+  const {display,control,original:showOriginal,translated,again,bodyView}=useReadingView(l)
   const active=useView(s=>s.section==='all'&&s.inboxMode==='topics'?s.chat:undefined)
   const {byLetter}=chatIndex(letters,contacts)
   const topic=byLetter.get(l.id)
@@ -199,6 +214,8 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
   const demo=useDemo()
   const [confirmDel,setConfirmDel]=useState(false)
   const [downloading,setDownloading]=useState<number>()
+  const [plainId,setPlainId]=useState<string>()
+  const plain=plainId===l.id
   const accounts=useMail(s=>s.accounts)
   const source=l.remote&&[{accountId:l.accountId,...l.remote},...(l.copies||[])]
     .find(item=>accounts.some(a=>a.id===item.accountId&&!a.paused))
@@ -219,9 +236,10 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
   const phase=getPhase(l,now)
   const inactive=!!latest||expiredCode(l,now)||l.invitation?.cancelled
   const action=!inactive&&l.kind!=='read'&&l.folder==='inbox'
-  const summary=summaryOf(l)
-  const detail=l.plan?.detail||l.extra
-  const showSummary=!sent&&l.kind!=='otp'&&summary!==l.subject&&summary!==l.text.trim()&&(l.summary||l.text.length>summary.length+24)
+  const summary=plainPreview(summaryOf(display))
+  const detail=showOriginal?undefined:plainPreview(display.plan?.detail||display.extra||'')
+  const showSummary=!showOriginal&&!sent&&l.kind!=='otp'&&summary!==display.subject&&summary!==display.text.trim()&&(display.summary||display.text.length>summary.length+24)
+  const heading=sent?tr('Sent message'):tr(translated&&!showOriginal?'Translated message':'Original message')
   const parent=()=>show({type:'compose',draft:drafts.find(d=>d.parent===l.id)||makeDraft(l)})
   const closeReader=()=>embedded?view({chat:undefined,anchor:undefined,chatOrigin:undefined}):dismiss()
   const moveOut=()=>{move([l.id],l.folder==='archive'?'inbox':'archive');closeReader()}
@@ -229,6 +247,10 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
   const choices: Choice[]=[
     {name:l.read?tr('Mark as unread'):tr('Mark as read'),icon:l.read?<MailUnread size={16}/>:<MailOpen size={16}/>,run:mark},
   ]
+  if(again)choices.push(again)
+  if(l.bodyHtml&&l.text&&!bodyView.authored)choices.push({
+    name:tr(plain?'Show original formatting':'Show plain text'),run:()=>setPlainId(plain?undefined:l.id)
+  })
   if(!sent&&l.folder!=='trash'){
     choices.push({name:tr('Reply to sender'),icon:<Reply size={16}/>,run:parent})
     if(action&&phase!=='done')choices.push({name:tr('Mark as done'),icon:<Check size={16}/>,run:()=>{finish([l.id],'Done');closeReader()}})
@@ -249,7 +271,7 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
   </div>
   const content=<>
     <section className="sheet-scroll">
-      <h2 tabIndex={-1} className="mail-title">{l.subject}</h2>
+      <h2 tabIndex={-1} className="mail-title" dir="auto">{display.subject}</h2>
       <div className="reader-from">
         <Avatar l={l} size={43}/><div><b>{l.from}</b><span>{l.address}</span>
           {l.folder!=='trash'&&!!parties(l).length&&<button className="reader-chat" onClick={()=>openChat(l,!!discussion)}><Chats size={15}/>
@@ -265,22 +287,25 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
       {sent&&<SentReminder l={l}/>}
       {l.replyTo&&l.replyTo!==l.address&&<div className="hint-row">{tr('Replies go to a different address')} · {l.replyTo}</div>}
       {!demo&&!sent&&l.folder!=='trash'&&<ReaderUnsubscribe letter={l}/>}
-      {!demo&&l.folder==='inbox'&&<div className="reader-safety">
-        <Options label={tr('Change message type')+' · '+tr(kinds[l.kind])} items={kindChoices} trigger={<button>{tr(kinds[l.kind])}<ChevronRight size={14}/></button>}/>
+      {(control||!demo&&l.folder==='inbox')&&<div className="reader-language">
+        {control}
+        {!demo&&l.folder==='inbox'&&<div className="reader-safety">
+          <Options label={tr('Change message type')+' · '+tr(kinds[l.kind])} items={kindChoices} trigger={<button>{tr(kinds[l.kind])}<ChevronRight size={14}/></button>}/>
+        </div>}
       </div>}
-      {showSummary&&<aside className="mail-summary"><b><Sparkles size={14}/>{tr(l.summary?'Summary':'Key points')}</b><p>{summary}</p>
+      {showSummary&&<aside className="mail-summary"><b><Sparkles size={14}/>{tr(display.summary?'Summary':'Key points')}</b><p>{summary}</p>
         {detail&&!summary.includes(detail)&&<p className="summary-facts">{detail}</p>}
       </aside>}
       {!inactive&&!sent&&l.folder!=='trash'&&l.kind!=='otp'&&<>
-        {!showSummary&&detail&&detail!==l.text.trim()&&<p className="summary-facts">{detail}</p>}
-        {l.plan?.blocks.length&&phase!=='done'?<div className="in-reader"><CardParts l={l} showChoices/></div>:null}
+        {!showSummary&&detail&&detail!==display.text.trim()&&<p className="summary-facts">{detail}</p>}
+        {l.plan?.blocks.length&&phase!=='done'?<div className="in-reader"><CardParts l={l} display={display} showChoices/></div>:null}
         <ActionTools key={'tools-'+l.id} l={l} reader/>
         <LiveTool key={l.id} letter={l}/>
       </>}
-      <div className="mail-text">{l.text||tr('(No text)')}</div>
+      <MessageBody key={l.id} letter={l} text={display.text} source={source} plain={plain} view={bodyView}/>
       {l.files?.map((file,i)=><p className="file-name" tabIndex={fileIndex===i?-1:undefined} ref={fileIndex===i?linkedFile:undefined} data-match={fileIndex===i||undefined} key={i}><Paperclip size={16}/>{file==='Unnamed attachment'?tr('Unnamed attachment'):file}{canSave?<IconButton label={tr('Save {0}',file)} onClick={()=>void download(i)} disabled={downloading!==undefined}>{i===downloading?<Spinner className="spinner" size={16}/>:<Download size={16}/>}</IconButton>:<small>{tr('Name only')}</small>}</p>)}
-      {original&&<button className="related" onClick={()=>openLetter(original)}><Reply size={15}/>{tr('Original message')} · {original.subject}</button>}
-      {replied.map(reply=><div className="mail-previous" key={reply.id}><p>{tr('My reply')} · {timeLabel(reply.time,now)}</p><div>{reply.text}</div></div>)}
+      {original&&<button className="related" onClick={()=>openLetter(original)}><Reply size={15}/>{tr('Original message')} · <ReadSubject l={original}/></button>}
+      {replied.map(reply=><PreviousReply key={reply.id} reply={reply} now={now}/>)}
     </section>
     {l.folder==='trash'?<footer className="sheet-foot">
       {confirmDel?<><span>{tr('Delete permanently?')}</span><i/><Button onClick={()=>setConfirmDel(false)}>{tr('Cancel')}</Button><Button tone="danger" onClick={()=>{removeForever([l.id]);closeReader()}}>{tr('Delete')}</Button></>:
@@ -292,14 +317,17 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
         action?<ActionButtons l={l} location="letter"/>:<Button tone="main" onClick={parent}><Reply size={16}/>{tr('Reply')}</Button>}
     </footer>}
   </>
-  if(embedded)return <section className="reader inbox-reader" aria-label={tr('Original message')}>
+  if(embedded)return <section className="reader inbox-reader" aria-label={heading}>
     <header className="sheet-head">
       <IconButton className="chat-back" label={tr('Back to inbox')} onClick={closeReader}><ArrowLeft size={20}/></IconButton>
-      <div className="sheet-titles"><span className="sheet-title">{tr('Original message')}</span></div>{controls}
+      <div className="sheet-titles"><span className="sheet-title">{heading}</span></div>{controls}
     </header>
     {content}
   </section>
-  return <Sheet title={sent?tr('Sent message'):tr('Original message')} kind="drawer" className="reader" actions={controls}>{content}</Sheet>
+  return <Sheet title={heading} kind="drawer" className="reader" actions={controls}>
+    {content}
+    <ReaderResize/>
+  </Sheet>
 }
 
 export function Lookup({initial='',index=0}:{initial?:string,index?:number}){
@@ -326,7 +354,7 @@ export function Lookup({initial='',index=0}:{initial?:string,index?:number}){
     <div className="lookup-results" ref={list} role="listbox" id="search-list" aria-label={tr('Matching messages')}>
       {results.map(({letter:l,file},i)=><button key={l.id} role="option" aria-selected={i===pick} id={'pick-'+i} tabIndex={-1}
         onPointerMove={()=>{if(i!==pick)setPick(i)}} onClick={()=>drill(results[i])}>
-        <Avatar l={l} size={32}/><span><b>{file?<><Paperclip size={14}/> {file.name}</>:l.subject}</b><small>{l.from} · {timeLabel(l.time,now)}{file&&' · '+l.subject}</small></span>
+        <Avatar l={l} size={32}/><span><b>{file?<><Paperclip size={14}/> {file.name}</>:<ReadSubject l={l}/>}</b><small>{l.from} · {timeLabel(l.time,now)}{file&&<> · <ReadSubject l={l}/></>}</small></span>
         <MailboxLabel mail={l}/>
         {i===pick&&<CornerDownLeft size={17}/>}
       </button>)}

@@ -36,6 +36,15 @@
 .draft-avatar{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--soft-blue);color:var(--blue)}
 .show-more{display:flex;margin:18px auto}
 .reader{--pad:30px}
+.reader-resize{display:none}
+@media (width > 760px){
+  .sheet.drawer.reader{width:clamp(540px,var(--reader-width,clamp(760px,62vw,960px)),94vw)}
+  .reader-resize{display:grid;place-items:center;position:absolute;inset:24px auto 24px 0;width:14px;
+    cursor:col-resize;touch-action:none;user-select:none;-webkit-app-region:no-drag}
+  .reader-resize::after{content:"";width:4px;height:40px;background:var(--border);border-radius:8px}
+  .reader-resize:is(:hover,:focus-visible,:active)::after{background:var(--blue)}
+  .reader-resize:focus-visible{outline-offset:-3px}
+}
 .drawer-back,.nav-sheet-back{-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:rgba(22,39,62,.17)}
 .reader .sheet-head{border-bottom:var(--edge);padding-block:18px}
 .reader .sheet-title{font-size:15px;font-weight:560;color:var(--mid)}

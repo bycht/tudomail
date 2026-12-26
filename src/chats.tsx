@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { tr, qty, formatTime, language } from './i18n.ts'
 import { clock, makeDraft, matchMail, timeLabel, type Letter } from './model.ts'
-import { chatTarget, contactKey, mergeContacts, parties, sameSpeaker, splitContact, turnAddress, type Conversation } from './contacts.ts'
+import { chatTarget, contactMatches, memberForLetter, parties, sameSpeaker, turnAddress, type Conversation } from './contacts.ts'
 import { chatIndex, isTopic, subjectOf, type Chat, type Topic } from './topics.ts'
+import { receivedFromSelf, selfSender } from './selfMail.ts'
 import { latestText, summaryOf } from './brief.ts'
-import { Avatar, Button, Empty, Field, IconButton, Options, Sheet } from './ui.tsx'
-import { ArrowLeft, Chats, ChevronRight, Info, Paperclip, Reply, Search, X } from './icons.ts'
-import { backToList, dismiss, openLetter, saveContacts, show, updateLetters, useDemo, useInbox, useView, view } from './store.ts'
+import { plainPreview } from './plainLinks.ts'
+import { Avatar, Button, Empty, IconButton, Options } from './ui.tsx'
+import { ArrowLeft, Chats, ChevronRight, Info, Languages, Paperclip, Reply, SquarePen, X } from './icons.ts'
+import { backToList, openLetter, show, updateLetters, useDemo, useInbox, useView, view } from './store.ts'
 import { MobileTop } from './sidebar.tsx'
 import { ChatReply } from './compose.tsx'
 import { MailboxLabel } from './mailboxLabel.tsx'
@@ -16,8 +18,9 @@ import { useMail } from './sync.ts'
 import { makeInbox, inboxResults, type InboxMode } from './inboxView.ts'
 import { InboxTools, InboxHeading, useMailScope, type MailScope } from './inboxModes.tsx'
 import { InboxLine } from './inboxList.tsx'
+import { ReadTopic, ReadExcerpt, useReadingView } from './readTranslation.tsx'
+import { MemberPortrait, Portrait } from './profiles/Portrait.tsx'
 
-const hasName=(g:Chat,q:string)=>[g.name,...g.addresses,...(isTopic(g)?g.people.map(p=>p.name):[])].some(v=>v.toLowerCase().includes(q.toLowerCase()))
 const chatName=(g:Chat)=>g.name||tr('(No subject)')
 const participants=(topic:Topic)=>topic.people.map(p=>p.name).join(' · ')
 function chatPortrait(group:Chat,size:number){
@@ -27,116 +30,94 @@ function chatPortrait(group:Chat,size:number){
     {group.people.slice(0,2).map(p=><Portrait key={p.key} group={p} size={Math.round(size*.66)}/>)}
   </span>
 }
-function Portrait({group,size=40}:{group:Conversation,size?:number}){
-  return <Avatar l={{from:group.primary.from||group.name,stamp:group.stamp,address:group.primary.address}} size={size}/>
-}
-
-export function ContactDetails({id}:{id:string}){
-  const {letters,contacts}=useInbox()
-  const groups=chatIndex(letters,contacts).people
-  const group=groups.find(g=>g.key===id)
-  const [name,rename]=useState(group?.name||'')
-  const [merge,pick]=useState(false)
-  const [query,search]=useState('')
-  const label=name.replace(/[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim()
-  const others=groups.filter(g=>g.key!==id&&hasName(g,query.trim()))
-  return <Sheet title={tr(merge?'Merge contacts':'Contact details')} className="contact-details" headingIcon={group&&<Portrait group={group}/>}>
-    {group?<section className="sheet-scroll">
-      <p>{tr('Only changes how mail is grouped on this device. Each reply still goes to its own address.')}</p>
-      {merge?<><h3>{tr('Group with {0}',group.name)}</h3>
-        <label className="quick-find"><Search size={17}/><input autoFocus placeholder={tr('Search')} aria-label={tr('Search')} value={query} onChange={e=>search(e.target.value)}/></label>
-        {!others.length&&<p>{tr('No matches')}</p>}
-        {others.slice(0,50).map(g=><button key={g.key} className="merge-row" onClick={()=>{
-          saveContacts(mergeContacts(contacts,group,g),id);dismiss()
-        }}><Portrait group={g} size={32}/><span><b>{g.name}</b><small>{g.addresses.join(' · ')}</small></span><ChevronRight size={15}/></button>)}
-      </>:<>
-        <div className="contact-name">
-          <Field label={tr('Display name')}><input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></Field>
-          <Button tone="soft" disabled={!label||label===group.name} onClick={()=>{
-            saveContacts({links:contacts?.links||{},names:{...contacts?.names,[id]:label}},id);dismiss()
-          }}>{tr('Save changes')}</Button>
-        </div>
-        {group.members.map(({id:a,address,from})=><div className="address-entry" key={a}><span>{a===address?address:from+' · '+address}</span>{group.members.length>1&&
-          <Button tone="quiet" onClick={()=>{
-            const next=splitContact(contacts,group,a)
-            saveContacts(next,contactKey(a,next));dismiss()
-          }}>{tr('Keep separate')}</Button>}</div>)}
-      </>}
-    </section>:<p>{tr('No matches')}</p>}
-    <footer className="sheet-foot"><i/>{group&&groups.length>1&&<Button onClick={()=>pick(!merge)}>{tr(merge?'Back':'Merge contacts')}</Button>}</footer>
-  </Sheet>
-}
 
 type ChatIndex=ReturnType<typeof chatIndex>
 function recipientNames(l:Letter,index:ChatIndex){
   const recipients=index.contacts.get(l.id)
   return parties(l).map(address=>{
-    const person=recipients?.find(p=>p.addresses.length===1&&p.addresses[0]===address)
-    return person?.name||address
+    const person=recipients?.find(p=>p.addresses.includes(address))
+    const members=person?.members.filter(m=>m.address===address)
+    return members?.length===1&&members[0].profile.name || (person?.members.length===1&&!person.manual?person.name:address)
   }).join(language()==='en'?', ':'、')
 }
 
-function Turn({letter:l,previous,reply,active,group,index}:{
-  letter:Letter,previous?:Letter,reply:()=>void,active:boolean,group:Chat,index:ChatIndex
+function Turn({letter:l,previous,reply,active,group,index,originals,self}:{
+  letter:Letter,previous?:Letter,reply:()=>void,active:boolean,group:Chat,index:ChatIndex,originals:boolean,self:boolean
 }){
+  const {display,control,translated,ref}=useReadingView(l,'chat',originals)
   const topic=index.byLetter.get(l.id)
   const previousTopic=previous&&index.byLetter.get(previous.id)
   const sent=l.folder==='sent'
   const newDay=!previous||new Date(previous.time).toDateString()!==new Date(l.time).toDateString()
-  const subject=topic?chatName(topic):subjectOf(l.subject)
-  const changed=!isTopic(group)&&(!previous||topic!==previousTopic||(!topic&&subject!==subjectOf(previous.subject)))
-  const body=latestText(l.text)
-  const brief=!sent&&l.kind!=='otp'&&(l.kind==='newsletter'||body.length>280||
-    (l.summary||body.length>140)&&body.length>summaryOf(l).length+45)
-  const keyInfo=brief&&l.summary&&l.extra&&!l.summary.includes(l.extra)?l.extra:undefined
+  const subject=topic&&!translated?chatName(topic):subjectOf(display.subject)
+  const changed=!isTopic(group)&&(!previous||topic!==previousTopic||(!topic&&subjectOf(l.subject)!==subjectOf(previous.subject)))
+  const divider=changed&&(!self||!!topic)
+  const body=latestText(display.text)
+  const brief=(!originals||!translated)&&(!sent||self)&&l.kind!=='otp'&&(l.kind==='newsletter'||body.length>280||
+    (display.summary||body.length>140)&&body.length>summaryOf(display).length+45)
+  const keyInfo=brief&&display.summary&&display.extra&&!display.summary.includes(display.extra)?display.extra:undefined
+  const full=tr(translated&&!originals?'Read full message':'View email')
   const address=turnAddress(l)
   const continued=!changed&&sameSpeaker(l,previous)
   const [expanded,toggle]=useState(false)
   const role=address.toLowerCase().split(/[+@]/,1)[0]
-  const direct=group.addresses.length===1&&address.trim().toLowerCase()===group.addresses[0]
+  const person=sent?undefined:isTopic(group)?index.contacts.get(l.id)?.[0]:group
+  const member=person&&memberForLetter(person,l)
+  const manage=()=>person&&member&&show({type:'contact',id:person.key,memberId:member.id})
+  const direct=group.addresses.length===1&&address.trim().toLowerCase()===group.addresses[0]&&(!person||person.members.length===1)
   const recipient=sent?recipientNames(l,index):''
-  const name=sent?tr('To {0}',recipient):role==='support'?tr('Customer support'):role==='billing'?tr('Billing'):
-    role==='security'?tr('Account security'):l.from&&l.from!==l.address&&l.from!==group.name?l.from:address
+  const name=member?.profile.name||(sent?tr('To {0}',recipient):role==='support'?tr('Customer support'):role==='billing'?tr('Billing'):
+    role==='security'?tr('Account security'):l.from&&l.from!==l.address&&l.from!==group.name?l.from:address)
   const disclose=sent?recipient!==address:name!==address
   const stamp=formatTime(l.time,{year:'numeric',month:'short',day:'numeric',weekday:'short'})
+  const preview=plainPreview(brief?summaryOf(display):body||display.text||tr(l.bodyHtml?'Image':'(No text)'))
   return <>
-    {(newDay||changed)&&<div className="turn-break">
+    {(newDay||divider)&&<div className="turn-break">
       {newDay&&<time>{stamp}</time>}
-      {changed&&subject&&(topic?<button type="button" className="turn-topic" aria-label={tr('View discussion about {0}',subject)}
+      {divider&&subject&&(topic?<button type="button" className="turn-topic" aria-label={tr('View discussion about {0}',subject)}
         onClick={()=>view({inboxMode:'topics',chat:l.id,anchor:l.id,chatOrigin:group.key})}><span>{subject}</span><small>{qty(topic.letters.length,'message')}</small><ChevronRight size={13}/></button>:<span>{subject}</span>)}
     </div>}
-    <article className={'turn'+(sent?' mine':'')+(continued?' continued':'')} data-letter={l.id} data-highlight={active} aria-label={address}>
-      {!sent&&(continued?<span className="turn-indent"/>:<Avatar l={l} size={34}/>)}
+    <article ref={ref} className={'turn'+(self?' self-mail':sent?' mine':'')+(continued?' continued':'')} data-letter={l.id} data-highlight={active} data-translated={translated||undefined} aria-label={address}>
+      {!sent&&!self&&(continued?<span className="turn-indent"/>:member?
+        <button type="button" className="turn-photo" title={address} aria-label={tr('Sender details for {0}',address)} onClick={manage}>
+          <MemberPortrait member={member} size={34} letter={l}/>
+        </button>:<Avatar l={l} size={34}/>)}
       <div className="turn-body">
-        <div className="turn-caption">
+        {!self&&<div className="turn-caption">
           {!continued&&<>
-            {!direct&&(disclose?<button type="button" className="turn-sender" title={address} aria-expanded={expanded} aria-label={name+' · '+address}
+            {(!direct||member?.profile.name)&&(member?<button type="button" className="turn-sender" title={address}
+              aria-label={name+' · '+address} onClick={manage}>{name}</button>:disclose?<button type="button" className="turn-sender" title={address} aria-expanded={expanded} aria-label={name+' · '+address}
                 onClick={()=>toggle(!expanded)}>{expanded?address:name}</button>:<span title={address}>{name}</span>)}
             <MailboxLabel mail={l}/>
           </>}
           <time title={address}>{clock(l.time)}</time>
-        </div>
+          {!originals&&(!translated||sent&&l.authored)&&control}
+        </div>}
         <div className="turn-main">
-          <button className="bubble" onClick={()=>openLetter(l)} title={tr('View email')}>
-            {brief&&<b>{tr(l.kind==='newsletter'?'Briefing':l.summary?'Summary':'Key points')}</b>}
-            <span dir="auto">{brief?summaryOf(l):body||l.text||tr('(No text)')}</span>
-            {keyInfo&&<small>{keyInfo}</small>}
+          <button className="bubble" onClick={()=>openLetter(l)} title={full}>
+            {self?<b className="self-heading">
+              <strong dir="auto">{display.subject||tr('(No subject)')}</strong>
+              <MailboxLabel mail={l}/><time>{clock(l.time)}</time>
+            </b>:brief&&<b>{tr(l.kind==='newsletter'?'Briefing':display.summary?'Summary':'Key points')}</b>}
+            {(!self||preview!==display.subject)&&<span dir="auto">{preview}</span>}
+            {!self&&keyInfo&&<small>{plainPreview(keyInfo)}</small>}
             {!!l.files?.length&&<small><Paperclip size={14}/>{l.files.join(' · ')}</small>}
-            {(brief||body.length>600||l.remote?.limited)&&<em>{tr('View email')}<ChevronRight size={13}/></em>}
+            {(self||brief||body.length>600||l.remote?.limited||l.bodyHtml&&!l.text)&&<em>{full}<ChevronRight size={13}/></em>}
           </button>
           <IconButton label={tr('Reply to this message')} onClick={reply}><Reply size={16} trigger="parent"/></IconButton>
         </div>
+        {self&&!originals&&!translated&&control}
       </div>
     </article>
   </>
 }
 
-function TopicHeader({topic,returnTo}:{topic:Topic,returnTo:(p:Conversation)=>void}){
+function TopicHeader({topic,returnTo,originals}:{topic:Topic,returnTo:(p:Conversation)=>void,originals:boolean}){
   const people=topic.people
   return <>
     <div className="chat-person">
       {chatPortrait(topic,38)}
-      <span><b title={chatName(topic)}>{chatName(topic)}</b>
+      <span><ReadTopic topic={topic} originals={originals}/>
         <small title={participants(topic)}>{participants(topic)} · {qty(topic.letters.length,'message')}</small></span>
     </div>
     {people.length===1?<button type="button" className="topic-history" onClick={()=>returnTo(people[0])}>{tr('Open chat')}</button>:
@@ -149,13 +130,19 @@ function TopicHeader({topic,returnTo}:{topic:Topic,returnTo:(p:Conversation)=>vo
 function Transcript({group,opened,index,account}:{group:Chat,opened:boolean,index:ChatIndex,account?:string}){
   const {letters}=group
   const {drafts}=useInbox()
-  const {anchor,chatOrigin,chat,fromList}=useView()
+  const accounts=useMail(s=>s.accounts)
+  const {anchor:requested,chatOrigin,chat,fromList}=useView()
+  const {turnId,sentByTurn}=index
+  const anchor=requested&&turnId(requested)
   const inTopic=isTopic(group)
   const latest=letters.at(-1)!
+  const self=(l:Letter)=>group.addresses.length===1&&(sentByTurn.has(l.id)||receivedFromSelf(l,accounts))
   // Navigation highlights a message. Only a reply action or an existing draft
   // should change the recipient of the editor at the bottom.
-  const [selected,select]=useState<string|undefined>(()=>drafts.find(d=>d.parent&&letters.some(l=>l.id===d.parent))?.parent)
+  const [selected,select]=useState<string|undefined>(()=>drafts.find(d=>d.parent&&letters.some(l=>l.id===turnId(d.parent!)))?.parent)
   const [version,reset]=useState(0)
+  const [originals,showOriginals]=useState(false)
+  const switchLabel=tr(originals?'Show translation':'Show original')
   const [limit,more]=useState(60)
   const [after,extend]=useState(0)
   const list=useRef<HTMLDivElement>(null)
@@ -163,8 +150,14 @@ function Transcript({group,opened,index,account}:{group:Chat,opened:boolean,inde
   const input=useRef<HTMLDivElement>(null)
   const past=useRef<{height:number,top:number}>(undefined)
   const follow=useRef(true)
-  const parent=letters.find(l=>l.id===selected)||latest
+  // A draft started on Sent keeps its original sender and parent even if
+  // the inbox copy arrives while the user is typing.
+  const selectedTurn=selected&&turnId(selected)
+  const visibleParent=letters.find(l=>l.id===selectedTurn)||latest
+  const sentParent=sentByTurn.get(visibleParent.id)
+  const parent=sentParent&&sentParent.id===selected?sentParent:visibleParent
   const draft=drafts.find(d=>d.parent===parent.id)
+  const offerNewMail=self(latest)&&!selected
   const target=chatTarget(parent,group,draft)
   const at=anchor?letters.findIndex(l=>l.id===anchor):-1
   // Searching years back should not mount the entire intervening history.
@@ -236,22 +229,29 @@ function Transcript({group,opened,index,account}:{group:Chat,opened:boolean,inde
   },[begin])
   const prev=useRef(latest.id)
   useLayoutEffect(()=>{
-    if(prev.current===latest.id)return
+    if(turnId(prev.current)===latest.id){prev.current=latest.id;return}
     const writing=drafts.some(d=>d.parent===parent.id||d.parent===prev.current)
     prev.current=latest.id
     if(latest.folder==='sent'&&!writing){
       select(undefined);view({anchor:undefined});bottom()
     }else if(follow.current&&!anchor)bottom()
     else notify(true)
-  },[latest.id,latest.folder,anchor,drafts,parent.id])
+  },[latest.id,latest.folder,anchor,drafts,parent.id,turnId])
   function answer(l:Letter){
-    const found=drafts.find(d=>d.parent===l.id)
+    const found=drafts.find(d=>d.parent&&turnId(d.parent)===l.id)
+    const sent=sentByTurn.get(l.id)
+    if(sent&&found?.parent===sent.id)l=sent
     if(!chatTarget(l,group,found)){
       show({type:'compose',draft:found||makeDraft(l)})
       return
     }
     select(l.id)
     requestAnimationFrame(()=>input.current?.querySelector('textarea')?.focus({preventScroll:true}))
+  }
+  function writeToSelf(){
+    const source=sentByTurn.get(latest.id)||latest
+    const sender=selfSender(source,accounts)
+    show({type:'compose',draft:{...makeDraft(),to:source.address,accountId:sender?.id||source.accountId}})
   }
   function finish(){
     select(undefined);reset(n=>n+1)
@@ -270,13 +270,16 @@ function Transcript({group,opened,index,account}:{group:Chat,opened:boolean,inde
         onClick={()=>origin?returnTo(origin):fromList?backToList():view({chat:undefined,chatOrigin:undefined,anchor:undefined})}>
         <ArrowLeft size={20}/>
       </IconButton>
-      {inTopic?<TopicHeader topic={group} returnTo={returnTo}/>:<>
+      {inTopic?<TopicHeader topic={group} returnTo={returnTo} originals={originals}/>:<>
       <button className="chat-person" onClick={()=>show({type:'contact',id:group.key})}>
         <Portrait group={group} size={38}/>
         <span><b>{group.name}</b><small>{group.addresses.length>1?tr('{0} addresses',group.addresses.length):group.addresses[0]} · {qty(letters.length,'message')}</small></span>
       </button>
-      <IconButton label={tr('Contact details')} onClick={()=>show({type:'contact',id:group.key})}><Info size={19}/></IconButton>
+      <IconButton label={tr('Conversation details')} onClick={()=>show({type:'contact',id:group.key})}><Info size={19}/></IconButton>
       </>}
+      <button type="button" className="read-switch" title={switchLabel} aria-label={switchLabel} onClick={()=>showOriginals(!originals)}>
+        <Languages size={17} trigger="none"/><span>{switchLabel}</span>
+      </button>
     </header>
     <div className="turns" ref={list} onScroll={e=>{
       const el=e.currentTarget
@@ -292,8 +295,8 @@ function Transcript({group,opened,index,account}:{group:Chat,opened:boolean,inde
           past.current={height:el.scrollHeight,top:el.scrollTop}
           more(n=>n+60)
         }}>{tr('Load earlier messages')}</Button>}
-        {visible.map((l,i)=><Turn key={l.id} letter={l} previous={visible[i-1]} reply={()=>answer(l)} active={l.id===(selected||anchor)}
-          group={group} index={index}/>)}
+        {visible.map((l,i)=><Turn key={l.id} letter={l} previous={visible[i-1]} reply={()=>answer(l)} active={l.id===(selectedTurn||anchor)} self={self(l)}
+          group={group} index={index} originals={originals}/>)}
         {end<letters.length&&<Button className="earlier-turns" tone="quiet" onClick={()=>extend(n=>n+60)}>{tr('Load more')}</Button>}
       </div>
     </div>
@@ -301,9 +304,10 @@ function Transcript({group,opened,index,account}:{group:Chat,opened:boolean,inde
     <div className="chat-input" ref={input} onFocusCapture={()=>{
       if(!opened)view({chat:inTopic?letters[0].id:group.key})
     }}>
-      {selected&&parent.id!==latest.id&&<div className="reply-context"><Reply size={14}/><span>{latestText(parent.text).slice(0,100)||parent.subject}</span>
+      {selected&&(visibleParent.id!==latest.id||self(visibleParent))&&<div className="reply-context"><Reply size={14}/><ReadExcerpt l={parent} reply originals={originals}/>
         <IconButton label={tr('Close reply')} onClick={()=>{select(undefined);jumpToLatest()}}><X size={15}/></IconButton></div>}
-      {target?<div onInput={()=>{if(!selected)select(parent.id)}}><ChatReply key={parent.id+'-'+version} l={parent} done={finish}/></div>:
+      {offerNewMail?<Button className="write-self" onClick={writeToSelf}><SquarePen size={16}/>{tr('Write to myself')}</Button>:
+        target?<div onInput={()=>{if(!selected)select(parent.id)}}><ChatReply key={parent.id+'-'+version} l={parent} done={finish}/></div>:
         <div className="review-destination"><span>{automatic?tr('Sender does not accept replies at this address.'):tr('To {0}',draft?.to||makeDraft(parent).to||parent.cc||'')}</span>
           <Button onClick={()=>answer(parent)}>{tr('Review recipients')}</Button></div>}
     </div>
@@ -329,7 +333,7 @@ function ConversationInbox({scope}:{scope:MailScope}){
   const {people,byLetter}=index
   const [limit,more]=useState(50)
   const [preferred,prefer]=useState<string>()
-  const draftsByParent=useMemo(()=>new Map(drafts.filter(d=>d.parent).map(d=>[d.parent,d])),[drafts])
+  const draftsByParent=useMemo(()=>new Map(drafts.filter(d=>d.parent).map(d=>[d.parent&&index.turnId(d.parent),d])),[drafts,index])
   const trimmed=query.trim()
   const topic=chat&&inboxMode==='topics'?byLetter.get(chat):undefined
   // An archived thread may still be open from a person's history. Once its
@@ -339,7 +343,7 @@ function ConversationInbox({scope}:{scope:MailScope}){
   const byPerson=inboxMode==='people'||inHistory
   const results=useMemo(()=>byPerson?[]:inboxResults(box,trimmed,filter,now),[byPerson,box,trimmed,filter,now])
   const contactsFound=useMemo(()=>!byPerson?[]:people.flatMap(group=>{
-    if(!trimmed||hasName(group,trimmed))return [{group,hit:undefined as Letter|undefined}]
+    if(!trimmed||contactMatches(group,trimmed))return [{group,hit:undefined as Letter|undefined}]
     const hit=group.letters.findLast(l=>matchMail(l,trimmed))
     return hit?[{group,hit}]:[]
   }),[byPerson,people,trimmed])
@@ -382,14 +386,16 @@ function ConversationInbox({scope}:{scope:MailScope}){
           const l=hit||group.letters.at(-1)!
           const draft=hit?undefined:draftsByParent.get(l.id)||
             (draftsByParent.size?draftsByParent.get(group.letters.findLast(m=>draftsByParent.has(m.id))?.id):undefined)
-          return <button type="button" key={group.key} className="chat-row" aria-current={person&&person.key===group.key?'true':undefined}
-            onClick={()=>view({inboxMode:'people',chat:group.key,anchor:hit?.id,chatOrigin:undefined,fromList:undefined})}>
-            {chatPortrait(group,42)}
-            <span className="chat-excerpt"><b>{group.name}</b><time>{timeLabel(l.time,now)}</time>
-              <span>{draft?<><strong>{tr('Drafts')} · </strong>{draft.text}</>:<>{l.folder==='sent'&&<>{tr('Me')} · </>}{summaryOf(l)}</>}</span>
+          const active=person&&person.key===group.key?'true':undefined
+          return <div key={group.key} className="chat-row" data-current={active}>
+            <button type="button" className="row-photo" title={tr('Conversation details')} aria-label={tr('Manage {0}',group.name)}
+              onClick={()=>show({type:'contact',id:group.key})}><Portrait group={group} size={42}/></button>
+            <button type="button" className="chat-excerpt" aria-current={active}
+              onClick={()=>view({inboxMode:'people',chat:group.key,anchor:hit?.id,chatOrigin:undefined,fromList:undefined})}><b>{group.name}</b><time>{timeLabel(l.time,now)}</time>
+              <span>{draft?<><strong>{tr('Drafts')} · </strong>{draft.text}</>:<>{l.folder==='sent'&&<>{tr('Me')} · </>}<ReadExcerpt l={l}/></>}</span>
               {group.unread>0&&<i aria-label={tr('{0} unread',group.unread)}>{group.unread}</i>}
-            </span>
-          </button>
+            </button>
+          </div>
         }):results.slice(0,limit).map(entry=><InboxLine key={entry.row.key} {...entry}
           active={!!(current&&current===entry.row.discussion||single&&single.id===entry.letter.id)} account={account} query={trimmed}/>)}
         {count>limit&&<Button className="show-more" onClick={()=>more(n=>n+50)}>{tr('Load more')}</Button>}
