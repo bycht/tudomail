@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {tr} from '../i18n.ts'
 import {canDesign,visibleView} from '../actionPolicy.ts'
 import {Pencil,RotateCcw,Sparkles,Check} from '../icons.ts'
@@ -13,10 +13,11 @@ import {inspectView,startView,type ChangeSet,type Snapshot} from './session.ts'
 import {sourceLimit,viewSource,type LiveView,type ViewEvent} from './program.ts'
 import {Scene} from './Scene.tsx'
 import {Results} from './Results.tsx'
+import type {ViewOutput} from './markup.ts'
 import {alternate,isReplay} from './examples.ts'
 
-type Props={letter:Letter}
-function RunningView({letter,program,preview,onState,onReady}:Props&{
+type Props={letter:Letter,cardReply?:(draft:ViewOutput|undefined,disabled:boolean)=>ReactNode}
+function RunningView({letter,program,preview,onState,onReady,cardReply}:Props&{
   program:LiveView,preview:boolean,onState:(state:string)=>void,onReady?:(ready:boolean)=>void
 }){
   const [snapshot,render]=useState<Snapshot|null>()
@@ -66,7 +67,8 @@ function RunningView({letter,program,preview,onState,onReady}:Props&{
   return <>
     <Scene tree={snapshot.tree} values={values} edit={edit}/>
     {invalid&&<p role="status" className="live-error">{tr('That change didn’t work. Your last values are still here. Try another value.')}</p>}
-    <Results letter={letter} items={snapshot.tree.outputs} disabled={busy||invalid} preview={preview}/>
+    {cardReply?cardReply(snapshot.tree.outputs.find(item=>item.kind==='reply'),busy||invalid):
+      <Results letter={letter} items={snapshot.tree.outputs} disabled={busy||invalid} preview={preview}/>}
   </>
 }
 
@@ -132,7 +134,7 @@ function Designer({letter,cancel,ready}:Props&{cancel:()=>void,ready:(view:LiveV
   </div>
 }
 
-export function LiveTool({letter:l}:Props){
+export function LiveTool({letter:l,cardReply}:Props){
   const demo=useDemo()
   const [editing,edit]=useState(false)
   const [candidate,propose]=useState<LiveView>()
@@ -161,6 +163,9 @@ export function LiveTool({letter:l}:Props){
       plan:{title:l.subject,action:'complete' as const,blocks:[],detail:'',draft:''}}:{})},tr('Action updated'))
     propose(undefined)
   }
+  if(cardReply&&demo&&saved)return <div className="live-tool">
+    <RunningView letter={l} program={saved} preview={false} onState={change} cardReply={cardReply}/>
+  </div>
   const modification=tr(demo?'Inspect example':saved?'Adjust with AI':'Design an action')
   const variant=demo&&l.live&&!candidate&&!editing&&alternate(l.live.source)
   return <div className={'live-tool'+(candidate?' live-preview':'')+(!live&&!editing?' live-optional':'')}>

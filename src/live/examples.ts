@@ -47,6 +47,11 @@ export function sampleLetters(now=Date.now()):Letter[]{
 }
 
 export function sampleInbox():Inbox{return {letters:sampleLetters(),drafts:[]}}
+// Only the unmodified, opt-in seating demo runs inside a Today card.
+// Edited examples and tools on real mail still open in the reader.
+export function inlineExample(letter:Letter,demo:boolean){
+  return demo&&letter.id==='view-seats'&&letter.live?.source===seats
+}
 export const isReplay=(source:string)=>[mural,stock,setlist].includes(source)
 export function alternate(source:string){
   if(source===print)return {source:budget,label:'Estimate from a budget' as const}

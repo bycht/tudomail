@@ -27,18 +27,18 @@ Waiting on someone else? Choose [Remind me if no reply](./docs/guide.md#codes-an
 
 ## AI Actions
 
-**One invitation, one task.** Turn on [AI Actions](./docs/ai-actions.md#what-you-see-in-today) to find requests in new mail. When Mia invites you to Friday’s review, the card in **Today** shows what she needs you to confirm and where she wants your feedback.
+**Pick two seats right in Today.** The theater sends a list of seats already taken. Click **B3** on the seating chart and Tudo Mail selects **B4** next to it. Choose **拟一封选座回信** to put both seat numbers in a draft you can review before sending.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/today-action-mobile-dark.png">
-    <source media="(max-width: 600px)" srcset="./release/previews/today-action-mobile.png">
-    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/today-action-dark.png">
-    <img src="./release/previews/today-action.png" width="934" alt="Mia Chen from the Product team asks you to confirm attendance at Friday’s review. The card includes her request for feedback, Reply and No reply needed.">
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/seat-card-mobile-dark.png">
+    <source media="(max-width: 600px)" srcset="./release/previews/seat-card-mobile.png">
+    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/seat-card-dark.png">
+    <img src="./release/previews/seat-card.png" width="822" alt="The theater’s complete task card in Today shows B3 and B4 selected, with buttons to draft a reply or mark it as needing no reply.">
   </picture>
 </p>
 
-Choose **Reply** to write directly in the card or edit a suggested reply before sending. Already confirmed in person? Choose **No reply needed** to mark the task as done.
+Try this card in the Simplified Chinese [offline demo](#get-started). On your own mail, [AI Actions](./docs/ai-actions.md#what-you-see-in-today) can identify requests and deadlines. To request a custom tool like this chart, open the email, choose [Design an action](./docs/ai-actions.md#request-a-custom-tool) and describe what you need.
 
 ## Two-way translation
 
@@ -61,17 +61,17 @@ Will next month’s invoice use the new name? Select **Invoice details** to narr
 **Try the sample inbox.** Open the [offline demo](./release/Tudo%20Mail.html) on GitHub, select **Download raw file**, and open the saved HTML file in your browser. The Windows app starts with the same sample inbox. No sign-in or AI connection is needed. Sending and applications are simulated.
 
 <details>
-<summary>Try replying to an invitation, translating a reply and finding an invoice</summary>
+<summary>Try picking seats, translating a reply and finding an invoice</summary>
 
 | Example | Where to find it |
 | --- | --- |
-| Reply to an invitation | In **Today**, find Mia’s invitation and choose **Reply → Reply suggestions → I’ll be there**. Edit the draft or close the editor and come back to it later. |
-| Two-way translation | Turn on **Settings → Two-way translation**. Read in English and reply in Japanese. Return to Mia’s invitation, choose **I’ll be there** and select **Preview translation**. The offline demo translates only Mia’s built-in reply suggestions. |
+| Theater seats | Choose **简体中文** in **Settings → Language**. At the bottom of **今天** (Today), choose **体验 AI 操作 → 试用按需工具**. In **选两个相邻座位**, pick **B3** and choose **拟一封选座回信** to draft your reply. |
+| Two-way translation | In English, turn on **Settings → Two-way translation**. Read in English and reply in Japanese. In **Today**, find Mia’s invitation and choose **Reply → Reply suggestions → I’ll be there → Preview translation**. The offline demo translates only Mia’s built-in reply suggestions. |
 | Invoice conversation | In **Inbox**, switch from **List** to **People**, open **Claude**, then choose **Invoice details**. |
 
 </details>
 
-The screenshots and offline demo follow `main`. The small sender badge beside a grouped conversation’s picture is not yet in the Windows preview.
+The screenshots and offline demo follow `main`. In the Windows preview, open the theater’s email to pick seats. Grouped conversations in that build don’t yet show a separate sender badge.
 
 **Connect your own mail.** Download the Windows x64 installer or portable ZIP from the [preview release](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both are unsigned. [Verify the SHA-256 checksum](./docs/guide.md#get-started). For the ZIP, extract the whole folder and open `Tudo Mail.exe`. [Add an account](./docs/guide.md#connect-your-mail-on-windows) with your provider’s app password or authorization code. Your provider must support password-based IMAP and SMTP over TLS. OAuth-only mailboxes are unsupported.
 

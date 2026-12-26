@@ -16,6 +16,8 @@ import type { Choice } from './ui.tsx'
 import { ReplyFields } from './cardParts.tsx'
 import { ActionTools } from './actionTools.tsx'
 import { visibleView } from './actionPolicy.ts'
+import { inlineExample } from './live/examples.ts'
+import { LiveTool } from './live/LiveTool.tsx'
 import { todayToolIndex } from './mailActions.ts'
 import { InlineReply } from './compose.tsx'
 import { waiting } from './followUp.ts'
@@ -88,7 +90,7 @@ function LaterLabel({l}:{l:Letter}){
   const now=useView(s=>s.now)
   return <span className="later-info"><Clock size={14}/>{timeLabel(l.later!,now,true)}</span>
 }
-export function ActionButtons({l,display=l,location='feed'}:{l:Letter,display?:Letter,location?:'feed'|'letter'|'focus'}){
+export function ActionButtons({l,display=l,location='feed',inline=false}:{l:Letter,display?:Letter,location?:'feed'|'letter'|'focus',inline?:boolean}){
   const box=useInbox()
   const found=box.drafts.find(d=>d.parent===l.id)
   const demo=useDemo()
@@ -109,7 +111,7 @@ export function ActionButtons({l,display=l,location='feed'}:{l:Letter,display?:L
   const review=l.plan?.action==='review'
   const complete=l.plan?.action==='complete'
   const custom=visibleView(l,demo)
-  const reply=!review&&!complete&&(l.kind==='reply'||l.kind==='action')&&(!custom||!!found)
+  const reply=!review&&!complete&&(l.kind==='reply'||l.kind==='action')&&(!custom||!!found||inline)
   const offer=l.kind==='offer'&&!custom
   function resolve(){
     if(reply)finish([l.id],'No reply needed',tr('Marked as no reply needed'))
@@ -134,6 +136,10 @@ export function ActionButtons({l,display=l,location='feed'}:{l:Letter,display?:L
   const received=l.watch?.replyId&&box.letters.find(x=>x.id===l.watch?.replyId&&x.folder!=='trash')
   if(received)return row(<Button tone="soft" onClick={()=>openLetter(received)}>{tr('View reply')}<ChevronRight size={15}/></Button>)
   if(found)return row(respond)
+  if(custom&&inline)return <LiveTool letter={l} cardReply={(draft,disabled)=>row(draft&&
+    <Button tone="soft" disabled={disabled} onClick={()=>openReply(draft.text)}>
+      <Reply size={16} trigger="parent"/>{draft.label}
+    </Button>)}/>
   if(custom)return row(details)
   if(offer)return row(promotion)
   if(reply){
@@ -248,7 +254,9 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
   const overlay=useView(s=>s.overlay)
   const editing=useView(s=>s.editing)===l.id && (!overlay||focused)
   const pending=useAI(s=>s.progress.has(l.id))
-  const checking=!useDemo()&&pending
+  const demo=useDemo()
+  const checking=!demo&&pending
+  const inline=phase==='pending'&&inlineExample(l,demo)
   const done=phase==='done'
   const kind=l.kind
   const followUp=waiting(l)
@@ -263,7 +271,7 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
       {sender.avatar}
       <div className="card-content">
         <div className="today-heading">
-          {sender.grouped&&sender.name}
+          {sender.grouped?sender.name:inline&&<span className="mail-names"><bdi className="group-label">{sender.name}</bdi></span>}
           <h2>{title}</h2>
           <MailboxLabel mail={l}/>
           {phase==='later'&&<LaterLabel l={l}/>}
@@ -273,7 +281,7 @@ export function TaskCard({task,focused=false}:{task:Task,focused?:boolean}){
         <div className={clsx('edit-space',editing&&'is-open')}>
           <div>{editing&&<InlineReply key={l.id} l={l}/>}</div>
         </div>
-        {!editing&&<ActionButtons key={l.id} l={l} display={display} location={focused?'focus':'feed'}/>}
+        {!editing&&<ActionButtons key={l.id} l={l} display={display} location={focused?'focus':'feed'} inline={inline}/>}
       </div>
       <div className="corner">
         {l.star&&<StarButton l={l}/>}
