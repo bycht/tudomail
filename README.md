@@ -27,20 +27,18 @@ Waiting on someone else? Choose [Remind me if no reply](./docs/guide.md#codes-an
 
 ## AI Actions
 
-**Pick two seats right in the email.** The theater sends a list of seats already taken. Where can the two of you sit together?
-
-In the Simplified Chinese offline demo, click **B3** and Tudo Mail selects **B4** next to it. Use the blue button to [draft a reply](./release/previews/seats-reply-zh-CN.png) with both seat numbers. The theater still needs to confirm your seats.
+**One invitation, one task.** Turn on [AI Actions](./docs/ai-actions.md#what-you-see-in-today) to find requests in new mail. When Mia invites you to Friday’s review, the card in **Today** shows what she needs you to confirm and where she wants your feedback.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/seats-mobile-zh-CN-dark.png">
-    <source media="(max-width: 600px)" srcset="./release/previews/seats-mobile-zh-CN.png">
-    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/seats-zh-CN-dark.png">
-    <img src="./release/previews/seats-zh-CN.png" width="600" alt="B3 and B4 selected in the Chinese demo, with a blue draft reply button above the theater’s original email.">
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/today-action-mobile-dark.png">
+    <source media="(max-width: 600px)" srcset="./release/previews/today-action-mobile.png">
+    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/today-action-dark.png">
+    <img src="./release/previews/today-action.png" width="934" alt="Mia Chen from the Product team asks you to confirm attendance at Friday’s review. The card includes her request for feedback, Reply and No reply needed.">
   </picture>
 </p>
 
-On your own mail, [AI Actions](./docs/ai-actions.md#what-you-see-in-today) can spot requests and deadlines and draft replies. Tudo Mail builds custom tools like this seating chart only when you ask. Choose [Design an action](./docs/ai-actions.md#request-a-custom-tool) and describe what you need.
+Choose **Reply** to write directly in the card or edit a suggested reply before sending. Already confirmed in person? Choose **No reply needed** to mark the task as done.
 
 ## Two-way translation
 
@@ -63,12 +61,12 @@ Will next month’s invoice use the new name? Select **Invoice details** to narr
 **Try the sample inbox.** Open the [offline demo](./release/Tudo%20Mail.html) on GitHub, select **Download raw file**, and open the saved HTML file in your browser. The Windows app starts with the same sample inbox. No sign-in or AI connection is needed. Sending and applications are simulated.
 
 <details>
-<summary>Try seat selection, translation and the invoice conversation</summary>
+<summary>Try replying to an invitation, translating a reply and finding an invoice</summary>
 
 | Example | Where to find it |
 | --- | --- |
-| Theater seats | Choose **简体中文** in **Settings → Language**. At the bottom of **今天** (Today), choose **体验 AI 操作 → 试用按需工具**. Open **选两个相邻座位**, pick **B3**, then choose **拟一封选座回信** to draft a reply. |
-| Two-way translation | In English, turn on **Settings → Two-way translation**. Read in English and reply in Japanese. In **Today**, find Mia’s invitation and choose **Reply → Reply suggestions → I’ll be there → Preview translation**. The demo translates only Mia’s built-in reply suggestions. |
+| Reply to an invitation | In **Today**, find Mia’s invitation and choose **Reply → Reply suggestions → I’ll be there**. Edit the draft or close the editor and come back to it later. |
+| Two-way translation | Turn on **Settings → Two-way translation**. Read in English and reply in Japanese. Return to Mia’s invitation, choose **I’ll be there** and select **Preview translation**. The offline demo translates only Mia’s built-in reply suggestions. |
 | Invoice conversation | In **Inbox**, switch from **List** to **People**, open **Claude**, then choose **Invoice details**. |
 
 </details>

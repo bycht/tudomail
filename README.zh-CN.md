@@ -27,20 +27,18 @@
 
 ## AI Actions
 
-**直接在邮件里选座。** 树影剧场发来一串已占的座号。你和朋友想坐在一起，哪里还有连座？
-
-在离线示例里点 **B3**，就会同时选中 **B4**。点「拟一封选座回信」，两个座号就会填进[回信草稿](./release/previews/seats-reply-zh-CN.png)。座位需剧场确认。
+**一封邀请，一条待办。** 开启[「AI 待办」](./docs/ai-actions.md#what-you-see-in-today)后，Tudo Mail 会从新邮件里找出需要你处理的事。Mia 发来评审邀请，你在「今天」就能看到要确认什么、评审重点是什么。
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/seats-mobile-zh-CN-dark.png">
-    <source media="(max-width: 600px)" srcset="./release/previews/seats-mobile-zh-CN.png">
-    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/seats-zh-CN-dark.png">
-    <img src="./release/previews/seats-zh-CN.png" width="600" alt="树影剧场的邮件中已选中 B3 和 B4，座位图下方有「拟一封选座回信」按钮和剧场原信。">
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/today-action-mobile-zh-CN-dark.png">
+    <source media="(max-width: 600px)" srcset="./release/previews/today-action-mobile-zh-CN.png">
+    <source media="(prefers-color-scheme: dark)" srcset="./release/previews/today-action-zh-CN-dark.png">
+    <img src="./release/previews/today-action-zh-CN.png" width="934" alt="产品团队的 Mia Chen 邀你参加周五的首页评审，重点看新用户首次登录的体验。可直接选择「回复」或「无需回复」。">
   </picture>
 </p>
 
-开启[「AI 待办」](./docs/ai-actions.md#what-you-see-in-today)后，AI 会从新邮件里找出请求和截止时间，还能帮你起草回复。座位图这样的专用工具只在你提出需求时生成。点[「按需生成工具」](./docs/ai-actions.md#request-a-custom-tool)，告诉 AI 你想怎么处理这封信。
+点「回复」就能在卡片里写回信，也可以从回复建议中选一句，改好再发。已经当面确认过了？点「无需回复」即可完成这条待办。
 
 ## 双向翻译
 
@@ -63,14 +61,14 @@
 **先试试示例邮箱。** 在 GitHub 打开[离线演示](./release/Tudo%20Mail.html)，点「Download raw file」，用浏览器打开下载的 HTML。Windows 版首次启动也会进入示例邮箱。无需登录或连接 AI，发信和申请都在本机模拟。
 
 <details>
-<summary>试试剧场选座、双向翻译和发票会话</summary>
+<summary>试试回复邀请、双向翻译和发票会话</summary>
 
 在「Settings → Language」里选择「简体中文」，然后按下表体验。
 
 | 场景 | 试一试 |
 | --- | --- |
-| 剧场选座 | 在「今天」底部点「体验 AI 操作 → 试用按需工具」。打开「选两个相邻座位」，点 B3，再点「拟一封选座回信」。 |
-| 双向翻译 | 在「设置 → 双向翻译」里开启翻译，阅读选「简体中文」，回复选「跟随来信」。在「今天」找到 Mia 的邀请，点「回复 → 查看回复建议 → 我会参加 → 预览译文」。示例只支持翻译 Mia 的内置回复建议。 |
+| 回复邀请 | 在「今天」找到 Mia 的评审邀请，点「回复 → 查看回复建议 → 我会参加」。可以直接修改草稿，也可以先关掉回复框，稍后接着写。 |
+| 双向翻译 | 在「设置 → 双向翻译」里开启翻译，阅读选「简体中文」，回复选「跟随来信」。回到 Mia 的邀请，选择「我会参加」后点「预览译文」。离线翻译仅支持 Mia 的内置回复建议。 |
 | 发票会话 | 在「收件箱」里从「列表」切换到「往来」，打开 Claude，点「修改发票抬头」。 |
 
 </details>
