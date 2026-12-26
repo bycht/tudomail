@@ -27,10 +27,12 @@ function exchanges(time:number):Letter[]{
   const payment=incoming('billing-1','Anthropic Billing','billing@anthropic.example',day+hour,'Updated invoice','The new invoice for Harbor Studio is ready. You can find it in Billing under your workspace settings.')
   const mia=incoming('mia-1','Mia Chen','mia@studio.example',2*day,'First sign-in','I’ve put the two home page drafts on the board. Where do you think a new user will get stuck?','jia')
   return [mia,outgoing('mia-2',mia,2*day-hour,'The first screen asks for too many decisions. I’d show one next step and let people explore the rest.'),
-    incoming('mia-3','Mia Chen',mia.address,day,'Re: First sign-in','Good point. I’ll try that in the next version. Let’s look at it together on Friday.','jia'),
-    support,outgoing('support-2',support,day+95*minute,'Please use Harbor Studio. Could you also update the last invoice?'),
+    {...incoming('mia-3','Mia Chen',mia.address,day,'Re: First sign-in','Good point. I’ll try that in the next version. Let’s look at it together on Friday.','jia'),reference:'mia-2'},
+    // New demos show the same two received letters separately in List and
+    // together with both sent replies in Topics. Earlier exchanges stay archived.
+    {...support,folder:'inbox'},outgoing('support-2',support,day+95*minute,'Please use Harbor Studio. Could you also update the last invoice?'),
     payment,outgoing('support-3',support,28*minute,'I found the new invoice, thanks! Will the same name appear next month?'),
-    incoming('support-4','Claude Support',support.address,minute,'Re: Invoice details','Yes, future invoices will use Harbor Studio automatically. You won’t need to change it again.'),
+    {...incoming('support-4','Claude Support',support.address,minute,'Re: Invoice details','Yes, future invoices will use Harbor Studio automatically. You won’t need to change it again.'),folder:'inbox',reference:'support-3'},
     incoming('openai-1','OpenAI','receipts@openai.example',day,'Your receipt','Your monthly plan has renewed. The receipt is available in your billing history.'),
     incoming('openai-2','ChatGPT','updates@chatgpt.example',35*minute,'Shared project','Your invitation was accepted. Your teammate can now see the project files.')]
 }

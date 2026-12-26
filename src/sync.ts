@@ -21,7 +21,7 @@ const problems:Record<MailProblem,Message>={
 }
 export const mailProblem=(error:MailProblem)=>tr(problems[error])
 type Status={busy?:boolean, error?:MailProblem, at?:number, checkedAt?:number}
-type MailState={accounts:MailAccount[],status:Record<string,Status>,error?:MailProblem,changing?:boolean,sending?:string}
+type MailState={accounts:MailAccount[],status:Record<string,Status>,error?:MailProblem,changing?:boolean,sending?:string,undoSend?:()=>void}
 export const useMail=create<MailState>(()=>({accounts:[],status:{}}))
 const {setState:update,getState:state}=useMail
 function setAccounts(accounts:MailAccount[]){

@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import { ASTRA_MODEL,excerpt,viewGoal } from '../../src/prepared.ts'
+import { ASTRA_MODEL,excerpt,viewGoal,earlierContext } from '../../src/prepared.ts'
 import type { AccountState, APIInput, APIResult, Connection, MailExcerpt, Preparation } from '../../src/prepared.ts'
 import { endpoint, inspectKey, validKey } from './api.ts'
 import { canDesign } from '../../src/actionPolicy.ts'
@@ -152,6 +152,9 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       const sent=(raw as MailExcerpt).sentAt
       if(typeof sent==='number'&&Number.isFinite(sent))input.sentAt=sent
       if(typeof arrived==='number'&&Number.isFinite(arrived))input.arrived=arrived
+      const earlier=earlierContext((raw as MailExcerpt).earlier,input.sentAt,saved.since)
+      if(earlier)input.earlier=earlier
+      if((raw as MailExcerpt).subscription===true)input.subscription=true
     }
     if(saved.since&&(typeof arrived!=='number'||!Number.isFinite(arrived)||arrived<saved.since))return {error:'disabled'}
     const {active,profile}=saved

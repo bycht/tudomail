@@ -12,6 +12,7 @@ import { useSwipe } from './swipe.ts'
 import { MobileTop } from './sidebar.tsx'
 import { sampleLetters } from './live/examples.ts'
 import {nativeLetters} from './nativeExamples.ts'
+import {newBriefing} from './brief.ts'
 
 function ActionSummary({actions,messages}:{actions:number,messages:number}) {
   const lang=useData(s=>s.lang)
@@ -32,7 +33,7 @@ export function Today({dark}:{dark:boolean}){
   const connected=useMail(s=>s.accounts.length>0)
   const incoming=tasksFor(letters,now,'pending',sort)
   const pending=incoming.filter(t=>!isBriefing(t))
-  const briefing=incoming.find(t=>isBriefing(t)&&t.sources.some(l=>!l.read))
+  const briefing=newBriefing(incoming.find(isBriefing),letters)
   const later=tasksFor(letters,now,'later',sort)
   const done=tasksFor(letters,now,'done',sort)
   const tabs={pending,later,done}

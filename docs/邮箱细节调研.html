@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>少即是多 · Tudo Mail 邮箱细节调研</title>
+<style>
+:root{color-scheme:light dark;--ink:#182537;--text:#344154;--mid:#56647a;--dim:#606f84;--line:#e2e9f2;--paper:#fff;--ground:#f4f7fc;--blue:#1d5fd6;--pale:#e8f1ff;--green:#127158;--shade:0 7px 22px #2e4a7c0c,0 1px 3px #39558109;font:16px/1.65 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--ink);background:var(--paper)}
+@media(prefers-color-scheme:dark){:root{--ink:#f1f4fa;--text:#d9dfec;--mid:#bbc6d7;--dim:#a4b2c7;--line:#323b4a;--paper:#14181f;--ground:#1d2430;--blue:#8ab6ff;--pale:#233c61;--green:#76d9bf;--shade:none}}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+body{max-width:1070px;margin:auto;padding:0 42px 42px;overflow-wrap:anywhere}
+button,summary,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button{background:none;border:0;padding:0}
+a{color:var(--blue);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--blue) 30%,transparent);text-underline-offset:4px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+header,footer,.name,.switch,.demo-bar,.actions,.body,.done,.intro-line{display:flex;align-items:center}
+header,footer,.demo-bar,.done{justify-content:space-between}
+header{height:90px;border-bottom:1px solid var(--line)}
+.name{font-size:19px;font-weight:700;letter-spacing:-.5px;gap:9px}
+.name svg{width:34px;height:34px}
+header>span,small,.cite,footer,.count{color:var(--dim);font-size:13px}
+main{padding:50px 0 0}
+h1{font-size:clamp(31px,4.2vw,45px);line-height:1.23;letter-spacing:-1.7px}
+.intro{font-size:16px;color:var(--mid);margin-top:12px}
+.hero{margin:32px 0 42px;display:grid;grid-template-columns:minmax(0,1.33fr) minmax(0,1fr);gap:44px;align-items:center}
+.demo{padding:24px;background:var(--ground);border-radius:22px;min-width:0}
+.demo-bar{margin-bottom:18px;gap:8px}
+.switch{font-size:13px;gap:2px;padding:3px;background:color-mix(in srgb,var(--mid) 10%,transparent);border-radius:11px}
+.switch button{padding:6px 14px;color:var(--mid);border-radius:8px;white-space:nowrap}
+.switch button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 4px #243a5d14;font-weight:600}
+#cards{display:grid;gap:10px}
+.card,.done{background:var(--paper);border:1px solid var(--line);box-shadow:var(--shade);padding:21px 22px;border-radius:17px}
+.body{gap:14px;align-items:flex-start}
+.face{display:grid;place-items:center;width:38px;height:38px;flex:none;background:#d8f3ed;color:#196c68;font-weight:600;border-radius:50%}
+.card h3{font-size:18px;line-height:1.4;letter-spacing:-.2px}
+.card p{font-size:15px;line-height:1.65;color:var(--text);margin-top:5px}
+.actions{margin:16px 0 0 52px;gap:17px;font-size:14px}
+.actions button{font-weight:600;display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.primary{padding:6px 12px;color:var(--blue);background:var(--pale);border-radius:10px}
+.quiet{color:var(--mid)}
+.quiet:hover,.done button{color:var(--blue)}
+.actions svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.done{color:var(--green);gap:12px;font-size:14px}
+.demo>small{display:block;font-size:12px;margin-top:14px;line-height:1.6}
+.explain h2,.more h2{font-size:22px;letter-spacing:-.45px;margin-bottom:11px}
+.explain p{font-size:15px;color:var(--text);margin-bottom:11px;line-height:1.82}
+.cite{line-height:1.85}
+.cite a+a{margin-left:14px}
+.more h2{margin:0}
+.more .intro-line{justify-content:space-between;gap:10px;margin-bottom:14px}
+details{border-top:1px solid var(--line)}
+summary{display:grid;grid-template-columns:28px minmax(0,1fr) 1.1fr 16px;align-items:center;gap:16px;list-style:none;padding:20px 2px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'';width:7px;height:7px;justify-self:center;border:solid var(--dim);border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
+details[open] summary:after{transform:translateY(2px) rotate(225deg)}
+summary strong{font-size:16px;letter-spacing:-.18px}
+summary:hover strong,details[open] summary strong{color:var(--blue)}
+.num{font-size:13px;color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums}
+summary span:last-child{font-size:14px;color:var(--mid)}
+.note{padding:0 32px 22px 46px;max-width:810px;font-size:15px;color:var(--text)}
+.note p{margin-bottom:9px}
+.note b{font-size:14px;color:var(--ink)}
+footer{border-top:1px solid var(--line);padding-top:21px;gap:14px}
+dialog{border:1px solid var(--line);border-radius:19px;width:min(420px,90vw);background:var(--paper);color:var(--ink);padding:24px;box-shadow:0 16px 60px #0c245945}
+dialog::backdrop{background:#1326464d}
+dialog h3{font-size:19px}
+dialog p{color:var(--mid);margin:12px 0 18px;font-size:15px}
+dialog button{font-size:14px;float:right}
+@media(max-width:800px){.hero{grid-template-columns:1fr;gap:24px}.explain{max-width:630px}body{padding:0 24px 32px}main{padding-top:36px}.demo{padding:20px}.hero{margin-top:22px}header{height:75px}}
+@media(max-width:600px){header{height:68px}.name{font-size:17px}.name svg{width:30px;height:30px}body{padding:0 18px 26px}h1{font-size:31px}.intro{font-size:15px}.hero{margin-bottom:30px}.demo{padding:15px 13px;border-radius:18px}.demo-bar{margin-bottom:13px}.switch button{padding:5px 10px}.count{font-size:12px}.card,.done{padding:17px 14px}.face{width:30px;height:30px;font-size:14px}.body{gap:10px}.card h3{font-size:17px}.card p,.explain p,.note{font-size:14px}.actions{margin-left:40px;gap:13px;font-size:13px}.actions .primary{padding:6px 9px}.explain h2,.more h2{font-size:20px}summary{grid-template-columns:20px 1fr 16px;gap:2px 10px;padding:17px 0}summary .num{grid-column:1}summary strong{grid-column:2;font-size:15px}summary span:last-child{grid-column:2;font-size:13px}summary:after{grid-column:3;grid-row:1/3}.note{padding-left:30px;padding-right:16px}.more .intro-line{flex-wrap:wrap;gap:0}footer{display:block}footer span{display:block;margin-top:5px}}
+@media(max-width:365px){.actions{margin-left:0}.intro-line small{display:none}.switch button{padding:5px 7px}.demo-bar{flex-wrap:wrap}.demo{padding:12px 10px}.card{padding:14px 12px}}
+</style>
+</head>
+<body>
+<header><div class="name"><svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="1.1 1.2 29.8 29.8" fill="none" role="img" aria-label="Tudo Mail">
+  <defs>
+    <linearGradient id="lining" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78abff"/><stop offset="1" stop-color="#5e9bff"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.36" stop-color="#ffffff"/><stop offset="0.88" stop-color="#e8f1ff"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#89b5ff"/><stop offset="0.885" stop-color="#67a0ff"/><stop offset="0.885" stop-color="#3581ff"/><stop offset="1" stop-color="#478cff"/></linearGradient>
+  </defs>
+  <path d="M3.5 13.28Q3.5 11.98 4.58 11.28L10 7.8H22L27.42 11.28Q28.5 11.98 28.5 13.28V23.84Q28.5 26.6 25.74 26.6H6.26Q3.5 26.6 3.5 23.84Z" fill="url(#lining)" stroke="#2879ff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke fill"/>
+  <g data-n="letter">
+    <g fill="url(#paper)" stroke="#2879ff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke fill"><rect x="5.5" y="5.74" width="21" height="17.8" rx="3.12"/></g>
+    <g transform="translate(16 11.83) scale(1.06 1.05) translate(-16 -11.7)" stroke="#102F69" stroke-linecap="round">
+      <g data-n="face">
+        <path data-n="eyes" d="M11.2 10v1.85M20.8 10v1.85" stroke-width="2.58"/>
+        <path data-n="smile" d="M14.35 12.4Q16 14.38 17.65 12.4" stroke-width="1.5"/>
+      </g>
+    </g>
+  </g>
+  <path d="M3.5 13.67Q3.5 12.97 4.14 13.25L13.8 17.68Q16 18.69 18.2 17.68L27.86 13.25Q28.5 12.97 28.5 13.67V23.84Q28.5 26.6 25.74 26.6H6.26Q3.5 26.6 3.5 23.84Z" fill="url(#blue)"/>
+</svg> Tudo Mail</div><span>产品调研 · 交互提案</span></header>
+<main>
+<h1>一场面试，一张待办</h1>
+<p class="intro">面试改期后，打开邮箱就能看到新时间、用上新链接。旧邮件留在会话里。</p>
+<section class="hero" aria-label="改期前后的邮件处理">
+  <div class="demo">
+    <div class="demo-bar">
+      <div class="switch" role="group" aria-label="比较两种处理方式">
+        <button data-mode="separate" aria-pressed="false">逐封展示</button>
+        <button data-mode="together" aria-pressed="true">更新原卡</button>
+      </div>
+      <span class="count" id="count"></span>
+    </div>
+    <div id="cards" aria-live="polite"></div>
+    <small id="hint"></small>
+  </div>
+  <div class="explain">
+    <h2>把变化说清楚</h2>
+    <p>Gmail 能把多封相关邮件合成一张动态卡。Superhuman 把会话摘要收成一行，想看细节再展开。</p>
+    <p>Tudo Mail 可以先确认两封邮件指向同一场面试，再由 Astra 提炼变化。两个岗位各留一张卡。明确取消时，撤下旧入口和提醒。</p>
+    <div class="cite"><a href="https://blog.google/products-and-platforms/products/gmail/new-gmail-summary-cards/">Gmail 动态卡片</a><a href="https://help.superhuman.com/hc/en-us/articles/46005642123917-Auto-Summarize">Superhuman 会话摘要</a></div>
+  </div>
+</section>
+<section class="more" aria-labelledby="more-heading">
+  <div class="intro-line"><h2 id="more-heading">还有六处可以做减法</h2><small>按建议顺序排列 · 展开看依据</small></div>
+  <details>
+    <summary><span class="num">01</span><strong>过期验证码自动退场</strong><span>少清理一条已经用不了的待办</span></summary>
+    <div class="note">
+      <p>测试中，同一服务的新码和已过期的旧码仍占两项待办。Apple 允许自动填充后清理验证码。Tudo Mail 可以只把明确过期的卡从「今天」移走，保留原信。</p>
+      <p><b>验收时看</b>　旧码过期后，待办计数同步减少。不同账号分别处理。没写有效期时，不猜过期时间。</p>
+      <div class="cite"><a href="https://support.apple.com/zh-cn/104982">Apple 使用后清理验证码</a></div>
+    </div>
+  </details>
+  <details>
+    <summary><span class="num">02</span><strong>搜文件名，直接找到附件</strong><span>不用再回想是哪天、谁发来的邮件</span></summary>
+    <div class="note">
+      <p>现有搜索能筛出带附件的邮件，但测试里搜「样片-4.pdf」找不到文件。HEY 可以按人和文件类型查附件。我们先把文件名纳入现有搜索，命中时直接显示文件、来源和日期。</p>
+      <p><b>验收时看</b>　标题、正文都不含文件名时仍可找到。不同版本按时间排列。同名文件保留来源，签名里的小图标不挤占结果。</p>
+      <div class="cite"><a href="https://help.hey.com/article/785-all-files">HEY All Files</a></div>
+    </div>
+  </details>
+  <details>
+    <summary><span class="num">03</span><strong>连续对话，省掉重复地址</strong><span>来源变化时才强调谁在说话</span></summary>
+    <div class="note">
+      <p>Apple Mail 的智能地址可以用熟悉的姓名代替长地址。现在 Tudo Mail 每个气泡上方都有完整邮箱。可以让同一发件地址连续出现时只显示一次，切到另一部门时显示「账单」或「客服」。</p>
+      <p><b>验收时看</b>　点名字仍能看完整邮箱。回复框始终显示真实目的地址，收件地址改变时要看得出来。</p>
+      <div class="cite"><a href="https://support.apple.com/zh-cn/guide/mail/cpmlprefview/mac">Apple Mail 智能地址</a></div>
+    </div>
+  </details>
+  <details>
+    <summary><span class="num">04</span><strong>订阅简报只突出新内容</strong><span>读过的新闻不再占据「今天」</span></summary>
+    <div class="note">
+      <p>Shortwave 可以把一类邮件集中到约定时间送达，HEY 会把回执单独收好。Tudo Mail 已经按订阅源归组，可以再省一步。只在「今天」展示上次读完后新增的要点，重复推广和正常回执留在原处，扣款失败单独提醒。</p>
+      <p><b>验收时看</b>　同一条更新反复投递，只出现一次。仍能从简报找到各期原文，无需先设置摘要频率。</p>
+      <div class="cite"><a href="https://www.shortwave.com/docs/guides/customize-your-shortwave-settings/">Shortwave 集中投递</a><a href="https://help.hey.com/article/787-paper-trail">HEY Paper Trail</a></div>
+    </div>
+  </details>
+  <details>
+    <summary><span class="num">05</span><strong>说了「见附件」，才检查附件</strong><span>漏传时提醒一句，平时不打断</span></summary>
+    <div class="note">
+      <p>新版 Outlook 对美式英语文本提供忘附文件提醒。这里建议覆盖中文。写了「简历见附件」却没有文件时，在回形针旁显示「还没添加附件」。点这一句就能选文件。</p>
+      <p><b>验收时看</b>　只看本次新写的内容。历史引用里的「附件」、已提供的下载链接和「无需附件」不触发。补上文件后提示消失。</p>
+      <div class="cite"><a href="https://support.microsoft.com/zh-cn/outlook/mail/add-pictures-or-attach-files-to-emails-in-outlook">Outlook 遗漏附件提醒</a></div>
+    </div>
+  </details>
+  <details>
+    <summary><span class="num">06</span><strong>发送后给五秒反悔</strong><span>误发能撤回，平时不多问一句</span></summary>
+    <div class="note">
+      <p>Gmail 提供短暂的取消发送窗口。Tudo Mail 目前点击发送后就提交给邮箱服务。建议桌面直发时先在本机等五秒，只提示「即将发送　撤销」，让用户继续处理下一封。</p>
+      <p><b>验收时看</b>　撤销后回到原草稿，保留附件和收件人。服务商接收后不再显示撤销。退出应用和断网时都不能重复投递。</p>
+      <div class="cite"><a href="https://support.google.com/mail/answer/2819488?hl=zh-Hans">Gmail 撤销发送</a></div>
+    </div>
+  </details>
+</section>
+</main>
+<footer><span>本页为独立提案，示例使用虚构邮件。</span><span>产品资料见各条原文链接。</span></footer>
+<dialog id="meeting" aria-labelledby="meeting-title">
+  <h3 id="meeting-title"></h3><p id="where"></p>
+  <form method="dialog"><button class="primary" autofocus>返回</button></form>
+</dialog>
+<script>
+const $=s=>document.querySelector(s)
+const host=$('#cards'), count=$('#count'),hint=$('#hint')
+const modes=[...document.querySelectorAll('[data-mode]')]
+const messages=[
+  ['山海科技一面改期','改到周五 14:00，请使用新的会议链接。'],
+  ['山海科技一面','周三 10:00 开始，请提前五分钟进入会议。'],
+  ['山海科技一面','改到周五 14:00，会议入口已更新。']
+]
+const link='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6L10 14M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></svg>'
+const check='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>'
+const done=new Set()
+let together=true
+function render(){
+  const list=together?[2]:[0,1]
+  count.textContent='2 封邮件 · '+list.filter(i=>!done.has(i)).length+' 项待办'
+  hint.textContent=together?'建议效果 · 保留最新入口，原邮件依然可查。':'逐封展示示意 · 两个入口都在，需要自己核对。'
+  modes.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='together')===together)))
+  host.innerHTML=list.map(i=>{
+    const [title,text]=messages[i]
+    if(done.has(i))return '<div class="done"><span>'+title+'已完成</span><button data-undo="'+i+'">撤销</button></div>'
+    return '<article class="card"><div class="body"><span class="face" aria-hidden="true">山</span><div><h3>'+title+'</h3><p>'+text+'</p></div></div><div class="actions"><button class="primary" data-enter="'+i+'">'+link+'进入面试</button><button class="quiet" data-finish="'+i+'">'+check+'标为完成</button></div></article>'
+  }).join('')
+}
+for(const b of modes)b.addEventListener('click',()=>{together=b.dataset.mode==='together';render()})
+host.addEventListener('click',e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  const {enter,finish,undo}=button.dataset
+  if(enter!==undefined){
+    $('#meeting-title').textContent=enter==='1'?'这是改期前的旧入口':'山海科技一面 · 周五 14:00'
+    $('#where').textContent=enter==='1'?'周三的面试已改期。请回到新邮件，使用更新后的会议链接。':'这里会直接进入新的会议室。演示页不会连接外部会议。'
+    $('#meeting').showModal()
+  }else{
+    if(finish!==undefined)done.add(+finish)
+    else done.delete(+undo)
+    render()
+    $(finish!==undefined?'[data-undo="'+finish+'"]':'[data-finish="'+undo+'"]').focus({preventScroll:true})
+  }
+})
+render()
+</script>
+</body>
+</html>

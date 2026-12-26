@@ -116,6 +116,7 @@ test('TLS IMAP and SMTP round trip for two inboxes, including reply headers, att
   const account=senderFor(reply,parent,[b,a])
   assert.equal(account?.id,a.id)
   const request={id:reply.id,accountId:account!.id,to:b.email,subject:reply.subject,text:'可以，明天见。',inReplyTo:parent.messageId,
+    references:['<root@design.example>',parent.messageId!],
     files:[{name:'notes.txt',bytes:new TextEncoder().encode('Round trip')}]}
   const sent=await api.send(request)
   assert.ok(sent.data,sent.error)
@@ -127,6 +128,7 @@ test('TLS IMAP and SMTP round trip for two inboxes, including reply headers, att
   const parsed=await PostalMime.parse(delivery.raw)
   assert.equal(parsed.from?.address,userA)
   assert.equal(parsed.inReplyTo,parent.messageId)
+  assert.equal(parsed.references,request.references.join(' '))
   assert.ok(parent.messageId)
   assert.equal(parsed.subject,'Re: Design review')
   assert.equal(parsed.text?.trim(),request.text)

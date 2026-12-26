@@ -137,7 +137,7 @@ export function ImportDialog({files}:{files?:File[]}) {
           <SelectBox active={count===available} mixed={count>0&&count<available}/>{tr('Select all')}<span>{tr('{0} of {1} selected',count,available)}</span></button>}
         {previewList.map((l,i)=><button key={i} className="import-line" role="checkbox" aria-checked={!duplicates[i]&&!excluded.has(i)}
             disabled={duplicates[i]} onClick={()=>{const next=new Set(excluded);if(next.has(i))next.delete(i);else next.add(i);exclude(next)}}>
-          <SelectBox active={!duplicates[i]&&!excluded.has(i)}/><Avatar l={l.folder==='sent'?{from:parties(l)[0]||l.from,address:parties(l)[0]}:l} size={33}/>
+          <SelectBox active={!duplicates[i]&&!excluded.has(i)}/><Avatar localOnly l={l.folder==='sent'?{from:parties(l)[0]||l.from,address:parties(l)[0]}:l} size={33}/>
           <span className="import-copy"><b>{l.subject}</b><small>{l.folder==='sent'?tr('To {0}',l.to||l.cc||''):senderLabel(l)}{l.listId?' · '+l.listId:l.action&&l.action!==l.subject?' · '+l.action:''}</small></span>
           <span className={clsx('mail-kind',!duplicates[i]&&l.kind)}>{duplicates[i]?tr('Duplicate'):l.folder==='sent'?tr('Sent'):matchesRule(l,rules)?tr('Auto-archive'):tr(kinds[l.kind])}</span>
         </button>)}

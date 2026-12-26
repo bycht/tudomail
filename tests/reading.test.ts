@@ -205,6 +205,7 @@ test('Read-only IMAP Sent discovery, separate cursors, duplicate UIDs, attachmen
   t.after(()=>f.close())
   const target='support@claude.ai'
   const sent=(uid:number)=>message(uid,target,'Other subject','Thanks for your help.').replace('Nina Park <nina@design.example>','User <'+userA+'>')
+    .replace('Subject: ',(uid===7?'In-Reply-To: <before@design.example>\r\n':'')+'Subject: ')
   f.sentBoxes.set(userA,Array.from({length:53},(_,i)=>({uid:i+1,source:sent(i+1)})))
   const saved:string[]=[]
   const events:unknown[]=[]
@@ -223,8 +224,20 @@ test('Read-only IMAP Sent discovery, separate cursors, duplicate UIDs, attachmen
   assert.equal(l.folder,'sent')
   assert.equal(l.kind,'read')
   assert.equal(l.remote?.sent,true)
+  assert.deepEqual(l.threadRefs,['<before@design.example>'])
+  assert.equal(l.replyTargets,undefined)
   assert.notEqual(l.id,initial.letters.find(l=>l.remote?.uid===7)?.id)
   assert.notEqual(first.data.cursor.validity,initial.cursor.validity)
+  const query={accountId:id,sent:true,validity:first.data.cursor.validity,uids:[7]}
+  const previous=f.commands.length
+  const restored=await api.threadInfo!(query)
+  assert.deepEqual(restored.data,[{uid:7,threadId:null,refs:['<before@design.example>']}])
+  const upgrade=f.commands.slice(previous)
+  assert.ok(upgrade.some(line=>line.includes('HEADER.FIELDS')))
+  assert.ok(!upgrade.some(line=>line.includes('BODY.PEEK[]')))
+  assert.equal((await api.threadInfo!({...query,validity:initial.cursor.validity})).error,'incoming')
+  assert.equal((await api.threadInfo!({...query,uids:[-1]})).error,'invalid')
+  assert.equal((await api.threadInfo!({...query,uids:Array(101).fill(7)})).error,'invalid')
   const inbox=mergePage({letters:[],drafts:[]},id,initial,123)
   const combined=mergeSentPage(inbox,id,first.data)
   assert.deepEqual(combined.cursors,inbox.cursors)

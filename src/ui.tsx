@@ -8,13 +8,15 @@ import { toast } from 'sonner'
 import { Check, Copy, X, More, Spinner, Minus } from './icons.ts'
 import { useSwipe } from './swipe.ts'
 import { useView, dismiss } from './store.ts'
+import { useMail } from './sync.ts'
 import type { Letter } from './model.ts'
 import portraits from './assets/jia.webp'
 import paths from './assets/senders.json'
 import figma from './assets/figma.svg'
 import claude from './assets/claude.svg'
 import openai from '@lobehub/icons-static-svg/icons/openai.svg'
-import { brandOf } from './contacts.ts'
+import {senderIdentity} from './senders.ts'
+import {DirectoryLogo,SenderMark} from './SenderMark.tsx'
 
 export function Tip({text,children,side='top'}:{text:ReactNode,children:ReactElement,side?:'left'|'right'|'top'|'bottom'}) {
   if (!text) return children
@@ -54,6 +56,15 @@ export function Options({items,trigger,label=tr('More actions'),align='end',clas
   </Menu.Root>
 }
 
+// Other parts of the document are inert while a dialog is open. Keep
+// Undo in the active focus scope, even after opening the next message.
+export function SendNotice(){
+  const undo=useMail(s=>s.undoSend)
+  return undo?<div className="send-notice" role="status">
+    {tr('Sending soon')}<button type="button" onClick={undo}>{tr('Undo')}</button>
+  </div>:null
+}
+
 export function Sheet({title,subtitle,children,kind='modal',className,onClose,actions,lock=false,autofocus=false,headingIcon}:{
   title:string,subtitle?:string,children:ReactNode,kind?:'modal'|'drawer'|'nav-sheet'|'spotlight'|'focus-sheet',className?:string,
   onClose?:()=>void,actions?:ReactNode,lock?:boolean,autofocus?:boolean,headingIcon?:ReactNode
@@ -66,7 +77,9 @@ export function Sheet({title,subtitle,children,kind='modal',className,onClose,ac
       <Dialog.Backdrop className={'backdrop '+kind+'-back'}/>
       <Dialog.Popup
         className={clsx('sheet',kind,className)}
-        initialFocus={(type)=> type==='touch' || !autofocus ? null : document.querySelector('[data-focus]')}
+        initialFocus={type=>type==='touch'?null:kind==='drawer'?
+          document.querySelector('.reader [data-match]')||document.querySelector('.reader .mail-title'):
+          autofocus?document.querySelector('[data-focus]'):null}
         >
         <header className="sheet-head" {...swipe}>
           {headingIcon}
@@ -78,6 +91,7 @@ export function Sheet({title,subtitle,children,kind='modal',className,onClose,ac
           <Dialog.Close data-kubai-trigger="" aria-label={tr('Close')} className="icon-btn sheet-x" disabled={lock}><X size={19} strokeWidth={1.8} trigger="parent"/></Dialog.Close>
         </header>
         {children}
+        {visible&&<SendNotice/>}
       </Dialog.Popup>
     </Dialog.Portal>
   </Dialog.Root>
@@ -86,11 +100,14 @@ const paints: Record<keyof typeof paths, [string,string]> = {
   github:['#20212a','#fff'],notion:['#fff','#151515'],linear:['#6666ed','#fff'],dribbble:['#fd82b2','#a11255'],producthunt:['#ff643c','#fff'],medium:['#111','#fff'],substack:['#ff702b','#fff'],apple:['#f3f4f7','#191a1e'],raycast:['#1a1c20','#ff635f'],stripe:['#615cff','#fff'],vercel:['#16181a','#fff']
 }
 const swatches = [['#deeeff','#3371b5'],['#e5e3fc','#6a5bc8'],['#fbdfdf','#ac4a58'],['#d4f1ef','#24736a'],['#fbefd1','#965c16']]
-export function Avatar({l,size=40}:{l:Pick<Letter,'from'|'stamp'>&{address?:string},size?:number}) {
-  const brand=l.stamp||brandOf(l.address)?.stamp
+export function Avatar({l,size=40,localOnly=false}:{l:Pick<Letter,'from'|'stamp'>&{address?:string},size?:number,localOnly?:boolean}) {
+  const sender=senderIdentity(l.address,l.from)
+  const brand=l.stamp||sender.stamp
   const style={width:size,height:size,fontSize:size*0.4}
   const alt=''
   if(!brand){
+    if(sender.icon!==undefined)return <DirectoryLogo index={sender.icon} size={size}/>
+    if(sender.symbol)return <SenderMark key={sender.symbol} symbol={sender.symbol} domain={localOnly?undefined:sender.lookup} size={size}/>
     const seed=l.address?.trim().toLowerCase()||l.from
     const hash=Array.from(seed).reduce((n,c)=>(31*n+c.codePointAt(0)!)>>>0,0)
     const [background,color]=swatches[hash%swatches.length]

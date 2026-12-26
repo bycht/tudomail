@@ -6,6 +6,7 @@ import {codeAvailable,markCodeCopied,newCodes,type NoticeBridge} from './notices
 import {useData,useView,openLetter,pref,switchBox} from './store.ts'
 import {refreshMail,useMail} from './sync.ts'
 import type {Letter} from './model.ts'
+import {versions} from './versions.ts'
 
 export function startNotices(bridge:NoticeBridge){
   // Correlate native events with the exact local item that created the notice.
@@ -26,7 +27,7 @@ export function startNotices(bridge:NoticeBridge){
     const current=new Map(local.letters.filter(l=>active.has(l.id)).map(l=>[l.id,l]))
     for(const [id,alert] of active){
       const l=current.get(id)
-      if(l&&accounts.some(a=>a.id===(l.mailboxId||l.accountId)&&!a.paused)&&
+      if(l&&!l.invitation?.cancelled&&!versions(local.letters).newer.has(id)&&accounts.some(a=>a.id===(l.mailboxId||l.accountId)&&!a.paused)&&
         (alert.kind==='code'?notifyCodes&&codeAvailable(l,now):
           alert.kind==='reminder'?notifyFollowUps&&dueInbox(l,now,alert.due):
           notifyFollowUps&&waiting(l)&&l.followUp.due===alert.due&&l.followUp.due<=now))continue
@@ -46,7 +47,7 @@ export function startNotices(bridge:NoticeBridge){
     // Today can still display the local reminder if the provider is offline.
     for(const l of local.letters){
       const next=pendingInboxNotice(l,now)
-      if(next!==undefined){
+      if(next!==undefined&&!l.invitation?.cancelled&&!versions(local.letters).newer.has(l.id)){
         if(accounts.some(a=>a.id===(l.mailboxId||l.accountId)&&!a.paused)){due.add(l.id);times.set(l.id,next)}
         continue
       }
@@ -88,7 +89,8 @@ export function startNotices(bridge:NoticeBridge){
     if(type==='review'&&notice.kind!=='code'){
       const letter=local.letters.find(l=>l.id===id)
       const reminder=notice.kind==='reminder'
-      if(!letter||(reminder?!dueInbox(letter,Date.now(),notice.due):(!waiting(letter)||letter.followUp.due!==notice.due)))return
+      if(!letter||letter.invitation?.cancelled||versions(local.letters).newer.has(id)||
+        (reminder?!dueInbox(letter,Date.now(),notice.due):(!waiting(letter)||letter.followUp.due!==notice.due)))return
       const review=()=>{
         if(useMail.getState().sending)return
         if(useData.getState().box!=='local')switchBox('local')

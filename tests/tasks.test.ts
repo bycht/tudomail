@@ -14,14 +14,19 @@ test('One action per decision, even when four actions span eleven emails',()=>{
   assert.equal(stack.sources.length,8)
   assert.equal(uniqueSources(stack.sources).length,7)
   assert.equal(stack.sources.filter(l=>l.stamp==='figma').length,2)
-  assert.equal(folderItems(letters,'all').length,16)
+  const received=folderItems(letters,'all')
+  assert.equal(received.length,18)
+  assert.equal(received.filter(l=>l.id.startsWith('support-')&&l.kind==='read'&&l.read).length,2)
 })
 test('Snoozed decisions become active at the exact reminder time',()=>{
   const later=tasksFor(letters,now,'later','smart')[0]
   assert.equal(later.item.id,'lin')
   assert.equal(getPhase(later.item,now+2*hour-1),'later')
   assert.equal(getPhase(later.item,now+2*hour),'pending')
-  assert.equal(tasksFor(letters,now+2*hour,'pending','smart').length,5)
+  const active=tasksFor(letters,now+2*hour,'pending','smart')
+  assert.ok(active.some(t=>t.item.id===later.item.id))
+  assert.ok(!active.some(t=>t.item.id==='github'))
+  assert.equal(active.length,4)
 })
 test('A dismissed reply is searchable and remains in the inbox',()=>{
   const msg={...tasks[1].item,...complete('No reply needed',now)}
@@ -32,9 +37,13 @@ test('A dismissed reply is searchable and remains in the inbox',()=>{
   assert.equal(makeDraft(msg).to,msg.address)
   assert.equal(folderItems([msg],'sent').length,0)
 })
-test('Expired codes move below actionable tasks without losing the original',()=>{
-  assert.equal(tasksFor(letters,now+10*minute,'pending','smart').at(-1)?.item.id,'github')
-  assert.equal(tasksFor(letters,now+10*minute,'pending','recent')[0].item.code,'086429')
+test('Expired codes leave Today at the issuer deadline without losing the original',()=>{
+  const until=letters.find(l=>l.id==='github')!.expires!
+  assert.equal(tasksFor(letters,until-1,'pending','smart')[0].item.id,'github')
+  for(const sort of ['smart','recent','oldest'] as const){
+    assert.ok(!tasksFor(letters,until,'pending',sort).some(t=>t.item.kind==='otp'))
+  }
+  assert.equal(folderItems(letters,'all').find(l=>l.id==='github')?.code,'086429')
 })
 test('A grouped action tracks pending manual steps and retained sources',()=>{
   const subs=tasks.at(-1)!.sources.map(l=>({...l,...complete(l.stamp==='substack'?'Confirmation needed':l.stamp==='notion'?'Kept':'Unsubscribed',now)}))

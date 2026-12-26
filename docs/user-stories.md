@@ -139,7 +139,8 @@ As someone who keeps in touch by email, I want to follow the conversation with a
 
 **Acceptance criteria**
 
-- Chats places incoming and locally archived messages on the left and my sent replies on the right. Dates, subjects, addresses and attachments provide context. I can search, read the original and answer an earlier message.
+- Inbox defaults to List, where every received email opens individually. I can select Topics or People, and the app remembers my choice. Looking up a conversation from a message keeps my preferred view, filters and place in the list.
+- Topics and People place incoming and locally archived messages on the left and my sent replies on the right. Dates, subjects, addresses and attachments provide context. I can search, read the original and answer an earlier message.
 - A known service can have several addresses under one name and logo. A matching display name alone cannot merge contacts. I can rename, merge and separate contacts locally without changing the original messages.
 - My visible recipients determine where a sent copy appears. Bcc never becomes a chat contact. The reply editor shows its actual destination. A different Reply-To or a group of recipients requires review.
 - On Windows, a provider’s readable Sent folder supplies earlier replies in pages. On file import I can identify my sending addresses for that batch. Drafts remain available after restart.

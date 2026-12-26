@@ -7,7 +7,7 @@ import type { MailEvent } from '../../src/mailAccounts.ts'
 import {inboxSessions} from './sessions.ts'
 import { createTransport } from 'nodemailer'
 import type { MailTransport } from './service.ts'
-import { fetchFile, fetchPage, fetchSource, sourceLimit } from './receive.ts'
+import { fetchFile, fetchPage, fetchSource, fetchThreadInfo, sourceLimit } from './receive.ts'
 import { epoch, MailFailure, requireMail, type StoredAccount } from './settings.ts'
 
 export function imapOptions(a:StoredAccount):ImapFlowOptions{
@@ -15,7 +15,7 @@ export function imapOptions(a:StoredAccount):ImapFlowOptions{
   return {host,port,secure:port===993,doSTARTTLS:port===143?true:undefined,
     auth:{user:a.login,pass:mailPassword(host,a.password)},
     tls:{minVersion:'TLSv1.2',servername:host,rejectUnauthorized:true},
-    clientInfo:{name:'Tudo Mail',version:'1.10.1',vendor:'Tudo'},
+    clientInfo:{name:'Tudo Mail',version:'1.11.0',vendor:'Tudo'},
     disableAutoIdle:true,disableCompression:true,logger:false,logRaw:false,
     maxLiteralSize:sourceLimit,maxResponseSize:sourceLimit+262144,
     connectionTimeout:12_000,greetingTimeout:10_000,socketTimeout:25_000}
@@ -63,7 +63,7 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
     },
     async deliver(a,input){
       const smtp=createTransport(settings.smtpOptions(a))
-      const {subject,text,inReplyTo,files}=input
+      const {subject,text,inReplyTo,references,files}=input
       const addresses=recipients(input)
       requireMail(addresses,'recipient')
       const all=[...addresses.to,...addresses.cc,...addresses.bcc]
@@ -72,7 +72,7 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
         const info=await smtp.sendMail({
           from:{name:a.name,address:a.email},to:header(addresses.to),cc:header(addresses.cc),subject,text,
           // Bcc belongs only in the SMTP envelope, never in the serialized headers.
-          envelope:{from:a.email,to:all},inReplyTo,references:inReplyTo,
+          envelope:{from:a.email,to:all},inReplyTo,references:references||inReplyTo,
           attachments:files?.map(file=>({filename:file.name,content:Buffer.from(file.bytes)})),
           disableFileAccess:true,disableUrlAccess:true,
         })
@@ -83,6 +83,11 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
         return {messageId:info.messageId,time:Date.now(),rejected:rejected.length?rejected:undefined}
       }catch(error){throw error instanceof MailFailure?error:smtpFailure(error)}
       finally{smtp.close()}
+    },
+    async threadInfo(a,query,signal){
+      return open(settings.imapOptions(a),signal,(client,box)=>
+        fetchThreadInfo(client,epoch(box.uidValidity,query.sent?sentSpace(a,box.path):a.namespace),query),
+        query.sent?undefined:a.id,query.sent)
     },
     async source(a,input,signal){
       return open(settings.imapOptions(a),signal,(client,box)=>fetchSource(client,epoch(box.uidValidity,a.namespace),input),a.id)

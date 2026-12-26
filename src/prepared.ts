@@ -21,8 +21,9 @@ export type PreparedCard = {
   blocks:Piece[]
   provisional?:true
 }
-export type MailExcerpt = {subject:string,text:string,arrived?:number,sentAt?:number,lang?:Language,goal?:string,retryView?:true|'click'|'input'}
-export type Preparation = {card:PreparedCard|null,summary?:string,tools?:MailAction[],live?:LiveView} | {error:'invalid'|'offline'|'limit'|'login'|'disabled'|'cancelled'|'unavailable'}
+type Earlier = {subject:string,text:string,sentAt:number,arrived?:number}
+export type MailExcerpt = {subject:string,text:string,arrived?:number,sentAt?:number,lang?:Language,goal?:string,retryView?:true|'click'|'input',earlier?:Earlier[],subscription?:true}
+export type Preparation = {card:PreparedCard|null,summary?:string,tools?:MailAction[],live?:LiveView,replaces?:number,highlight?:string} | {error:'invalid'|'offline'|'limit'|'login'|'disabled'|'cancelled'|'unavailable'}
 // One inference target. Older provider names are kept so existing connections
 // can be displayed and explicitly replaced or disconnected without using them.
 export const ASTRA_MODEL='gpt-6.3-astra'
@@ -75,6 +76,29 @@ export function excerpt(raw:unknown):MailExcerpt|undefined {
   return input
 }
 
+// Rebuild context at both ends of IPC. Reject the whole list if an index
+// would shift. Historical links are never available as action targets.
+export const earlierLimit=4
+export function earlierExcerpt(raw:unknown):Earlier|undefined{
+  const input=excerpt(raw)
+  if(!input)return
+  const {arrived}=raw as Earlier
+  const sentAt=(raw as Letter).time??(raw as Earlier).sentAt
+  if(!Number.isFinite(sentAt))return
+  const shorten=(s:string,n:number)=>s.replace(/\[link\]/g,'…').replace(/\s+/g,' ').slice(0,n).trim()
+  return {subject:shorten(input.subject,140),text:shorten(input.text,260),sentAt,
+    ...(typeof arrived==='number'&&Number.isFinite(arrived)?{arrived}:{})}
+}
+export function earlierContext(raw:unknown,sentAt?:number,since=0){
+  if(!Array.isArray(raw)||!raw.length||raw.length>earlierLimit||!sentAt)return
+  const checked:Earlier[]=[]
+  for(const item of raw){
+    const data=earlierExcerpt(item)
+    if(!data||data.sentAt>=sentAt||since&&(data.arrived??0)<since)return
+    checked.push(data)
+  }
+  return checked
+}
 export function eligible(l:Letter,box:Inbox) {
   // Local classifications are instant fallbacks. An acknowledgement or a
   // subscription can still contain a task, so only a finished decision wins.
@@ -94,7 +118,7 @@ const string={type:'string'}
 const list={type:'array',items:string}
 export const todayFields={title:string,lead:string,primary:{type:'integer'}}
 const fields={
-  action:{type:'string',enum:['reply','complete','review','none']},summary:string,facts:list,choices:list,
+  action:{type:'string',enum:['reply','complete','review','none']},summary:string,replaces:{type:'integer'},highlight:string,facts:list,choices:list,
   checklist:list,change:list,reference:string,draft:string,replyFields:list,comparison:list,timeline:list,deadline:string,tools:actionsSchema,...todayFields,
 }
 export const cardSchema={type:'object',properties:fields,required:Object.keys(fields),additionalProperties:false}
@@ -132,7 +156,10 @@ export function checkCard(raw:unknown,mail:MailExcerpt):Preparation {
   if(action!=='reply'&&action!=='complete'&&action!=='review'&&action!=='none')return invalid
   const summary=clean(data.summary)
   const {tools,primary}=selectActions(data.tools,mail.text.match(/\[link\]/g)?.length??0,data.primary)
-  const context={...(summary?{summary}:{}),...(tools.length?{tools}:{})}
+  const replaces=data.replaces
+  const context={...(summary?{summary}:{}),...(tools.length?{tools}:{}),
+    ...(typeof replaces==='number'&&Number.isInteger(replaces)&&replaces>=1&&replaces<=(mail.earlier?.length||0)?{replaces}:{}),
+    ...(mail.subscription&&typeof data.highlight==='string'?{highlight:clean(data.highlight)}:{})}
   if(action==='none')return {card:null,...context}
 
   // An optional field cannot invalidate its siblings. Formatting a date,

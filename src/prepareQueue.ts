@@ -1,6 +1,7 @@
 import type { Inbox, Letter } from './model.ts'
 import type { MailExcerpt, Preparation } from './prepared.ts'
-import { eligible, excerpt, viewGoal } from './prepared.ts'
+import { eligible, excerpt, viewGoal, earlierExcerpt, earlierLimit } from './prepared.ts'
+import { relatedLetters } from './updates.ts'
 import {canDesign} from './actionPolicy.ts'
 
 type QueuePort={
@@ -13,11 +14,29 @@ type QueuePort={
   pause(error:'login'|'offline'|'limit'|'unavailable'):void
 }
 
-export function applyPreparation(l:Letter,result:Preparation):Letter {
+export function preparationInput(l:Letter,box:Inbox,since=0){
+  const mail:MailExcerpt={...excerpt(l)!,arrived:l.arrived,sentAt:l.time}
+  const prior:Letter[]=[]
+  if(l.kind==='newsletter'||l.inBriefing)mail.subscription=true
+  for(const item of relatedLetters(l,box.letters,since)){
+    if(box.drafts.some(d=>d.parent===item.id))continue
+    const entry=earlierExcerpt(item)
+    if(!entry)continue
+    mail.earlier??=[]
+    mail.earlier.push(entry)
+    prior.push(item)
+    if(prior.length===earlierLimit)break
+  }
+  return {mail,prior}
+}
+export function applyPreparation(l:Letter,result:Preparation,prior:(Letter|undefined)[]=[]):Letter {
   if('error' in result)return {...l,reviewed:'fallback'}
   const plan=result.card
   const summary=result.summary||l.summary
   const tools=result.tools
+  const previous=result.replaces&&prior[result.replaces-1]
+  if(previous&&!previous.result&&previous.reviewed!=='manual'&&previous.time<l.time)l={...l,replaces:previous.id}
+  if(result.highlight!==undefined)l={...l,highlight:result.highlight}
   if(!plan)return {...l,summary,tools,plan:undefined,kind:l.kind==='newsletter'?'newsletter':'read',action:undefined,extra:undefined,reviewed:'none'}
   return {...l,summary,tools,kind:'action',inBriefing:l.kind==='newsletter'||l.inBriefing,plan,action:plan.title,extra:plan.detail||undefined}
 }
@@ -112,7 +131,8 @@ export function createPreparationQueue(port:QueuePort) {
   async function run(original:Letter,at:number){
     active=original
     let result:Preparation
-    try {result=await port.prepare({...excerpt(original)!,arrived:original.arrived,sentAt:original.time})}
+    const {mail,prior}=preparationInput(original,port.read(),since)
+    try {result=await port.prepare(mail)}
     catch {result={error:'offline'}}
     if(at!==revision)return
     active=undefined
@@ -126,7 +146,9 @@ export function createPreparationQueue(port:QueuePort) {
         return
       }
       invalidCount='error' in result?invalidCount+1:0
-      port.write({...box,letters:box.letters.map(l=>l===current?applyPreparation(l,result):l)})
+      const checked=prior.map(old=>box.letters.find(l=>l.id===old.id&&l.text===old.text&&l.subject===old.subject&&
+        l.accountId===old.accountId&&!box.drafts.some(d=>d.parent===old.id)&&!port.editing?.(old.id)))
+      port.write({...box,letters:box.letters.map(l=>l===current?applyPreparation(l,result,checked):l)})
       if(invalidCount>=3){stop();port.pause('unavailable');return}
     }
     sync()

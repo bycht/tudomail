@@ -37,7 +37,7 @@ export function tr(key:Message,...args:Value[]){return translate(current,key,...
 export function known(text:string){
   return Object.hasOwn(messages,text)?tr(text as Message):text
 }
-type Unit='message'|'action'|'draft'|'result'|'subscription'|'duplicate'|'list'|'email'|'unsubscribe request'
+type Unit='message'|'action'|'draft'|'result'|'subscription'|'duplicate'|'list'|'email'|'unsubscribe request'|'update'
 export function qty(n:number,unit:Unit) {
   if(current==='en'&&n===1)return '1 '+unit
   return tr(`{0} ${unit}s`,n)

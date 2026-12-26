@@ -8,6 +8,7 @@ export type PreviewResult = {letters: Letter[], skipped: number, error?:never} |
   {error:string,letters?:never, skipped?:never}
 export type Outgoing = {to:string,subject:string,text:string}
 export interface DesktopBridge {
+  senderLogo?(domain:string):Promise<string|undefined>
   saveText?(text:string):Promise<boolean>
   saveCalendar?(item:import('../src/calendarFile.ts').CalendarItem):Promise<boolean>
   notices?:NoticeBridge

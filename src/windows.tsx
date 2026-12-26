@@ -31,7 +31,7 @@ export function Windows(){
     case 'contact':return <ContactDetails key={current.id} id={current.id}/>
     case 'letter': {
       const letter=letters.find(l=>l.id===current.id)
-      return letter?<MailReader key={letter.id} letter={letter}/>:null
+      return letter?<MailReader key={letter.id} letter={letter} fileIndex={current.file}/>:null
     }
     case 'offer': {
       const letter=letters.find(l=>l.id===current.id)

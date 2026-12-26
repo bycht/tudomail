@@ -1,5 +1,5 @@
 const path = require('node:path')
-const {rm,stat} = require('node:fs/promises')
+const {readdir,rm,stat} = require('node:fs/promises')
 const root = path.resolve(__dirname,'..')
 const {version} = require('electron/package.json')
 const {productName} = require('../package.json')
@@ -20,7 +20,14 @@ module.exports = {
     const resources=path.join(appOutDir,'resources')
     await rm(path.join(resources,'default_app.asar'),{force:true})
     const info=await stat(path.join(resources,'app.asar'))
-    if(info.size>8*1024*1024) throw Error('Unexpected desktop bundle size. Check for duplicate dependencies.')
+    // Keep the existing limit on the application, with a separate budget for
+    // the offline brand atlas. Each source sheet can only be counted once.
+    const assets=path.join(root,'src/assets')
+    const sheets=(await readdir(assets)).filter(file=>/^sender-logos-\d+\.webp$/.test(file))
+    const sizes=await Promise.all(sheets.map(name=>stat(path.join(assets,name))))
+    const atlas=sizes.reduce((total,file)=>total+file.size,0)
+    if(atlas>3*1024*1024) throw Error('Unexpected size of the offline sender icons.')
+    if(info.size-atlas>8*1024*1024) throw Error('Unexpected desktop bundle size. Check for duplicate dependencies.')
   },
   win:{
     icon:path.join(__dirname,'assets/icon.ico'),

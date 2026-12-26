@@ -257,7 +257,7 @@ export function MailSetupDialog({id}:{id?:string}){
         </div>
         {destination&&!id&&<details className="mail-details">
           <summary>{tr('Generate actions with {0}',destination)}<ChevronRight size={14}/></summary>
-          <p>{tr('{0} will receive email subjects and text for summaries and actions.',destination)} {tr('Up to 6,000 characters per message. Attachments and detected codes stay on this device.')}</p>
+          <p>{tr('{0} will receive email subjects and text for summaries and actions.',destination)} {tr('Up to 6,000 characters of text and four short excerpts from earlier messages from the same source. Attachments and detected codes stay on this device.')}</p>
         </details>}
         {error&&<p className="notice danger-text" role="alert" ref={message}>{gmail&&error==='login'?
           tr('Gmail sign-in failed. Check the account and use a 16-character app password generated with 2-Step Verification enabled.'):mailProblem(error)}</p>}

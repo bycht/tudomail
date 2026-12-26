@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import clsx from 'clsx'
 import { getPhase, makeDraft, minute, clock, resultText, timeLabel } from './model.ts'
 import { briefings, cardCopy, todayCopy } from './brief.ts'
+import {expiredCode} from './versions.ts'
 import { replyChoices } from './prepared.ts'
 import { openChat, go, useAI } from './store.ts'
 import { Chats } from './icons.ts'
@@ -62,7 +63,7 @@ function renew(l:Letter) {
 export function CodeBlock({l,after}:{l:Letter,after?:()=>void}){
   const now=useView(s=>s.now)
   const demo=useDemo()
-  const expired=!!l.expires && l.expires<=now
+  const expired=expiredCode(l,now)
   const code=l.code||''
   return <div className={clsx('code-block',expired&&'expired')}>
     <span className="digits" dir="ltr" aria-label={tr('Code {0}',code)}>{code.length===6?<>{code.slice(0,3)}<span>{code.slice(3)}</span></>:code}</span>
@@ -167,16 +168,16 @@ function SubscriptionCard({task}:{task:Task}) {
   const groups=briefings(recent)
   const manage=()=>show({type:'subscriptions',ids:sources.map(m=>m.id)})
   return <>
-    <button className="card-hit" aria-label={tr(manual?'Review subscriptions':'Open briefing')} onClick={manual?manage:()=>go('digest')}/>
+      <button className="card-hit" tabIndex={-1} aria-hidden onClick={manual?manage:()=>go('digest')}/>
     <span className="stack-mark"><LayersIcon size={35} color="#8360ee" trigger="none"/></span>
     <div className="card-content">
-      <div className="meta"><b>{tr(manual?'Subscriptions':'Briefing')}</b><span className="meta-divider"/><span>{onlyUnread?tr('{0} unread',recent.length):qty(sources.length,'message')}</span>{phase==='later'&&<LaterLabel l={item}/>}</div>
+      <div className="meta"><b>{tr(manual?'Subscriptions':'Briefing')}</b><span className="meta-divider"/><span>{onlyUnread?qty(recent.length,'update'):qty(sources.length,'message')}</span>{phase==='later'&&<LaterLabel l={item}/>}</div>
       {manual?<h2>{tr('Confirm {0}',qty(manual,'unsubscribe request'))}</h2>:
         <div className="brief-lines">{groups.slice(0,3).map(({key,latest,highlights})=>
-          <button key={key} onClick={()=>openLetter(latest)}><Avatar l={latest} size={21}/><b>{latest.from}</b><span>{highlights[0]}</span></button>)}</div>}
+          <button key={key} onClick={()=>openLetter(latest)}><Avatar l={latest} size={21}/><b>{latest.from}</b><span>{onlyUnread&&latest.highlight||highlights[0]}</span></button>)}</div>}
       <div className="subs-foot">
         {!manual&&<Button tone="soft" onClick={()=>go('digest')}>{tr('Open briefing')}<ChevronRight size={15}/></Button>}
-        <Button tone={manual?'main':'quiet'} onClick={manage}>{manual?tr('Continue'):tr('Manage subscriptions')}</Button>
+        {!!manual&&<Button tone="main" onClick={manage}>{tr('Continue')}</Button>}
       </div>
     </div>
     <div className="corner">{!manual&&<RemindButton task={task}/>}<TaskMenu task={task}/></div>
@@ -203,7 +204,7 @@ function OtpCard({task}:{task:Task}) {
   const {item:l,phase}=task
   const now=useView(s=>s.now)
   const remaining=l.expires?Math.ceil((l.expires-now)/minute):null
-  const siblings=useInbox().letters.filter(m=>m.kind==='otp'&&m.folder==='inbox'&&m.accountId===l.accountId&&(m.address||m.from)===(l.address||l.from)&&getPhase(m,now)===phase)
+  const siblings=useInbox().letters.filter(m=>m.kind==='otp'&&!expiredCode(m,now)&&m.folder==='inbox'&&m.accountId===l.accountId&&(m.address||m.from)===(l.address||l.from)&&getPhase(m,now)===phase)
   const latest=siblings.length>1&&siblings.reduce((a,b)=>b.time>a.time?b:a).id===l.id
   const exact=clock(l.time,true)
   const stamp=siblings.length>1 && new Date(l.time).toDateString()===new Date(now).toDateString()?exact:timeLabel(l.time,now)

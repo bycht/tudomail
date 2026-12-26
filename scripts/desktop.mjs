@@ -24,7 +24,7 @@ await build({
       })
     },
   }],
-  outdir:staging,outExtension:{'.js':'.cjs'},legalComments:'inline',logLevel:'info'
+  outdir:staging,outExtension:{'.js':'.cjs'},legalComments:'inline',minifyWhitespace:true,logLevel:'info'
 })
 await cp('dist',join(staging,'ui'),{recursive:true,filter:path=>!path.endsWith('sw.js')})
 const {name,version,description,productName,author}=pkg

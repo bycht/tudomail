@@ -1,5 +1,6 @@
 import { isIP } from 'node:net'
 import { recipients } from '../../src/recipients.ts'
+import { maxReferences, validMessageId } from '../../src/threadHeaders.ts'
 import { isAddress } from '../../src/model.ts'
 import type { Alias, AliasSetup, Delivery, MailAccount, MailCursor, MailProblem, MailSetup } from '../../src/mailAccounts.ts'
 
@@ -116,14 +117,16 @@ export function cursorOf(input?:MailCursor){
 }
 export function validateDelivery(input:Delivery):Delivery {
   requireMail(input&&typeof input==='object')
-  const {text,inReplyTo}=input
+  const {text,inReplyTo,references}=input
   const subject=string(input.subject,320,true).trim()
   const id=identity(input.id),accountId=identity(input.accountId)
   const addresses=recipients(input)
   requireMail(addresses,'recipient')
   const to=addresses.to.join(', '),cc=addresses.cc.join(', ')||undefined,bcc=addresses.bcc.join(', ')||undefined
   requireMail(typeof text==='string'&&text.length<=65000&&!text.includes('\x00'))
-  requireMail(!inReplyTo||typeof inReplyTo==='string'&&/^<[^<>\s\x00-\x1f\x7f]{1,250}>$/.test(inReplyTo))
+  requireMail(!inReplyTo||validMessageId(inReplyTo))
+  requireMail(references===undefined||Array.isArray(references)&&references.length<=maxReferences&&
+    !!inReplyTo&&references.at(-1)===inReplyTo&&Array.from(references).every(validMessageId))
   requireMail(!input.files||Array.isArray(input.files)&&input.files.length<=10,'file')
   let total=0
   const files=input.files?.map(file=>{
@@ -134,5 +137,5 @@ export function validateDelivery(input:Delivery):Delivery {
     return {name,bytes:file.bytes}
   })
   requireMail(text.trim()||files?.length)
-  return {id,accountId,to,cc,bcc,subject,text,inReplyTo:inReplyTo||undefined,files}
+  return {id,accountId,to,cc,bcc,subject,text,inReplyTo:inReplyTo||undefined,references,files}
 }

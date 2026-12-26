@@ -16,8 +16,9 @@ for (const [dir,pkg] of Object.entries(lock.packages)) {
 }
 const kubaiLicense=await readFile('node_modules/kubai-icons/LICENSE','utf8')
 const lobehubLicense=kubaiLicense.replace(/Copyright[^\n]+/,'Copyright (c) LobeHub')
-licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude, Figma and OpenAI marks'])
+licenses.set(lobehubLicense, ['@lobehub/icons-static-svg · Claude, Figma, Google, Microsoft and OpenAI marks'])
 licenses.set(await readFile('desktop/mail/ISPDB-LICENSE.txt','utf8'), ['Thunderbird ISPDB · Desktop mail server settings'])
+licenses.set(await readFile('src/assets/sender-logos-LICENSE.txt','utf8'), ['2FA Directory · Service domains and brand icons'])
 const notices=[
   'Tudo Mail · Third-party notices',
   'Inter · SIL Open Font License 1.1, included below.',

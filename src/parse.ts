@@ -1,4 +1,5 @@
 import PostalMime from 'postal-mime'
+import {invitation} from './invitation.ts'
 import {getCode,codeText} from './localCodes.ts'
 export {getCode} from './localCodes.ts'
 import {routeMail,acknowledge,localPickup,explicitReply} from './route.ts'
@@ -6,6 +7,7 @@ import { Parser } from 'htmlparser2'
 import { minute, safeUrl, isAddress } from './model.ts'
 import type { Letter, Kind } from './model.ts'
 import { replyTargets } from './followUp.ts'
+import { threadReferences, validMessageId } from './threadHeaders.ts'
 import { latestText } from './brief.ts'
 
 export interface Incoming {
@@ -80,8 +82,12 @@ const timeOrPlace=/会議室|場所|締切|期限|午[前後]|時半|時\d+分|�
 function durationMs(text:string){
   const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分[钟鐘]|小[时時]|秒[钟鐘]?|時間|分|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
   for(const m of candidates){
-    const near=text.slice(Math.max(0,m.index-22),m.index+m[0].length+18)
-    if (!/有效|有効|以[内內]|期限|[过過]期|失效|(?:秒[钟鐘]?|分[钟鐘]|小[时時])[内內]|expire|valid|within/i.test(near)) continue
+    // A resend cooldown, course length or delivery estimate is not a lifetime.
+    const before=text.slice(Math.max(0,m.index-48),m.index).trimEnd()
+    const after=text.slice(m.index+m[0].length,m.index+m[0].length+28).trimStart()
+    const prefix=/(?:有效(?:期|时间|時間)?|有効期限)(?:是|为|為|[:：]|は)?$|\b(?:valid(?: only)? for|expires? (?:in|after)|(?:enter|use|verify|submit) (?:this |your |the )?(?:code |otp )?within)(?: the next)?$/i
+    const suffix=/^(?:(?:以?[内內]|間|之[内內])?\s*(?:有效|有効|使用|输入|輸入|(?:完成|[进進]行)?[验驗][证證]|填[写寫])|(?:[后後]|[内內])?(?:将|將|自动|自動)?(?:[过過]期|失效)|以?内に(?:入力|使用)|before (?:it |the code )?expires)/i
+    if(!prefix.test(before)&&!suffix.test(after))continue
     const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小[时時]|時間|hour)/i.test(m[2])?60*minute:minute
     return Number(m[1])*unit
   }
@@ -134,7 +140,7 @@ export function analyze(raw:Incoming, now=Date.now()):Letter {
     kind==='offer' ? safeUrl(raw.external)||safeUrl(url.find(s=>/apply|claim|trial|credit/i.test(s))) : undefined
   return {
     id:fingerprint(raw.messageId ? address+':'+raw.messageId : JSON.stringify([from,address,subject,text,raw.time,raw.listId,raw.unsub,raw.external,raw.files,raw.replyTo])),
-    messageId:raw.messageId&&/^<[^<>\s\x00-\x1f\x7f]{1,250}>$/.test(raw.messageId)?raw.messageId:undefined,
+    messageId:validMessageId(raw.messageId)?raw.messageId:undefined,
     from,...(!raw.from&&!address?{fallbackSender:true}:{}),address,subject:subject||tidy(text).slice(0,58)||'(No subject)',text,kind,
     action:line?concise(line).slice(0,148):undefined,extra:context?concise(context):undefined,
     ...(route==='receipt'?{plan:{action:'reply' as const,title:clean,detail:'',draft:acknowledge(clean),blocks:[],provisional:true as const},action:clean}:{}),
@@ -188,11 +194,22 @@ export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,reci
     external:html.external,
     files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(a.filename || 'Unnamed attachment').slice(0,256)),
   })
+  const inline=mail.attachments.filter(a=>!a.related).slice(0,50).flatMap((a,i)=>
+    a.mimeType.startsWith('image/')&&(a.disposition==='inline'||!!a.contentId&&a.disposition!=='attachment')?[i]:[])
+  if(inline.length)letter.inlineFiles=inline
   if(sent||!recipients){
     letter.to=visibleAddresses(mail.to)
     letter.cc=visibleAddresses(mail.cc)||undefined
   }
+  const refs=threadReferences(mail.headers)
+  if(refs)letter.threadRefs=refs
   if(sent)return letter
+  const event=invitation(mail.attachments)
+  if(event&&!letter.code){
+    letter.invitation=event
+    if(event.cancelled)letter.kind='read'
+    else if(letter.kind==='read'&&event.rsvp)letter.kind='reply'
+  }
   const targets=replyTargets(mail.headers)
   if(targets)letter.replyTargets=targets
   const url=oneClick||safeUrl(unsub)||(letter.kind==='newsletter'?letter.link:undefined)

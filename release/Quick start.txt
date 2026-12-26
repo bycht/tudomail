@@ -1,4 +1,4 @@
-Tudo Mail 1.10.1 · Windows
+Tudo Mail 1.11.0 · Windows
 
 Open Tudo Mail from Windows or run Tudo Mail.exe in the extracted
 app folder. Keep the files in that folder together.
@@ -32,12 +32,15 @@ Inbox and Today combine your mail. The first download includes the latest
 arrives while the app is open. Reading, starring and filing are local.
 Keep originals on the server for attachment downloads.
 
-Open Chats to see incoming and sent mail together. Click a message to
-read the original. Use its reply arrow to answer that specific message.
+Inbox starts in List, with one row per received email. Choose Topics to
+follow a discussion or People for your history with a person or organization.
+Inbox remembers your choice. In an original email, choose View discussion
+or Open chat to look up the exchange. The back arrow returns to the list.
+Click a bubble to see the original. Use its reply arrow to answer that message.
 Click the header to rename a contact, merge contacts or separate an
 address. Check the address before sending. A logo cannot verify identity.
 
-Chats and Sent read the provider's Sent folder when available. For .eml
+Topics, People and Sent read the provider's Sent folder when available. For .eml
 files, enter your own addresses under Identify my sent mail during import.
 
 Open Briefing for newsletter highlights and earlier issues. Marking the

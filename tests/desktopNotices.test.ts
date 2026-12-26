@@ -41,6 +41,18 @@ function harness(t:TestContext,local:Inbox){
   return {shown,closed,emit}
 }
 
+test('An updated appointment dismisses an active alert and a stale reminder never fires again',t=>{
+  const held:Letter={...incoming,kind:'action',later:now-1,watch:{mode:'remind',due:now-1,started:now-90000}}
+  const {shown,closed}=harness(t,{...empty,letters:[held]})
+  useView.setState({now:now+301})
+  assert.deepEqual(shown.map(l=>l.id),[held.id])
+  const update:Letter={...incoming,id:'change',time:now+1,replaces:held.id,subject:'Meeting cancelled'}
+  useData.setState({local:{...empty,letters:[update,held]}})
+  assert.deepEqual(closed,[held.id])
+  useView.setState({now:now+302})
+  assert.equal(shown.length,1)
+})
+
 test('inbox reminders notify once, survive a restart and withdraw when cancelled',t=>{
   const held:Letter={...incoming,kind:'action',later:now-1,watch:{mode:'remind',due:now-1,started:now-90000}}
   const {shown,closed}=harness(t,{...empty,letters:[held]})

@@ -123,6 +123,9 @@ kbd{font:500 11px/1.45 'Inter Variable',system-ui,sans-serif;display:inline-flex
 .avatar.openai{background:#17191d}
 .avatar.openai>img{filter:brightness(0) invert(1);width:69%;height:69%}
 .avatar.mono{font-weight:600}
+.avatar.service-logo{background:#fff}
+.avatar.service-logo>i,.avatar.service-logo>img{width:74%;height:74%;background-repeat:no-repeat;object-fit:contain;border-radius:20%}
+.avatar.generated-mark>svg{width:100%;height:100%}
 .empty{display:flex;flex-direction:column;text-align:center;align-items:center;justify-content:center;padding:68px 18px;color:var(--mid);gap:10px}
 .empty-art{margin-bottom:9px}
 .empty .btn{margin-top:10px}

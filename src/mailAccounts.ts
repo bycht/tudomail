@@ -1,4 +1,5 @@
 import { addressList, selectRecipients } from './recipients.ts'
+import { referencesFor } from './threadHeaders.ts'
 import { reconcileFollowUps, scheduleFollowUp, waiting } from './followUp.ts'
 import { addLocalMail, complete, id, type Draft, type Inbox, type Letter, type UnsubscribeStatus } from './model.ts'
 
@@ -49,11 +50,14 @@ export type Delivery = {
   subject:string
   text:string
   inReplyTo?:string
+  references?:string[]
   files?:Attachment[]
 }
 export type Receipt = {messageId:string,time:number,rejected?:string[]}
 export type RemoteFile = {accountId:string, validity:string, uid:number, index:number, sent?:boolean}
 export type RemoteMessage = Omit<RemoteFile,'index'>
+export type ThreadQuery = {accountId:string,validity:string,sent:boolean,uids:number[]}
+export type ThreadInfo = {uid:number,threadId:string|null,refs?:string[]}
 export type UnsubscribeRequest = {url:string} & ({remote:RemoteMessage}|{raw:Uint8Array})
 
 export type MailClient = {
@@ -65,7 +69,9 @@ export type MailClient = {
   cancel():void
   change(id:string,action:AccountChange):Promise<MailResult<MailAccount[]>>
   sync(id:string,cursor?:MailCursor,older?:boolean,sent?:boolean):Promise<MailResult<MailPage>>
-  send(input:Delivery):Promise<MailResult<Receipt>>
+  threadInfo?(query:ThreadQuery):Promise<MailResult<ThreadInfo[]>>
+  send(input:Delivery,committing?:()=>void):Promise<MailResult<Receipt>>
+  undoSend?(id:string):Promise<boolean>
   unsubscribe(input:UnsubscribeRequest):Promise<MailResult<UnsubscribeStatus>>
   download(input:RemoteFile):Promise<MailResult<boolean>>
 }
@@ -176,6 +182,13 @@ function sentKey(l:Letter){
 
 // Keep a different UID cursor for Sent. A local SMTP receipt takes precedence
 // over its server copy so references, follow-ups and Bcc stay private and intact.
+function withSentThread(receipt:Letter,server:Letter){
+  if(receipt.remote)return receipt
+  const sentThreadId=server.remote?.threadId||receipt.sentThreadId
+  const threadRefs=receipt.threadRefs||server.threadRefs
+  return sentThreadId===receipt.sentThreadId&&threadRefs===receipt.threadRefs?receipt:{...receipt,sentThreadId,threadRefs}
+}
+
 export function mergeSentPage(inbox:Inbox,accountId:string,page:MailPage){
   const byId=new Set(inbox.letters.map(l=>l.id))
   const originals=new Map<string,Letter>()
@@ -192,7 +205,9 @@ export function mergeSentPage(inbox:Inbox,accountId:string,page:MailPage){
     const key=sentKey(l)
     const previous=key&&originals.get(key)
     if(previous&&(!previous.remote||previous.contentDigest===l.contentDigest)){
-      if(previous.remote&&previous.remote.validity!==l.remote.validity)replace.set(previous.id,{...previous,remote:l.remote})
+      const enriched=previous.remote&&previous.remote.validity!==l.remote.validity?
+        {...previous,remote:l.remote,threadRefs:l.threadRefs||previous.threadRefs}:withSentThread(previous,l)
+      if(enriched!==previous)replace.set(previous.id,enriched)
       continue
     }
     byId.add(l.id)
@@ -214,9 +229,16 @@ export function recordDelivery(inbox:Inbox,draft:Draft,account:Sender,receipt:Re
   const sent:Letter={id:'sent-'+draft.id,accountId:account.id,address:account.email,from:account.name||account.email,
     mailboxId,followUp:scheduleFollowUp(draft,time),
     ...selectRecipients(draft,email=>!rejected.has(email)),subject:draft.subject.trim()||'(No subject)',text:draft.text.trim(),time,kind:'read',folder:'sent',
-    read:true,reference:draft.parent,messageId,files:draft.files?.map(f=>f.name)}
+    read:true,reference:draft.parent,messageId,files:draft.files?.map(f=>f.name),
+    threadRefs:draft.parent?referencesFor(inbox.letters.find(l=>l.id===draft.parent)):undefined}
   const key=sentKey(sent)
-  const letters=[sent,...inbox.letters.filter(l=>!key||!l.remote?.sent||l.messageId!==messageId||sentKey(l)!==key).map(l=>{
+  let accepted=sent
+  const remaining=inbox.letters.filter(l=>{
+    if(!key||!l.remote?.sent||l.messageId!==messageId||sentKey(l)!==key)return true
+    accepted=withSentThread(accepted,l)
+    return false
+  })
+  const letters=[accepted,...remaining.map(l=>{
     if(l.id!==draft.parent||rejected.size)return l
     if(l.folder==='sent')return waiting(l)?{...l,followUp:undefined}:l
     return {...l,...complete('Replied',time)}

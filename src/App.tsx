@@ -3,9 +3,9 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import { Toaster } from 'sonner'
-import { useData, useView, useAI, show, view, go, pref, inbox } from './store.ts'
+import { useData, useView, useAI, show, view, go, pref, inbox, backToList } from './store.ts'
 import { sections, pendingActions } from './model.ts'
-import { ChatsPage } from './chats.tsx'
+import { InboxPage } from './chats.tsx'
 import { DigestPage } from './digest.tsx'
 import { Sidebar, MobileNav, compose } from './sidebar.tsx'
 import { Check, CircleAlert, Info, IconMotion } from './icons.ts'
@@ -24,12 +24,14 @@ import './desktop.css'
 import './mailTools.css'
 import './reading.css'
 import './chats.css'
+import './inbox.css'
 import './live/live.css'
 import './dark.css'
 import { readyReply } from './route.ts'
+import {SendNotice} from './ui.tsx'
 
 export function App(){
-  const {section,overlay,editing,saved}=useView()
+  const {section,overlay,editing,saved,inboxMode}=useView()
   const [scrolled,setScrolled]=useState(false)
   const {theme,motion,folded,lang}=useData()
   const reduce=useReducedMotion()
@@ -37,6 +39,16 @@ export function App(){
   const [drag,setDrag]=useState(false)
   const dragLevel=useRef(0)
   const effective=theme==='dark'||(theme==='system'&&dark)?'dark':'light'
+  const letters=useData(s=>s[s.box].letters)
+  const now=useView(s=>s.now)
+  useEffect(()=>{
+    // Wake at an issuer's actual deadline between the regular clock ticks.
+    let next=Infinity
+    for(const l of letters)if(l.folder==='inbox'&&l.kind==='otp'&&!l.result&&l.expires&&l.expires>now)next=Math.min(next,l.expires)
+    if(next-now>10_000)return
+    const timer=setTimeout(()=>view({now:Date.now()}),Math.max(0,next-Date.now()))
+    return ()=>clearTimeout(timer)
+  },[now,letters])
   useEffect(()=>{
     const vv=window.visualViewport
     if (!vv) return
@@ -104,7 +116,13 @@ export function App(){
       if(k==='1')go()
       if(k==='2')go('all')
       if(k==='3')go('starred')
-      if(k==='escape')view({editing:undefined})
+      if(k==='escape'){
+        const {section,chat,chatOrigin,fromList}=useView.getState()
+        if(section==='all'&&fromList&&!chatOrigin)backToList()
+        else if(section==='all'&&chat&&window.innerWidth<=760)
+          view({chat:chatOrigin,chatOrigin:undefined,anchor:undefined,...(chatOrigin?{inboxMode:'people' as const}:{})})
+        else view({editing:undefined})
+      }
     }
     const pointer=()=>document.documentElement.dataset.input='pointer'
     window.addEventListener('keydown',key)
@@ -136,16 +154,17 @@ export function App(){
   return <MotionConfig reducedMotion={motion?'user':'always'}>
     <IconMotion value={motion&&!reduce}>
     <Tooltip.Provider delay={420} closeDelay={70}>
-      <div className="app" data-compact={folded} data-active-editor={!!editing||section==='chats'}>
+      <div className="app" data-compact={folded} data-active-editor={!!editing||section==='all'&&inboxMode!=='list'}>
         {window.breeze&&<div className="drag-handle" data-scrolled={scrolled} aria-hidden="true"/>}
         <Sidebar/>
         <main className="workspace" tabIndex={-1} onScroll={e=>setScrolled(e.currentTarget.scrollTop>4)}>
           {!saved&&<p role="alert" className="storage-notice">{tr('Local storage is unavailable. Changes may be lost when you close the app.')}</p>}
-          {section==='today'?<Today dark={effective==='dark'}/>:section==='chats'?<ChatsPage/>:section==='digest'?<DigestPage/>:<OtherViews key={section}/>}
+          {section==='today'?<Today dark={effective==='dark'}/>:section==='all'?<InboxPage/>:section==='digest'?<DigestPage/>:<OtherViews key={section}/>}
         </main>
         <MobileNav/>
       </div>
       <Windows/>
+      {!overlay&&<SendNotice/>}
       {drag&&<div className="file-cover">{tr('Drop to preview messages')}</div>}
       <Toaster containerAriaLabel={tr('Notifications')} position="bottom-center" theme={effective} visibleToasts={2} mobileOffset={{bottom:'calc(78px + env(safe-area-inset-bottom))'}} duration={3800}
         icons={{success:<Check size={18}/>,error:<CircleAlert size={18}/>,info:<Info size={18}/>}}/>

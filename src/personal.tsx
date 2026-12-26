@@ -37,10 +37,10 @@ export function Shortcuts(){
   </Sheet>
 }
 export function Preferences(){
-  const {theme,motion,local,lang,notifyCodes,notifyFollowUps}=useData()
+  const {theme,motion,local,lang,notifyCodes,notifyFollowUps,onlineLogos}=useData()
   const name=useProfileName()
   const demo=useDemo()
-  const {accounts,status,error}=useMail()
+  const {accounts,status,error,sending}=useMail()
   const attention=!!error||accounts.some(a=>!a.paused&&status[a.id]?.error)
   const [rulesOpen,openRules]=useState(false)
   const [reset,setReset]=useState<Box>()
@@ -80,6 +80,10 @@ export function Preferences(){
       </section>}
       <section className="settings-block">
         <h3>{tr('Mail')}</h3>
+        {window.breeze?.senderLogo&&<div className="setting notify-setting">
+          <span>{tr('Look up missing logos')}<small id="sender-logo-hint">{tr('Only the organization domain is sent to Twenty.')}</small></span>
+          <Switch.Root checked={onlineLogos} onCheckedChange={onlineLogos=>pref({onlineLogos})} className="toggle" aria-label={tr('Look up missing logos')} aria-describedby="sender-logo-hint"><Switch.Thumb className="switch-thumb"/></Switch.Root>
+        </div>}
         {window.breeze?.mail&&<button className="setting" onClick={()=>show({type:accounts.length||error?'account':'mailSetup'})}>
           <Inbox size={17}/><span>{tr('Mail accounts')}</span>{attention?<small className="danger-text">{tr('Check connection')}</small>:<small>{accounts.length||tr('Add account')}</small>}<ChevronRight size={16}/></button>}
         {window.breeze?.ai&&<AIRow open={()=>show({type:'ai'})}/>}
@@ -95,9 +99,9 @@ export function Preferences(){
           </div>}
         </>}
         {demo&&<button className="setting" onClick={()=>setReset('demo')}><RotateCcw size={17}/><span>{tr('Reset demo inbox')}</span><ChevronRight size={16}/></button>}
-        {reset==='demo'&&<div className="manual-confirm"><p>{tr('Reset demo messages, drafts and actions? Your local inbox will stay as it is.')}</p><Button onClick={()=>setReset(undefined)}>{tr('Cancel')}</Button><Button tone="main" onClick={()=>resetBox('demo')}>{tr('Reset demo')}</Button></div>}
+        {reset==='demo'&&<div className="manual-confirm"><p>{tr('Reset demo messages, drafts and actions? Your local inbox will stay as it is.')}</p><Button onClick={()=>setReset(undefined)}>{tr('Cancel')}</Button><Button tone="main" disabled={!!sending} onClick={()=>resetBox('demo')}>{tr('Reset demo')}</Button></div>}
         {!accounts.length&&!!(local.letters.length||local.drafts.length||local.rules?.length)&&<button className="setting danger-text" onClick={()=>setReset('local')}><Trash size={17}/><span>{tr('Clear local inbox')}</span><ChevronRight size={16}/></button>}
-        {reset==='local'&&<div className="manual-confirm"><p>{tr('Permanently delete {0}, {1} and all rules on this device? This can’t be undone.',qty(local.letters.length,'message'),qty(local.drafts.length,'draft'))}</p><Button onClick={()=>setReset(undefined)}>{tr('Cancel')}</Button><Button tone="danger" onClick={()=>resetBox('local')}>{tr('Delete forever')}</Button></div>}
+        {reset==='local'&&<div className="manual-confirm"><p>{tr('Permanently delete {0}, {1} and all rules on this device? This can’t be undone.',qty(local.letters.length,'message'),qty(local.drafts.length,'draft'))}</p><Button onClick={()=>setReset(undefined)}>{tr('Cancel')}</Button><Button tone="danger" disabled={!!sending} onClick={()=>resetBox('local')}>{tr('Delete forever')}</Button></div>}
       </section>
     </section>
   </Sheet>

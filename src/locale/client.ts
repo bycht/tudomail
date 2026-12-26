@@ -1,4 +1,6 @@
 export const client = {
+  "Look up missing logos": ["联网补全品牌头像","不足するロゴを取得"],
+  "Only the organization domain is sent to Twenty.": ["仅向 Twenty 查询组织域名。","組織のドメインのみを Twenty に送信します。"],
   "Mail accounts": ["邮箱账号","メールアカウント"],
   "Add account": ["添加邮箱","アカウントを追加"],
   "Edit account": ["编辑邮箱","アカウントを編集"],
@@ -80,7 +82,7 @@ export const client = {
   "Generate actions with {0}": ["使用 {0} 生成待办","{0} でタスクを作成"],
   "Uses your plan or credits": ["使用订阅额度或点数","プランの利用枠またはクレジットを使用"],
   "Share email subjects and text with {0}": ["向 {0} 提供邮件主题和正文","件名と本文を {0} に共有"],
-  "Up to 6,000 characters per message. Attachments and detected codes stay on this device.": ["每封最多提供 6,000 个正文字符。附件和识别出的验证码留在本机。","本文は 1 件につき最大 6,000 文字です。添付ファイルと検出した認証コードは端末に残ります。"],
+  "Up to 6,000 characters of text and four short excerpts from earlier messages from the same source. Attachments and detected codes stay on this device.": ["正文最多 6,000 字，可附同一来源最多 4 段历史邮件片段。附件和识别出的验证码留在本机。","本文は最大 6,000 文字で、同じ送信元の過去のメールから短い抜粋を最大 4 件含むことがあります。添付ファイルと検出した認証コードは端末に残ります。"],
   "Custom actions also share your request. Interactive tools run locally. Their inputs stay on this device.": ["自定义操作还会把你的要求发给模型。生成的工具在本机运行，填写的内容留在本机。","カスタム操作ではリクエストもモデルに送信します。生成されたツールは端末上で動作し、入力した値は端末に残ります。"],
   "Your provider bills API usage.": ["API 用量由服务商计费。","API の利用料は提供元が請求します。"],
   "Also include {0}": ["同时处理已有的 {0}","既存の {0} も含める"],

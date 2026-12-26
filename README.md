@@ -1,6 +1,6 @@
 # Tudo Mail
 
-Bring your mailboxes together on Windows. Catch up with a person in Chats, scan newsletter updates in Briefing and use Today for messages that need a decision.
+Bring your mailboxes together on Windows. Read individual emails or follow a conversation in Inbox, scan newsletter updates in Briefing and use Today for messages that need a decision.
 
 **[Download for Windows x64](https://github.com/bycht/breezemail/releases/latest)** · [Offline HTML](./release/Tudo%20Mail.html) · [User stories](./docs/user-stories.md)
 
@@ -25,13 +25,28 @@ On first launch, choose **Add account** for your own mail or try the demo. **Set
 
 The greeting follows your device clock. Click the icon beside your name to switch between light and dark modes, or choose **System** in **Settings → Appearance**.
 
-## Read by person or publication
+## Read an email, follow a discussion or catch up with someone
 
-**[Chats](./release/previews/chats.png)** combines incoming, locally archived and sent mail in time order across subjects. In the demo, open Claude to follow an invoice change across three addresses. Click a bubble for the original or use its reply arrow to answer that particular message. Check the destination above the editor. An address change or multiple outgoing recipients opens the full composer for review.
+**Inbox** opens in **[List](./release/previews/inbox.png)** by default. Each received email has its own row. Select a row to read the original, reply or archive just that message.
 
-Click the conversation header to rename a contact, merge two contacts or separate an address. A local domain list supplies logos and groups known services, including Claude and ChatGPT. A logo is a visual cue. It cannot verify the sender. Personal addresses and authors on shared publishing domains stay separate unless you merge them. The app never contacts a logo service.
+- **[Topics](./release/previews/topics.png)** groups related replies into one row. Open a discussion to read the exchange across participants, including sent and archived messages. A single email opens directly.
+- **[People](./release/previews/chats.png)** shows your synced history with a person or organization in time order. Select a subject between messages to follow one discussion.
 
-**[Briefing](./release/previews/briefing.png)** groups newsletters by list, mailbox and available recipient address. Open a highlight for the full issue, expand earlier issues or search across subscriptions. Today previews unread highlights outside the to-do count. Marking a briefing as read keeps subscriptions intact. Use **Manage subscriptions** to review lists separately.
+Inbox remembers which view you choose. In an original email, **View discussion** or **Open chat** takes you to the conversation without changing that preference. Use the back arrow to return to the list.
+
+In the demo, choose **People**, open Claude and select **Invoice details**. Click a bubble to see the original email. The arrow on a message lets you reply to that specific turn. Check the destination above the editor. A changed address or multiple outgoing recipients opens the full composer for review.
+
+Topics uses mailbox thread IDs, reply headers, local replies and linked updates. For mail without these identifiers, a matching subject, participant and reply or change of direction can reconnect a recent exchange. Archiving a topic moves only its inbox messages. You can still find the exchange in People. On Windows, opening Topics or People fills in missing thread information by reading headers. Choose **Load earlier mail** to bring in older messages.
+
+In People, click the conversation header to rename, merge or separate contacts. People groups service addresses across subdomains and known domain aliases, including Claude and ChatGPT. It keeps personal mail and shared publishers separate. Employers using the same recruiting mailbox can have separate conversations. Your manual choices take priority.
+
+In a two-person chat, the header identifies the other person. In a group discussion, click a name to reveal the address. A change in sender, destination, account or direction starts a new group.
+
+Logos come from a local directory first. For missing marks, the Windows app sends only the public organization domain to [Twenty](https://github.com/twentyhq/favicon) when the avatar is visible. Turn off **Settings → Mail → Look up missing logos** to stay local. The web app, HTML edition, sample inbox and import preview use only bundled marks, generated patterns and initials. A logo cannot verify the sender.
+
+**[Briefing](./release/previews/briefing.png)** groups newsletters by list, mailbox and available recipient address. Today previews new highlights since the last issue you read from each list. Repeated items and issues with no new highlight stay in the full briefing. Open a highlight for the issue, search older editions or choose **Manage subscriptions**. Reading a briefing keeps subscriptions intact.
+
+Press **Ctrl+K** to search by attachment name. The most recent exact matches come first. Selecting a file takes you to its position in the message. Search uses names only and skips inline signature images. Download availability depends on the original message and the connected account.
 
 For a file import, expand **Identify my sent mail** in the preview and enter your own From addresses. Matching messages with visible recipients join Sent for that import. Leave the field empty to treat files as incoming mail.
 
@@ -60,12 +75,14 @@ Use a provider that accepts password-based IMAP and SMTP over TLS. See [Google a
 - **Inbox**, **Today**, search and unread counts cover all connected accounts. Each starts with its newest 50 messages. Choose **Load earlier mail** for older pages. Matching duplicate deliveries share one item. IMAP IDLE brings in new mail while the app is running, with periodic checks for other servers.
 - **Compose** uses your default sender. **Reply** uses the receiving account or a matching sending address from the original To or Cc fields. Check **From** when a forwarding service rewrites these fields. A paused or missing saved sender requires a new selection. The provider makes the final decision about permitted senders.
 - Separate up to 50 different addresses with commas. Expand **Cc / Bcc** for copies. Attach up to 10 files totaling 15 MB. **Send** or **Ctrl+Enter** submits the message to the provider. If it accepts only some recipients, the remaining addresses stay in an editable draft. A server’s acceptance does not guarantee delivery.
-- Opening **Chats** or **Sent** also reads the latest 50 messages from the provider’s Sent folder when it can be identified. **Load earlier mail** fetches older pages. Local SMTP receipts stay available even if the provider has no readable Sent folder.
+- Opening **Topics**, **People** or **Sent** also reads the latest 50 messages from the provider’s Sent folder when it can be identified. **Load earlier mail** fetches older pages. Local SMTP receipts stay available even if the provider has no readable Sent folder.
 - IMAP access is read-only. Read state after download, stars, archive, trash, rules and drafts are local. Changes in other clients do not update saved copies. Messages over 32 MB or with unreadable bodies show header information. Save supported attachments from the reader while the original is still available. Local SMTP receipts retain attachment names.
 - Open **Mail accounts** to change the default sender, edit credentials, pause sync or remove an account. Removal clears its credentials and downloaded mail from this device, keeping shared copies, drafts and sent records. It leaves server mail alone. Windows protects stored passwords with Electron safeStorage. Local message text and drafts use the app’s IndexedDB storage.
 
 ### Codes and follow-ups on Windows
 
+- If your new text mentions an attachment and none is present, the paperclip offers a shortcut to add one. You can still send. Direct sends wait five seconds before delivery. **Undo** reopens the saved draft with its recipients and files. Closing the app during this window cancels the delivery. Sending through another mail app follows its own behavior.
+- Today removes a code at its stated expiry and keeps the original message. Codes without a recognized lifetime remain until you deal with them.
 - Leave Tudo Mail running or minimized. Click **Copy code** or the Windows notification itself to copy a new sign-in code. The notification hides the digits. The shortcut expires with the code or after ten minutes, whichever comes first. Initial sync, imported files, previously read messages and loading older mail do not trigger a code notification.
 - While composing, choose [**Remind me if no reply**](./release/previews/follow-up.png) and select 1, 3 or 7 days. The timer starts when the provider accepts the message. Until then, a saved draft keeps the selection. A matching reply from a recipient ends the reminder. Change the time or cancel it in **Sent**. The app never sends a follow-up automatically.
 - A waiting message appears in **Today → Snoozed** and moves into **To do** when due. The Windows alert waits for a successful inbox check. **Settings → Desktop notifications** controls code and reminder alerts separately. Windows must also allow notifications. If a reply lacks thread headers or comes from a different address, cancel the reminder manually.
@@ -99,7 +116,9 @@ ChatGPT sign-in and generation follow the system network settings through an iso
 
 ### What you see in Today
 
-Each eligible message gets a single Astra request. That includes newsletters and receipts, which can contain a deadline, a personal benefit that expires, or a promise to follow up. Local summaries remain available during preparation. The reader, Chats and Briefing reuse the saved result. A newsletter can also have a task and stay in Briefing.
+Each eligible message gets a single Astra request. That includes newsletters and receipts, which can contain a deadline, a personal benefit that expires, or a promise to follow up. Local summaries remain available during preparation. The reader, Inbox and Briefing reuse the saved result. A newsletter can also have a task and stay in Briefing.
+
+When a message replaces an earlier task, Today shows the latest version. Opening an older message gives you a shortcut to the update. The old link and reminder leave Today. The original emails remain searchable. Calendar revisions can also be matched locally by event and occurrence.
 
 Astra chooses whether to create a Today item, provide tools only in the reader, or leave just the summary. A task shows a short title, one line of context and a single next step alongside its completion control. Select the card to read the full email and see the other tools. Choose **Reply** to reveal suggested answers. The corner menu includes **Snooze**. Previously saved cards use the same layout with their existing copy and tools, without a new model request.
 
@@ -135,7 +154,7 @@ Open a card to check the original email. Choose **More actions → Not an action
 ### What leaves your device
 
 - AI is optional and starts disconnected. The sample inbox, web app and offline HTML work locally. The desktop client handles detected codes locally.
-- When connected, Tudo Mail checks eligible local inbox messages individually. Each request contains a subject and up to 6,000 characters of current message text. Automatic review includes the message time and the time it arrived in the app when available. It removes common quoted history, masks recognized addresses and long identifiers, and numbers link positions. These filters can miss sensitive information. Only connect a provider you trust with your mail.
+- When connected, Tudo Mail checks eligible local inbox messages individually. Each request contains a subject and up to 6,000 characters of current message text. Automatic review includes message and arrival times when available. It may include up to four earlier excerpts from the same source, each with a date, up to 140 subject characters and 260 text characters. The app removes common quoted history, masks recognized addresses and long identifiers, and numbers links in the current message. These filters can miss sensitive information. Only connect a provider you trust with your mail.
 - Attachments, attachment names, drafts, sender headers and mailbox passwords are excluded from the request. Asking for a custom action also shares your written request. An unsuccessful custom preview can make one additional request with a generic failure category. Your provider’s usage terms apply. Values entered in the generated tool and previous programs stay on this device.
 - Generated logic runs in a dedicated worker with isolated QuickJS runtimes, execution limits and a restricted display parser. The worker receives only a program, its local state and the current edit. Email HTML never runs. The host renders native controls and handles requests to open a draft, copy text or save a text file. A program cannot choose recipients, send mail, make network calls or access the mailbox.
 - Windows protects saved connection credentials with Electron safeStorage. Disconnecting removes local tokens or the key and preserves prepared cards. A saved ChatGPT registration can be reused for that account. If remote sign-out cannot be confirmed, review app access in ChatGPT.
@@ -212,4 +231,4 @@ The [source SVG](./src/brand/app-icon.svg) drives both the launcher and the anim
 
 ## Credits
 
-The interface icons and the motion of the Tudo Mail mark use [Kubai Icons](https://icons.kubai.design/). Sender marks are from Simple Icons and LobeHub. The typeface is Inter. The sample portrait is generated artwork. Demo identities, offers and outcomes are fictional. Mail server settings include filtered [Thunderbird ISPDB data](./desktop/mail/ispdb.json) under [MPL 2.0](./desktop/mail/ISPDB-LICENSE.txt). The builds include third-party notices.
+The interface icons and the motion of the Tudo Mail mark use [Kubai Icons](https://icons.kubai.design/). The sender directory combines [2FA Directory](https://2fa.directory/) by 2factorauth ([license](./src/assets/sender-logos-LICENSE.txt)), Simple Icons and LobeHub. Boring Avatars generates the fallback patterns. The typeface is Inter. The sample portrait is generated artwork. Demo identities, offers and outcomes are fictional. Mail server settings include filtered [Thunderbird ISPDB data](./desktop/mail/ispdb.json) under [MPL 2.0](./desktop/mail/ISPDB-LICENSE.txt). The builds include third-party notices.

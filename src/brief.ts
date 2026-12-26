@@ -1,4 +1,4 @@
-import { inBriefing,sourceKey, type Letter } from './model.ts'
+import { inBriefing,sourceKey, type Letter, type Task } from './model.ts'
 
 // Summaries are derived views. Preserve the unabridged text for the reader,
 // quoted replies, search and exports. No extra network request for a briefing.
@@ -114,4 +114,39 @@ export function briefings(letters:Letter[]){
     const highlights=[...new Set(messages.slice(0,5).map(summaryOf))].slice(0,2)
     return {key,latest,messages,highlights,unread:messages.filter(l=>!l.read).length}
   }).sort((a,b)=>b.latest.time-a.latest.time)
+}
+
+const fingerprints=new WeakMap<Letter,string[]>()
+function issueKeys(l:Letter){
+  const stored=fingerprints.get(l)
+  if(stored)return stored
+  const keys=[l.highlight,summaryOf(l),latestText(l.text)].filter((v):v is string=>!!v)
+    .map(v=>v.normalize('NFKC').toLowerCase().replace(/https?:\/\/\S+/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean)
+  fingerprints.set(l,keys)
+  return keys
+}
+// Keep every issue in the archive. Only the changes since the last issue
+// actually read from this list belong in the Today preview.
+export function newBriefing(task:Task|undefined,letters:Letter[]):Task|undefined{
+  if(!task)return
+  const readThrough=new Map<string,number>()
+  const seen=new Map<string,Set<string>>()
+  const remember=(l:Letter)=>{
+    const source=sourceKey(l)
+    const known=seen.get(source)||new Set<string>()
+    const parts=issueKeys(l)
+    const repeated=parts.some(k=>known.has(k))
+    parts.forEach(k=>known.add(k))
+    seen.set(source,known)
+    return repeated
+  }
+  for(const l of letters){
+    if(!l.read||!inBriefing(l)||l.folder==='trash'||l.folder==='sent')continue
+    const key=sourceKey(l)
+    readThrough.set(key,Math.max(readThrough.get(key)??-Infinity,l.time))
+    remember(l)
+  }
+  const sources=task.sources.slice().sort((a,b)=>b.time-a.time).filter(l=>
+    !l.read&&l.highlight!==''&&l.time>(readThrough.get(sourceKey(l))??-Infinity)&&!remember(l))
+  if(sources.length)return {...task,item:sources[0],sources}
 }

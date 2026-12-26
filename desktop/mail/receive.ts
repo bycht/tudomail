@@ -2,14 +2,16 @@ import { createHash } from 'node:crypto'
 import type { FetchMessageObject, ImapFlow } from 'imapflow'
 import PostalMime from 'postal-mime'
 import { analyze, parseRaw, parseLimits, visibleAddresses } from '../../src/parse.ts'
+import { threadReferences } from '../../src/threadHeaders.ts'
 import type { Letter } from '../../src/model.ts'
-import type { MailCursor, MailPage, RemoteFile, RemoteMessage } from '../../src/mailAccounts.ts'
+import type { MailCursor, MailPage, RemoteFile, RemoteMessage, ThreadInfo, ThreadQuery } from '../../src/mailAccounts.ts'
 import { epoch, requireMail, validEpoch, validUID } from './settings.ts'
 
 export const sourceLimit=32*1024*1024
 const pageSize=50
+const providerId=(id?:string)=>id&&typeof id==='string'&&id.length<=256?id:null
 type Reader=Pick<ImapFlow,'fetchAll'|'fetchOne'>
-type Meta=Pick<FetchMessageObject,'uid'|'size'|'flags'|'envelope'|'internalDate'|'seq'>
+type Meta=Pick<FetchMessageObject,'uid'|'size'|'flags'|'envelope'|'internalDate'|'seq'|'threadId'>
 
 // Find the last live sequence number at or below a UID. The previously seen
 // message may have been expunged. Never use an unbounded UID range on a busy inbox.
@@ -70,18 +72,21 @@ async function messages(client:Reader,meta:Meta[],accountId:string,validity:stri
       }
       const limited=!letter
       letter??=fallback(entry)
+      if(!letter.threadRefs&&entry.envelope?.inReplyTo)
+        letter.threadRefs=threadReferences([{key:'in-reply-to',value:entry.envelope.inReplyTo}])
+      const threadId=providerId(entry.threadId)
       if(sent){
-        const {address,from,subject,text,time,messageId,files,contentDigest}=letter
+        const {address,from,subject,text,time,messageId,threadRefs,files,inlineFiles,contentDigest}=letter
         letters.push({
           id:'imap-sent-'+accountId+'-'+validity+'-'+uid,accountId,mailboxId:accountId,folder:'sent',kind:'read',
-          from,address,subject,text,time,messageId,files,contentDigest,read:true,star:!!entry.flags?.has('\\Flagged'),
+          from,address,subject,text,time,messageId,threadRefs,files,inlineFiles,contentDigest,read:true,star:!!entry.flags?.has('\\Flagged'),
           to:letter.to||visibleAddresses(entry.envelope?.to),cc:letter.cc||visibleAddresses(entry.envelope?.cc)||undefined,
-          remote:{sent:true,uid,validity,limited},
+          remote:{sent:true,uid,validity,limited,threadId},
         })
         continue
       }
       letters.push({...letter,id:`imap-${accountId}-${validity}-${uid}`,accountId,
-        remote:{uid,validity,limited,recipients},read:!!entry.flags?.has('\\Seen'),star:!!entry.flags?.has('\\Flagged')})
+        remote:{uid,validity,limited,recipients,threadId},read:!!entry.flags?.has('\\Seen'),star:!!entry.flags?.has('\\Flagged')})
     }
   }
   return letters
@@ -107,7 +112,7 @@ export async function fetchPage(client:Reader,accountId:string,box:{uidValidity:
     requireMail(at,'incoming')
     return {letters:[],cursor:back?{validity,high:at.high}:at}
   }
-  const entries=await client.fetchAll(`${first}:${last}`,{uid:true,flags:true,size:true,envelope:true,internalDate:true})
+  const entries=await client.fetchAll(`${first}:${last}`,{uid:true,flags:true,size:true,envelope:true,threadId:true,internalDate:true})
   const meta=entries.filter(m=>validUID(m.uid)&&(!at||(back?m.uid<at.before!:m.uid>at.high))).sort((a,b)=>a.uid-b.uid)
   requireMail(meta.length<=pageSize,'incoming')
   if(!meta.length&&at)return {letters:[],cursor:at}
@@ -116,6 +121,27 @@ export async function fetchPage(client:Reader,accountId:string,box:{uidValidity:
   const before=at&&!back?at.before:first>1?meta[0].uid:undefined
   const high=back?at.high:meta.at(-1)!.uid
   return {letters,cursor:{validity,high,before},more:!!at&&!back&&last<exists}
+}
+
+// Older versions discarded Sent references. Upgrade only the two headers
+// and the provider's thread key, without fetching bodies or changing flags.
+export async function fetchThreadInfo(client:Reader,validity:string,query:ThreadQuery){
+  requireMail(query.validity===validity,'incoming')
+  const ids=new Set(query.uids)
+  const entries=await client.fetchAll([...ids].join(','),{
+    uid:true,threadId:true,headers:['References','In-Reply-To'],
+  },{uid:true})
+  const result:ThreadInfo[]=[]
+  for(const {uid,threadId,headers} of entries){
+    if(!ids.delete(uid))continue
+    const item:ThreadInfo={uid,threadId:providerId(threadId)}
+    if(headers?.length&&headers.length<=parseLimits.maxHeadersSize){
+      try{item.refs=threadReferences((await PostalMime.parse(headers,parseLimits)).headers)}
+      catch{/* A malformed field still leaves a usable provider thread ID. */}
+    }
+    result.push(item)
+  }
+  return result
 }
 
 export async function fetchSource(client:Reader,validity:string,file:RemoteMessage){

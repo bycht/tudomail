@@ -4,16 +4,16 @@ import clsx from 'clsx'
 import { useMail } from './sync.ts'
 import { MailPlus, Bin, BoxIcon, DraftIcon, Gear, ImportIcon, Plane, Tray, Shine, GoldStar, SquarePen, PanelLeftClose, PanelLeftOpen, Search, ChevronsUpDown, MenuIcon, Settings, Inbox, Sparkles, More } from './icons.ts'
 import { sections, makeDraft, pendingActions } from './model.ts'
-import { Chats, LayersIcon } from './icons.ts'
+import { LayersIcon } from './icons.ts'
 import type { Section } from './model.ts'
 import { useProfileName, useData, useInbox, useFeedLetters, useDemo, useView, go, pref, show } from './store.ts'
 import { IconButton, Tip } from './ui.tsx'
 
 const nav = [
-  ['today',Shine,'#3882ff'],['all',Tray,'#6392cf'],['chats',Chats,'#27ad86'],['digest',LayersIcon,'#9468e7'],['starred',GoldStar,'#ffb62e'],
+  ['today',Shine,'#3882ff'],['all',Tray,'#6392cf'],['digest',LayersIcon,'#9468e7'],['starred',GoldStar,'#ffb62e'],
   ['drafts',DraftIcon,'#9f84e9'],['sent',Plane,'#4f9afe'],['archive',BoxIcon,'#68a596'],['trash',Bin,'#8a9bb3'],
 ] as const
-const mobile = [['today',Sparkles,'Today'],['all',Inbox,'Inbox'],['write',SquarePen,'Compose'],['chats',Chats,'Chats'],['more',More,'More']] as const
+const mobile = [['today',Sparkles,'Today'],['all',Inbox,'Inbox'],['write',SquarePen,'Compose'],['digest',LayersIcon,'Briefing'],['more',More,'More']] as const
 export function compose() { show({type:'compose',draft:makeDraft()}) }
 export const mod = /Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'
 export function Sidebar({drawer=false}:{drawer?:boolean}) {

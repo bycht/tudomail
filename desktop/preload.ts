@@ -4,6 +4,7 @@ import type {DesktopBridge} from './bridge.ts'
 import type {NoticeEvent} from '../src/notices.ts'
 
 const api: DesktopBridge = {
+  senderLogo:domain=>ipcRenderer.invoke('breeze:sender-logo',domain),
   saveText:text=>ipcRenderer.invoke('breeze:saveText',text),
   saveCalendar:item=>ipcRenderer.invoke('breeze:saveCalendar',item),
   notices:{
@@ -28,7 +29,14 @@ const api: DesktopBridge = {
     change:(id,action)=>ipcRenderer.invoke('breeze:mail:change',id,action),
     cancel:()=>ipcRenderer.send('breeze:mail:cancel'),
     sync:(id,cursor,older,sent)=>ipcRenderer.invoke('breeze:mail:sync',id,cursor,older,sent),
-    send:input=>ipcRenderer.invoke('breeze:mail:send',input),
+    threadInfo:query=>ipcRenderer.invoke('breeze:mail:threadInfo',query),
+    async send(input,committing){
+      const commit=(_:Electron.IpcRendererEvent,id:string)=>{if(id===input.id)committing?.()}
+      ipcRenderer.on('breeze:mail:committing',commit)
+      try{return await ipcRenderer.invoke('breeze:mail:send',input)}
+      finally{ipcRenderer.removeListener('breeze:mail:committing',commit)}
+    },
+    undoSend:id=>ipcRenderer.invoke('breeze:mail:undo',id),
     unsubscribe:input=>ipcRenderer.invoke('breeze:mail:unsubscribe',input),
     download:input=>ipcRenderer.invoke('breeze:mail:download',input),
   },

@@ -20,6 +20,7 @@ export function MailboxLabel({mail,full=false,selected}:{mail:Partial<Pick<Lette
   if(!ids.length)return null
   const primary=ids.find(item=>item.id===selected)||ids[0]
   if(!full&&accounts.length<2&&!labels[primary.id]?.label)return null
+  if(!full&&selected===primary.id&&ids.length===1)return null
   const sent=!mail.folder||mail.folder==='sent'||mail.previous==='sent'
   const describe=(item:typeof primary)=>item.name===item.email?item.email:item.name+' · '+item.email
   const title=tr(sent?'Sent from':'Received in')+' · '+ids.map(describe).join(', ')

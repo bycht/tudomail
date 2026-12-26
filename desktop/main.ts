@@ -7,6 +7,8 @@ import { createAssistant } from './ai/service.ts'
 import { writeFile } from 'node:fs/promises'
 import { protectedStore } from './protected.ts'
 import { createMailbox } from './mail/service.ts'
+import {createSendWindow} from '../src/sendWindow.ts'
+import {createLogoLookup} from './logos.ts'
 import { discover } from './mail/discover.ts'
 import { readAccounts } from './mail/settings.ts'
 import { mailTransport } from './mail/transport.ts'
@@ -40,6 +42,9 @@ protocol.registerSchemesAsPrivileged([{scheme:'breeze',privileges:{
 }}])
 
 let main:BrowserWindow|undefined
+const grace=createSendWindow(id=>{
+  if(main&&!main.isDestroyed()&&main.webContents.getURL()===origin)main.webContents.send('breeze:mail:committing',id)
+})
 let reading:AbortController|undefined
 let mail:Awaited<ReturnType<typeof createMailbox>>
 let ai:Awaited<ReturnType<typeof createAssistant>>
@@ -107,6 +112,9 @@ async function setupBridge(){
   })
   planCheck('ready',ai.status().provider==='chatgpt'?'connected':'idle')
   const focused=(e:IpcMainInvokeEvent)=>trusted(e)&&main?.isFocused()
+  const logos=session.fromPartition('persist:sender-logos')
+  const lookup=createLogoLookup((url,init)=>logos.fetch(url,{...init,bypassCustomProtocolHandlers:true}))
+  ipcMain.handle('breeze:sender-logo',(e,domain)=>trusted(e)?lookup(domain):undefined)
   ipcMain.handle('breeze:saveCalendar',async(e,item:unknown)=>{
     if(!focused(e)||!main)return false
     const file=calendarFile(item)
@@ -135,7 +143,7 @@ async function setupBridge(){
     return true
   },undefined,event=>{
     if(main&&!main.isDestroyed()&&main.webContents.getURL()===origin)main.webContents.send('breeze:mail:changed',event)
-  },resolveProxy))
+  },resolveProxy),grace)
   const denied={error:'unavailable'}
   ipcMain.handle('breeze:mail:discover',(e,domain)=>focused(e)?discover(domain):undefined)
   ipcMain.handle('breeze:mail:list',e=>trusted(e)?mail.api.list():denied)
@@ -143,6 +151,7 @@ async function setupBridge(){
   ipcMain.handle('breeze:mail:save',(e,input)=>focused(e)?mail.api.save(input):denied)
   ipcMain.handle('breeze:mail:change',(e,id,action)=>focused(e)?mail.api.change(id,action):denied)
   ipcMain.on('breeze:mail:cancel',e=>{if(trusted(e))mail.api.cancel()})
+  ipcMain.handle('breeze:mail:threadInfo',(e,query)=>trusted(e)?mail.api.threadInfo!(query):denied)
   ipcMain.handle('breeze:mail:sync',async(e,id,cursor,older,sent)=>{
     if(!trusted(e))return denied
     const result=await mail.api.sync(id,cursor,older,sent===true)
@@ -153,6 +162,7 @@ async function setupBridge(){
   ipcMain.on('breeze:notice:dismiss',(e,id)=>{if(trusted(e)&&typeof id==='string')notices.dismiss(id)})
   powerMonitor.on('lock-screen',notices.clear)
   ipcMain.handle('breeze:mail:send',(e,input)=>focused(e)?mail.api.send(input):denied)
+  ipcMain.handle('breeze:mail:undo',(e,id)=>trusted(e)&&typeof id==='string'&&grace.cancel(id))
   ipcMain.handle('breeze:mail:unsubscribe',(e,input)=>focused(e)?mail.api.unsubscribe(input):denied)
   ipcMain.handle('breeze:mail:download',(e,input)=>focused(e)?mail.api.download(input):denied)
   ipcMain.handle('breeze:ai:status',e=>trusted(e)?ai.status():{})
@@ -240,6 +250,8 @@ function createWindow(){
   const contents=win.webContents
   contents.on('did-start-loading',notices.clear)
   contents.on('render-process-gone',notices.clear)
+  contents.on('did-start-loading',()=>grace.cancel())
+  contents.on('render-process-gone',()=>grace.cancel())
   contents.setWindowOpenHandler(()=>({action:'deny'}))
   contents.on('will-navigate',event=>event.preventDefault())
   contents.on('will-attach-webview',event=>event.preventDefault())

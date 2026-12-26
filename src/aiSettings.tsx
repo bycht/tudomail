@@ -120,7 +120,7 @@ function Connected({account,change}:{account:AccountState,change:(reuse:boolean)
         {usage&&<button className="text-link" onClick={()=>direct(usage)}>{tr('Manage usage')} <ExternalLink size={14}/></button>}
       </div>}
       {error!=='legacy'&&<details className="mail-details"><summary>{tr('Data sharing')}<ChevronRight size={14}/></summary>
-        <p>{tr('{0} will receive email subjects and text for summaries and actions.',account.base||known(providerNames[provider!]))} {tr('Up to 6,000 characters per message. Attachments and detected codes stay on this device.')} {tr('The message date and processing time help interpret deadlines.')}</p>
+        <p>{tr('{0} will receive email subjects and text for summaries and actions.',account.base||known(providerNames[provider!]))} {tr('Up to 6,000 characters of text and four short excerpts from earlier messages from the same source. Attachments and detected codes stay on this device.')} {tr('The message date and processing time help interpret deadlines.')}</p>
         <p>{tr('Custom actions also share your request. Interactive tools run locally. Their inputs stay on this device.')}</p>
       </details>}
       {confirm&&<p className="notice" role="status">{tr('Disconnect this {0} and stop sending mail to {1}? Existing cards and drafts will stay on this device.',tr(plan?'account':'key'),known(providerNames[provider!]))}</p>}
@@ -240,7 +240,7 @@ export function AISettings(){
             <SelectBox active={include}/>{tr('Also include {0}',qty(total,'message'))}</button>}
           <details className="mail-details">
             <summary>{tr('Share email subjects and text with {0}',destination)}<ChevronRight size={14}/></summary>
-            <p>{tr('Up to 6,000 characters per message. Attachments and detected codes stay on this device.')} {tr('The message date and processing time help interpret deadlines.')}</p>
+            <p>{tr('Up to 6,000 characters of text and four short excerpts from earlier messages from the same source. Attachments and detected codes stay on this device.')} {tr('The message date and processing time help interpret deadlines.')}</p>
             <p>{tr('Custom actions also share your request. Interactive tools run locally. Their inputs stay on this device.')}</p>
           </details>
         </>}

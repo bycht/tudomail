@@ -132,6 +132,10 @@ export async function loopback(idle=false){
             if(line.includes('RFC822.SIZE'))parts.push('RFC822.SIZE '+size)
             if(line.includes('INTERNALDATE'))parts.push('INTERNALDATE "23-Dec-2026 13:40:00 +0000"')
             if(line.includes('BODY.PEEK[]'))parts.push('BODY[] {'+size+'}\r\n'+row.source)
+              if(/BODY\.PEEK\[HEADER\.FIELDS \(References In-Reply-To\)\]/i.test(line)){
+                const headers=row.source.split('\r\n\r\n')[0].split('\r\n').filter(h=>/^(References|In-Reply-To):/i.test(h)).join('\r\n')+'\r\n\r\n'
+                parts.push('BODY[HEADER.FIELDS (REFERENCES IN-REPLY-TO)] {'+Buffer.byteLength(headers)+'}\r\n'+headers)
+              }
             send('* '+(i+1)+' FETCH ('+parts.join(' ')+')')
           }
           ok('Fetched');return
