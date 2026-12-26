@@ -9,7 +9,6 @@ import { useTranslatedLetter } from './translation.ts'
 import {expiredCode} from './versions.ts'
 import { replyChoices } from './prepared.ts'
 import { openChat, go, useAI } from './store.ts'
-import { Chats } from './icons.ts'
 import type { Letter, Task } from './model.ts'
 import { useData, useDemo, useInbox, useView, openLetter, finish, move, restore, show, updateLetters, saveDraft, view, dismiss } from './store.ts'
 import { Avatar, Button, CopyButton, IconButton, Options } from './ui.tsx'
@@ -22,7 +21,7 @@ import { InlineReply } from './compose.tsx'
 import { waiting } from './followUp.ts'
 import { FollowUpCard } from './followUpControls.tsx'
 import { MailboxLabel } from './mailboxLabel.tsx'
-import { Archive, CheckCheck, ChevronRight, CircleCheck, Clock, LayersIcon, MailOpen, More, Reply, RotateCcw, Star, Trash, Undo, Zap } from './icons.ts'
+import { Archive, CheckCheck, ChevronRight, CircleCheck, Clock, LayersIcon, MailOpen, MessagesSquare, More, Reply, RotateCcw, Star, Trash, Undo, Zap } from './icons.ts'
 
 export function StarButton({l}:{l:Letter}) {
   return <IconButton label={l.star?tr('Remove star'):tr('Add star')} className={clsx('star-btn',l.star&&'starred')} aria-pressed={!!l.star} onClick={()=>updateLetters([l.id],{star:!l.star})}>
@@ -42,7 +41,7 @@ export function TaskMenu({task}:{task:Task}){
     if(!l.result) actions.push({name:tr('Snooze'),icon:<Clock size={16} trigger="parent"/>,run:()=>show({type:'snooze',ids})})
     actions.push({name:tr('Mark as done'),icon:<CircleCheck trigger="parent" size={16}/>,run:()=>finish(ids,'Done',tr('Marked as done'))})
   }
-  if(l.kind!=='newsletter'&&l.address)actions.push({name:tr('Open chat'),icon:<Chats size={16}/>,run:()=>openChat(l)})
+  if(l.kind!=='newsletter'&&l.address)actions.push({name:tr('Open chat'),icon:<MessagesSquare size={16} trigger="parent"/>,run:()=>openChat(l)})
   if((l.plan||l.kind==='reply')&&phase!=='done')actions.push({name:tr('Not an action'),icon:<MailOpen size={16} trigger="parent"/>,run:()=>{
     updateLetters([l.id],{kind:'read',reviewed:'manual',tools:undefined,watch:undefined,plan:undefined,live:undefined,checked:undefined,action:undefined,extra:undefined,later:undefined},tr('Removed from Today. Kept in Inbox.'))
     view({editing:undefined})

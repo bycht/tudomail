@@ -25,7 +25,7 @@ import { openChat } from './store.ts'
 import { HistoryControl } from './history.tsx'
 import { matchesFilter } from './inboxView.ts'
 import { InboxTools, InboxHeading, InboxModes, useMailScope, type MailScope } from './inboxModes.tsx'
-import { Chats, LayersIcon, Sparkles } from './icons.ts'
+import { LayersIcon, MessagesSquare, Sparkles } from './icons.ts'
 import { MailboxFilter,MailboxLabel } from './mailboxLabel.tsx'
 import { deliveredTo } from './identities.ts'
 import { FollowUpStatus,SentReminder } from './followUpControls.tsx'
@@ -274,7 +274,7 @@ export function MailReader({letter:l,fileIndex,embedded=false}:{letter:Letter,fi
       <h2 tabIndex={-1} className="mail-title" dir="auto">{display.subject}</h2>
       <div className="reader-from">
         <Avatar l={l} size={43}/><div><b>{l.from}</b><span>{l.address}</span>
-          {l.folder!=='trash'&&!!parties(l).length&&<button className="reader-chat" onClick={()=>openChat(l,!!discussion)}><Chats size={15}/>
+          {l.folder!=='trash'&&!!parties(l).length&&<button className="reader-chat" data-kubai-trigger="" onClick={()=>openChat(l,!!discussion)}><MessagesSquare size={15} trigger="parent"/>
             {discussion?tr('View discussion')+' · '+qty(discussion.letters.length,'message'):tr('Open chat')}</button>}</div>
         <time>{dateLabel(l.time)} {clock(l.time)}</time>
       </div>

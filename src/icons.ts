@@ -57,6 +57,7 @@ import KubaiSend from 'kubai-icons-react/line/icons/send'
 import KubaiMail from 'kubai-icons-react/line/icons/mail'
 import KubaiInbox from 'kubai-icons-react/line/icons/inbox'
 import KubaiMailOpen from 'kubai-icons-react/line/icons/mail-open'
+import KubaiMessagesSquare from 'kubai-icons-react/line/icons/messages-square'
 import KubaiMailUnread from 'kubai-icons-react/line/icons/mail-unread'
 import KubaiTrash from 'kubai-icons-react/line/icons/trash'
 import KubaiArchive from 'kubai-icons-react/line/icons/archive'
@@ -160,6 +161,7 @@ export const Send = withMotion(KubaiSend)
 export const Mail = withMotion(KubaiMail)
 export const Inbox = withMotion(KubaiInbox)
 export const MailOpen = withMotion(KubaiMailOpen)
+export const MessagesSquare = withMotion(KubaiMessagesSquare)
 export const MailUnread = withMotion(KubaiMailUnread)
 export const Trash = withMotion(KubaiTrash)
 export const Archive = withMotion(KubaiArchive)
