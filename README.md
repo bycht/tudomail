@@ -2,7 +2,7 @@
 
 Bring your mailboxes together on Windows. Catch up with a person in Chats, scan newsletter updates in Briefing and use Today for messages that need a decision.
 
-**[Download for Windows x64](https://github.com/okht/breezemail/releases/latest)** · [Offline HTML](./release/Tudo%20Mail.html) · [User stories](./docs/user-stories.md)
+**[Download for Windows x64](https://github.com/bycht/breezemail/releases/latest)** · [Offline HTML](./release/Tudo%20Mail.html) · [User stories](./docs/user-stories.md)
 
 ![Tudo Mail in light mode during the evening](./release/previews/evening.png)
 
@@ -10,7 +10,7 @@ Bring your mailboxes together on Windows. Catch up with a person in Chats, scan 
 
 ## Get started
 
-Download the Windows installer from [Releases](https://github.com/okht/breezemail/releases/latest). Run the installer and open **Tudo Mail** from the Start menu. To use the standalone build, extract the Windows zip first and open `Tudo Mail.exe`. Keep its folder together. Both builds include their own runtime.
+Download the Windows installer from [Releases](https://github.com/bycht/breezemail/releases/latest). Run the installer and open **Tudo Mail** from the Start menu. To use the standalone build, extract the Windows zip first and open `Tudo Mail.exe`. Keep its folder together. Both builds include their own runtime.
 
 The current Windows build is unsigned. Download it from this repository and compare the SHA-256 checksum with the one attached to the release.
 
