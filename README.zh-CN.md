@@ -27,16 +27,16 @@
 
 ## AI Actions
 
-**把邀请变成待办，把报价变成比价器。** 开启[「AI 待办」](./docs/ai-actions.md#what-you-see-in-today)后，AI 会从新邮件中找出请求和截止时间，还能拟好回信，由你修改和发送。只有你主动选择[「按需生成工具」](./docs/ai-actions.md#request-a-custom-tool)或要求 AI 调整时，它才会为这封邮件定制工具。
+**直接在邮件里选座。** 树影剧场发来一串已占的座号。你和朋友想坐在一起，哪里还有连座？
 
-比如，印厂给画册报了两个价。数码印刷每本 28 元，胶印每本 16 元，另收 720 元制版费。请 AI 做一个能调整印量的比价器，就能看出两种工艺在哪个数量同价。
+在离线示例的座位图上点 **B3**，Tudo Mail 会连同旁边的 **B4** 一起选中。再点「拟一封选座回信」，草稿里就有了两个座号。最终座位仍需剧场确认。
 
-在这个离线示例里，印 **80 本** 选胶印能省 240 元。把滑块拖到 **60 本**，两种工艺同价，回信按钮也从「拟一封胶印询价回信」变成了「问问两种工艺的差别」。
+<picture>
+  <source media="(prefers-reduced-motion: no-preference)" srcset="./release/previews/action-seats.svg">
+  <img src="./release/previews/action-seats.png" width="960" alt="选座流程示意。点 B3 自动选中邻座 B4，拟回信时两个座号一起写入草稿。">
+</picture>
 
-<p align="center">
-  <img src="./release/previews/print-80.png" width="48%" alt="印 80 本，胶印 2,000 元，数码印刷 2,240 元。">
-  <img src="./release/previews/print-60.png" width="48%" alt="印 60 本，两种工艺均为 1,680 元，可以回信询问差别。">
-</p>
+开启[「AI 待办」](./docs/ai-actions.md#what-you-see-in-today)后，AI 会从新邮件里找出请求和截止时间，还能帮你起草回复。座位图这样的专用工具只在你提出需求时生成。点[「按需生成工具」](./docs/ai-actions.md#request-a-custom-tool)，告诉 AI 你想怎么处理这封信。
 
 ## 双向翻译
 
@@ -59,13 +59,13 @@
 **先试试示例邮箱。** 在 GitHub 打开[离线演示](./release/Tudo%20Mail.html)，点「Download raw file」，用浏览器打开下载的 HTML。Windows 版首次启动也会进入示例邮箱。无需登录或连接 AI，发信和申请都在本机模拟。
 
 <details>
-<summary>试试画册比价、双向翻译和发票会话</summary>
+<summary>试试剧场选座、双向翻译和发票会话</summary>
 
 在「Settings → Language」里选择「简体中文」，然后按下表体验。
 
 | 场景 | 试一试 |
 | --- | --- |
-| 画册比价 | 在「今天」底部点「体验 AI 操作 → 试用按需工具」，打开青岚印务的报价，拖动印量滑块。 |
+| 剧场选座 | 在「今天」底部点「体验 AI 操作 → 试用按需工具」。打开「选两个相邻座位」，点 B3，再点「拟一封选座回信」。 |
 | 双向翻译 | 在「设置 → 双向翻译」里开启翻译，阅读选「简体中文」，回复选「跟随来信」。在「今天」找到 Mia 的邀请，点「回复 → 查看回复建议 → 我会参加 → 预览译文」。示例只支持翻译 Mia 的内置回复建议。 |
 | 发票会话 | 在「收件箱」里从「列表」切换到「往来」，打开 Claude，点「修改发票抬头」。 |
 

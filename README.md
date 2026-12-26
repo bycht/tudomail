@@ -27,16 +27,16 @@ Waiting on someone else? Choose [Remind me if no reply](./docs/guide.md#codes-an
 
 ## AI Actions
 
-**Turn an invitation into a task or a quote into a calculator.** Turn on [AI Actions](./docs/ai-actions.md#what-you-see-in-today) to spot requests and deadlines in new mail and get draft replies you can edit and send. Tudo Mail builds custom tools only when you ask. Choose [Design an action](./docs/ai-actions.md#request-a-custom-tool) and describe what you need.
+**Pick two seats right in the email.** The theater sends a list of seats already taken. Where can the two of you sit together?
 
-Say a printer offers digital printing at ¥28 per copy or offset at ¥16 per copy plus a ¥720 setup fee. Ask AI to turn the quote into a calculator so you can compare costs at different quantities.
+In the offline demo, click **B3** on the seating chart. Tudo Mail selects **B4** next to it. Draft a reply and both numbers are ready for you to review. The seats still need confirmation from the theater.
 
-In this offline example, offset saves **¥240 at 80 copies**. Slide back to **60 copies** and the prices match. The suggested reply changes from requesting an offset quote to asking how the two methods differ.
+<picture>
+  <source media="(prefers-reduced-motion: no-preference)" srcset="./release/previews/action-seats.svg">
+  <img src="./release/previews/action-seats.png" width="960" alt="Illustration of B3 and B4 lighting up together on a seating chart and appearing in a reply draft.">
+</picture>
 
-<p align="center">
-  <img src="./release/previews/print-80.png" width="48%" alt="At 80 copies, offset costs ¥2,000 and digital costs ¥2,240.">
-  <img src="./release/previews/print-60.png" width="48%" alt="At 60 copies, both cost ¥1,680. The reply button asks about the difference.">
-</p>
+On your own mail, [AI Actions](./docs/ai-actions.md#what-you-see-in-today) can spot requests and deadlines and draft replies. Tudo Mail builds custom tools like this seating chart only when you ask. Choose [Design an action](./docs/ai-actions.md#request-a-custom-tool) and describe what you need.
 
 ## Two-way translation
 
@@ -59,11 +59,11 @@ Will next month’s invoice use the new name? Select **Invoice details** to narr
 **Try the sample inbox.** Open the [offline demo](./release/Tudo%20Mail.html) on GitHub, select **Download raw file**, and open the saved HTML file in your browser. The Windows app starts with the same sample inbox. No sign-in or AI connection is needed. Sending and applications are simulated.
 
 <details>
-<summary>Try the print calculator, translation and invoice conversation</summary>
+<summary>Try seat selection, translation and the invoice conversation</summary>
 
 | Example | Where to find it |
 | --- | --- |
-| Print calculator | This example is in Chinese. Choose **简体中文** in **Settings → Language**. At the bottom of **今天** (Today), choose **体验 AI 操作 → 试用按需工具**. Open **这批画册怎么印更划算？** and drag the slider. |
+| Theater seats | Choose **简体中文** in **Settings → Language**. At the bottom of **今天** (Today), choose **体验 AI 操作 → 试用按需工具**. Open **选两个相邻座位**, pick **B3**, then choose **拟一封选座回信** to draft a reply. |
 | Two-way translation | In English, turn on **Settings → Two-way translation**. Read in English and reply in Japanese. In **Today**, find Mia’s invitation and choose **Reply → Reply suggestions → I’ll be there → Preview translation**. The demo translates only Mia’s built-in reply suggestions. |
 | Invoice conversation | In **Inbox**, switch from **List** to **People**, open **Claude**, then choose **Invoice details**. |
 
