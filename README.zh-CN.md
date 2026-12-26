@@ -27,14 +27,14 @@
 
 ## AI Actions
 
-**直接在待办里选座。** 树影剧场发来一串已占的座号。你和朋友想坐在一起，在座位图上点 **B3**，旁边的 **B4** 就会一起选中。点「拟一封选座回信」，两个座号就会填进草稿，等你核对后发送。
+**直接在待办里选座。** 周五晚一起看脱口秀，同事王宁来信问你和朋友想坐哪儿。点一下 **B3**，旁边的 **B4** 就会一起选中。再点「拟一封选座回信」，两个座号就会填进草稿，等你核对后发送。
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/seat-card-mobile-dark.png">
     <source media="(max-width: 600px)" srcset="./release/previews/seat-card-mobile.png">
     <source media="(prefers-color-scheme: dark)" srcset="./release/previews/seat-card-dark.png">
-    <img src="./release/previews/seat-card.png" width="822" alt="树影剧场的「选两个相邻座位」待办。B3 和 B4 已选中，座位图下方可选「拟一封选座回信」或「无需回复」。">
+    <img src="./release/previews/seat-card.png" width="822" alt="王宁发来的「周五晚的脱口秀选座」待办。B3 和 B4 已选中，座位图下方可选「拟一封选座回信」或「无需回复」。">
   </picture>
 </p>
 
@@ -61,19 +61,19 @@
 **先试试示例邮箱。** 在 GitHub 打开[离线演示](./release/Tudo%20Mail.html)，点「Download raw file」，用浏览器打开下载的 HTML。Windows 版首次启动也会进入示例邮箱。无需登录或连接 AI，发信和申请都在本机模拟。
 
 <details>
-<summary>试试剧场选座、双向翻译和发票会话</summary>
+<summary>试试脱口秀选座、双向翻译和发票会话</summary>
 
 在「Settings → Language」里选择「简体中文」，然后按下表体验。
 
 | 场景 | 试一试 |
 | --- | --- |
-| 剧场选座 | 在「今天」底部点「体验 AI 操作 → 试用按需工具」。找到树影剧场的「选两个相邻座位」，点 B3，再点「拟一封选座回信」。 |
+| 脱口秀选座 | 在「今天」底部点「体验 AI 操作 → 试用按需工具」。找到王宁的「周五晚的脱口秀选座」，点 B3，再点「拟一封选座回信」。 |
 | 双向翻译 | 在「设置 → 双向翻译」里开启翻译，阅读选「简体中文」，回复选「跟随来信」。在「今天」找到 Mia 的邀请，点「回复 → 查看回复建议 → 我会参加 → 预览译文」。离线翻译仅支持 Mia 的内置回复建议。 |
 | 发票会话 | 在「收件箱」里从「列表」切换到「往来」，打开 Claude，点「修改发票抬头」。 |
 
 </details>
 
-截图和离线演示来自 `main`。Windows 预览包里需要打开剧场原信才能选座，合并会话也暂未显示发件人的小头像。
+截图和离线演示来自 `main`。Windows 预览包沿用旧的选座邮件，需要打开原信才能选座，合并会话也暂未显示发件人的小头像。
 
 **接入自己的邮箱。** 从[预览版发布页](https://github.com/bycht/tudomail/releases/tag/v0.14.4)下载 Windows x64 安装包或免安装 ZIP。两者均未签名，请先[核对 SHA-256](./docs/guide.md#get-started)。免安装版需完整解压，再打开 `Tudo Mail.exe`。用应用专用密码或授权码[添加邮箱](./docs/guide.md#connect-your-mail-on-windows)。邮箱需支持通过 TLS 使用密码认证的 IMAP 和 SMTP，暂不支持仅允许 OAuth 的邮箱。
 

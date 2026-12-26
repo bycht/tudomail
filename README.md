@@ -27,14 +27,14 @@ Waiting on someone else? Choose [Remind me if no reply](./docs/guide.md#codes-an
 
 ## AI Actions
 
-**Pick two seats right in Today.** The theater sends a list of seats already taken. Click **B3** on the seating chart and Tudo Mail selects **B4** next to it. Choose **拟一封选座回信** to put both seat numbers in a draft you can review before sending.
+**Pick two seats right in Today.** Your coworker Wang Ning has set aside two tickets for Friday’s comedy show and wants to know where you and a friend would like to sit. Click **B3** and Tudo Mail selects **B4** next to it. Choose **拟一封选座回信** to put both seat numbers in a draft you can review before sending.
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./release/previews/seat-card-mobile-dark.png">
     <source media="(max-width: 600px)" srcset="./release/previews/seat-card-mobile.png">
     <source media="(prefers-color-scheme: dark)" srcset="./release/previews/seat-card-dark.png">
-    <img src="./release/previews/seat-card.png" width="822" alt="The theater’s complete task card in Today shows B3 and B4 selected, with buttons to draft a reply or mark it as needing no reply.">
+    <img src="./release/previews/seat-card.png" width="822" alt="Wang Ning’s message about Friday’s comedy show in Today, with B3 and B4 selected and options to draft a reply or mark it as needing no reply.">
   </picture>
 </p>
 
@@ -65,13 +65,13 @@ Will next month’s invoice use the new name? Select **Invoice details** to narr
 
 | Example | Where to find it |
 | --- | --- |
-| Theater seats | Choose **简体中文** in **Settings → Language**. At the bottom of **今天** (Today), choose **体验 AI 操作 → 试用按需工具**. In **选两个相邻座位**, pick **B3** and choose **拟一封选座回信** to draft your reply. |
+| Comedy show seats | Choose **简体中文** in **Settings → Language**. At the bottom of **今天** (Today), choose **体验 AI 操作 → 试用按需工具**. Find **周五晚的脱口秀选座** from **王宁**, pick **B3** and choose **拟一封选座回信** to draft your reply. |
 | Two-way translation | In English, turn on **Settings → Two-way translation**. Read in English and reply in Japanese. In **Today**, find Mia’s invitation and choose **Reply → Reply suggestions → I’ll be there → Preview translation**. The offline demo translates only Mia’s built-in reply suggestions. |
 | Invoice conversation | In **Inbox**, switch from **List** to **People**, open **Claude**, then choose **Invoice details**. |
 
 </details>
 
-The screenshots and offline demo follow `main`. In the Windows preview, open the theater’s email to pick seats. Grouped conversations in that build don’t yet show a separate sender badge.
+The screenshots and offline demo follow `main`. The Windows preview uses an earlier sample email that you open to pick seats. Grouped conversations in that build don’t yet show a separate sender badge.
 
 **Connect your own mail.** Download the Windows x64 installer or portable ZIP from the [preview release](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both are unsigned. [Verify the SHA-256 checksum](./docs/guide.md#get-started). For the ZIP, extract the whole folder and open `Tudo Mail.exe`. [Add an account](./docs/guide.md#connect-your-mail-on-windows) with your provider’s app password or authorization code. Your provider must support password-based IMAP and SMTP over TLS. OAuth-only mailboxes are unsupported.
 

@@ -45,7 +45,7 @@ function memberMark(m:Member){
   if(m.profile.avatar)return
   const sender=senderIdentity(m.address,m.from)
   const stamp=m.stamp||sender.stamp
-  if(stamp)return stamp==='jia'?undefined:'stamp:'+stamp
+  if(stamp)return stamp==='jia'||stamp==='ning'?undefined:'stamp:'+stamp
   if(sender.icon!==undefined)return 'icon:'+sender.icon
   if(sender.symbol)return 'symbol:'+sender.symbol
 }

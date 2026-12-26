@@ -16,7 +16,7 @@ export type Phase = 'pending' | 'later' | 'done'
 export type Kind = 'otp' | 'reply' | 'offer' | 'newsletter' | 'read' | 'action'
 export type Sort = 'smart' | 'recent' | 'oldest'
 export type Folder = 'inbox' | 'archive' | 'trash' | 'sent'
-export type Stamp = 'jia' | 'github' | 'claude' | 'openai' | 'figma' | 'notion' | 'linear' | 'dribbble' | 'producthunt' | 'medium' | 'substack' | 'vercel' | 'apple' | 'stripe' | 'raycast'
+export type Stamp = 'jia' | 'ning' | 'github' | 'claude' | 'openai' | 'figma' | 'notion' | 'linear' | 'dribbble' | 'producthunt' | 'medium' | 'substack' | 'vercel' | 'apple' | 'stripe' | 'raycast'
 export type Result = 'Replied' | 'No reply needed' | 'Applied' | 'Skipped' | 'Copied' | 'Done' | 'Unsubscribed' | 'Unsubscribe requested' | 'Kept' | 'Confirmation needed' | 'Expired'
 export type UnsubscribeStatus = 'submitted' | 'manual' | 'failed' | 'unknown'
 

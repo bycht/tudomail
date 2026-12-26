@@ -1,5 +1,6 @@
 import {minute,type Inbox,type Letter} from '../model.ts'
 import {localPickup} from '../route.ts'
+import {seatInvite} from '../seed.ts'
 import print from './examples/print.view?raw'
 import budget from './examples/budget.view?raw'
 import captions from './examples/captions.view?raw'
@@ -25,9 +26,8 @@ export function sampleLetters(now=Date.now()):Letter[]{
     scene('mural',11,'造物工坊','壁画委托 / 请确定采购量',
       '墙面宽 840 厘米，高 240 厘米。马赛克每片为 30 × 30 厘米，每箱 12 片，只能整箱下单。损耗请按 8% 预留。请回复最后要订多少箱。',
       '计算马赛克采购箱数','根据墙面尺寸和损耗计算需订购的马赛克整箱数量。',mural),
-    scene('seats',13,'树影剧场','小剧场加场 · 预留邻座',
-      '我们有 A、B、C 三排，每排从左到右是 1 到 6 号，A 排靠舞台。A2、A3、B1、B5、C4 已有观众。请告诉我你们两位想坐哪里，务必同排相邻，我先登记意向。',
-      '选两个相邻座位','剧场先登记意向，座位还需对方确认。',seats),
+    {id:'view-seats',time:now-13*minute,folder:'inbox',kind:'action',...seatInvite,address:'ning.wang@studio.example',
+      plan:{title:seatInvite.action,action:'reply',detail:'',blocks:[],draft:''},live:{source:seats}},
     scene('setlist',16,'南岸音乐社','音乐分享会 · 出场顺序',
       '请给三位嘉宾排一下出场顺序：小蓝演示合成器，小白讲解录音，小北做即兴演出。请排好后回信。',
       '排好三位嘉宾的出场顺序','南岸音乐社在等最终节目单。',setlist),

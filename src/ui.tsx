@@ -10,7 +10,8 @@ import { useSwipe } from './swipe.ts'
 import { useView, dismiss } from './store.ts'
 import { useMail } from './sync.ts'
 import type { Letter } from './model.ts'
-import portraits from './assets/jia.webp'
+import jia from './assets/jia.webp'
+import ning from './assets/ning.webp'
 import paths from './assets/senders.json'
 import figma from './assets/figma.svg'
 import claude from './assets/claude.svg'
@@ -117,7 +118,7 @@ export function Avatar({l,size=40,localOnly=false}:{l:Pick<Letter,'from'|'stamp'
     const seed=l.address?.trim().toLowerCase()||l.from
     return <Monogram seed={seed} size={size}>{[...l.from][0]?.toUpperCase()||'B'}</Monogram>
   }
-  if(brand==='jia') return <img className="avatar face" src={portraits} style={style} alt={alt}/>
+  if(brand==='jia'||brand==='ning') return <img className="avatar face" src={{jia,ning}[brand]} style={style} alt={alt}/>
   if(brand==='figma' || brand==='claude'||brand==='openai') return <span className={'avatar '+brand} style={style}>
     <img src={{figma,claude,openai}[brand]} alt={alt}/>
   </span>

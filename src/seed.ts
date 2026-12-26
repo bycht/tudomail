@@ -4,6 +4,12 @@ import type { Inbox, Letter, Stamp, Result } from './model.ts'
 export const demoName = 'Alex'
 export const demoAddress = 'demo@tudo.example'
 
+export const seatInvite = {
+  from:'王宁',stamp:'ning',subject:'周五的脱口秀，你俩想坐哪儿？',
+  text:'周五晚上七点半的脱口秀，咱们组的团票订好了，给你和朋友留了两张。\n\n小剧场就三排，A 排离舞台最近，后面是 B 排和 C 排。每排从左到右是 1 到 6 号，A2、A3、B1、B5、C4 已经有人选了。\n\n你俩挑两个挨着的座，今天下班前把座号回给我就行，我一起报给票务。\n\n王宁',
+  action:'周五晚的脱口秀选座',summary:'王宁帮你留了两张团票，今天下班前回复座号。',
+} as const
+
 const subscriptions: [Stamp,string,string,string,string][] = [
   ['figma','Figma','Five ideas from the design community','In this week’s community file, switch between light and dark mode with one variable instead of duplicating every screen. The file includes five examples you can remix.','Switch themes with one variable and keep a single set of screens. Includes five editable examples.'],
   ['notion','Notion','A simpler way to plan your week','This week’s template combines project deadlines, meetings and personal plans in one calendar. Filter it by team to see what is due before Friday.','See meetings and deadlines on one calendar. Filter by team to find what is due this week.'],
@@ -136,6 +142,10 @@ export function refreshDemoProfile(name:string, demo:Inbox) {
   let useDefault=!name
   const letters=migrateResults(demo).letters.map(letter=>{
     const l=letter.address==='demo@breeze.example' ? {...letter,address:demoAddress} : letter
+    // Keep the old recipient for existing threads and drafts, and leave the saved tool intact.
+    if(l.id==='view-seats'&&l.address==='seats@example.org'&&!l.stamp){
+      return {...l,...seatInvite,plan:l.plan&&{...l.plan,title:seatInvite.action}}
+    }
     const fresh = samples.get(l.id)
     if (!fresh) return l
     const greeting = ['jia','claude','lin'].includes(l.id) ?

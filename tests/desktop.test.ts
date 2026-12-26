@@ -66,6 +66,26 @@ test('An upgrade translates built-in examples while preserving dates, stars, fol
   assert.deepEqual(migrateResults({letters:[personal],drafts:[]}).letters,[personal])
   assert.equal(refreshDemoProfile('Max',{letters:[old],drafts:[]}).name,'Max')
 })
+test('The saved seat invitation gets a portrait without resetting seat choices, edited tools or drafts',()=>{
+  const invite={id:'view-seats',from:'Theater',address:'seats@example.org',time:42,subject:'Seats',text:'Choose two',
+    folder:'archive' as const,kind:'action' as const,star:true,live:{source:'my edit',state:'{"pair":"B3"}'},
+    plan:{title:'Seats',action:'reply' as const,detail:'',blocks:[],draft:''}}
+  const draft={id:'draft',parent:invite.id,to:invite.address,time:43,subject:'Seats',text:'Our choice'}
+  const other={...invite,id:'another'}
+  const {demo}=refreshDemoProfile(demoName,{letters:[invite,other],drafts:[draft]})
+  const [saved]=demo.letters
+  assert.equal(saved.from,'王宁')
+  assert.equal(saved.stamp,'ning')
+  assert.equal(saved.plan?.title,saved.action)
+  assert.equal(saved.address,draft.to)
+  assert.deepEqual(saved.live,invite.live)
+  assert.equal(saved.folder,'archive')
+  assert.equal(saved.star,true)
+  assert.deepEqual(demo.drafts,[draft])
+  assert.deepEqual(demo.letters[1],other)
+  assert.deepEqual(refreshDemoProfile(demoName,demo).demo,demo)
+  assert.deepEqual(refreshDemoProfile(demoName,{letters:[],drafts:[]}).demo.letters,[])
+})
 test('The new sender address applies to saved demo replies only',()=>{
   const sent=demoInbox().letters.find(l=>l.id==='out1')!
   const old={...sent,address:'demo@breeze.example',id:'my-reply',text:'My reply'}
