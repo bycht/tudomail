@@ -39,13 +39,36 @@ export type Conversation={
 }
 export type Member={id:string,address:string,from?:string,stamp?:Stamp,organization?:string,profile:ContactProfile}
 
-// Keep the same members in the same places on every message. The short row goes on top.
-export function pictureRows(members:Member[]){
-  const columns=members.length<=4?2:3
-  const rows:Member[][]=[]
-  for(let end=Math.min(members.length,9);end>0;end-=columns)
-    rows.unshift(members.slice(Math.max(0,end-columns),end))
-  return rows
+// Compare the actual default marks, including aliases in the logo directory.
+// A custom picture always belongs to the member, even if someone else chose it too.
+function memberMark(m:Member){
+  if(m.profile.avatar)return
+  const sender=senderIdentity(m.address,m.from)
+  const stamp=m.stamp||sender.stamp
+  if(stamp)return stamp==='jia'?undefined:'stamp:'+stamp
+  if(sender.icon!==undefined)return 'icon:'+sender.icon
+  if(sender.symbol)return 'symbol:'+sender.symbol
+}
+
+export type PictureTile={member:Member,initial?:string}|{more:number}
+
+// Use the same representatives on every message. Reserve the top right for
+// the remaining count, away from the sender badge on the bottom right.
+export function pictureRows(members:Member[],compact=false):PictureTile[][]{
+  const overflow=members.length>4&&!compact
+  const visible=members.slice(0,overflow?3:4)
+  const marks=visible.map(memberMark)
+  const initial=(s:string)=>s.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()
+  const letters=visible.map(m=>initial(m.profile.name||m.from||m.address))
+  const tiles:PictureTile[]=visible.map((member,i)=>{
+    const mark=marks[i]
+    if(!mark||marks.indexOf(mark)===marks.lastIndexOf(mark))return {member}
+    const repeated=marks.some((other,j)=>i!==j&&mark===other&&letters[i]===letters[j])
+    const fallback=initial(member.address.split('@')[0])
+    return {member,initial:repeated?fallback||letters[i]:letters[i]||fallback}
+  })
+  if(overflow)tiles.splice(1,0,{more:members.length-visible.length})
+  return tiles.length<=2?[tiles]:[tiles.slice(0,-2),tiles.slice(-2)]
 }
 
 export function pictureSources(members:Member[]){

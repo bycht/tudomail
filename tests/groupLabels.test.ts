@@ -27,14 +27,41 @@ test('Group labels follow merges, renames and splits without rewriting mail',()=
   for(const l of letters)assert.deepEqual(names(l,letters,split),[])
 })
 
-test('Group pictures center the short first row and keep at most the first nine members in order',()=>{
-  const members=Array.from({length:10},(_,i)=>conversations([mail(i,'m'+i+'@home.example','Member '+i)])[0].primary)
-  const layouts=[[1],[2],[1,2],[2,2],[2,3],[3,3],[1,3,3],[2,3,3],[3,3,3],[3,3,3]]
-  layouts.forEach((layout,i)=>{
-    const rows=pictureRows(members.slice(0,i+1))
-    assert.deepEqual(rows.map(row=>row.length),layout)
-    assert.deepEqual(rows.flat(),members.slice(0,Math.min(i+1,9)))
-  })
+test('Group pictures keep small layouts, then reserve the top right for the exact remaining count',()=>{
+  const members=Array.from({length:108},(_,i)=>({id:String(i),address:i+'@home.example',profile:{}}))
+  const layout=(n:number,compact=false)=>pictureRows(members.slice(0,n),compact).map(row=>
+    row.map(t=>'member' in t?t.member.id:'+'+t.more))
+  assert.deepEqual(layout(2),[['0','1']])
+  assert.deepEqual(layout(3),[['0'],['1','2']])
+  assert.deepEqual(layout(4),[['0','1'],['2','3']])
+  for(const n of [5,9,12,108]){
+    assert.deepEqual(layout(n),[['0','+'+(n-3)],['1','2']])
+    assert.deepEqual(layout(n,true),layout(4))
+  }
+})
+
+test('Only repeated default marks use initials, including brand aliases and generated marks',()=>{
+  const initials=(letters:Letter[])=>{
+    const members=letters.map(l=>conversations([l])[0].primary)
+    return pictureRows(members).flat().map(t=>'member' in t?t.initial:undefined)
+  }
+  assert.deepEqual(initials([support,builds,ada]),['S','B',undefined])
+  assert.deepEqual(initials([{...support,from:'GitHub'},{...builds,from:'GitHub'}]),['S','N'])
+  assert.deepEqual(initials([mail(1,'updates@shop.amazon.co.jp','Updates'),mail(2,'orders@amazon.com','Orders')]),['U','O'])
+  assert.deepEqual(initials([mail(1,'news@freshgarden.co.uk','News'),mail(2,'support@mail.freshgarden.co.uk','客服')]),['N','客'])
+  assert.deepEqual(initials([ada,ben]),[undefined,undefined])
+})
+
+test('Personal pictures override duplicate brand marks, and original members stay unchanged',()=>{
+  const [g]=conversations([support,builds,mail(5,'billing@github.com','Billing')])
+  const before=structuredClone(g.members)
+  const book=setContactProfile(undefined,g,builds.address,{name:'构建'})
+  const edited=setContactProfile(book,g,support.address,{avatar:{kind:'icon',id:'Mail',color:'#eef'}})
+  const [saved]=conversations(g.letters,edited)
+  const tiles=pictureRows(saved.members).flat()
+  assert.deepEqual(tiles.map(t=>'member' in t?t.initial:undefined),[undefined,'构','B'])
+  assert.equal(saved.members[0].profile.avatar?.kind,'icon')
+  assert.deepEqual(g.members,before)
 })
 
 test('Different senders and repeated mail share one group picture without losing member edits',()=>{
@@ -46,7 +73,7 @@ test('Different senders and repeated mail share one group picture without losing
   const contacts=setContactProfile(merged,group,ben.address,{avatar})
   for(const letter of letters){
     const [picture]=groupsForLetter(letter,{letters,contacts})
-    const members=pictureRows(picture.members).flat()
+    const members=pictureRows(picture.members).flatMap(row=>row.flatMap(t=>'member' in t?[t.member]:[]))
     assert.deepEqual(members.map(m=>m.id),[ada.address,ben.address,letters[2].address])
     assert.deepEqual(members[1].profile.avatar,avatar)
   }

@@ -4,7 +4,7 @@ import type {Inbox,Letter} from '../model.ts'
 import {groupsForLetter} from '../topics.ts'
 import {useInbox} from '../store.ts'
 import {Avatar} from '../ui.tsx'
-import {MemberPortrait,Portrait} from './Portrait.tsx'
+import {compactPortrait,MemberPortrait,Portrait} from './Portrait.tsx'
 
 type Options={recipient?:boolean,full?:boolean,batch?:Letter[]}
 
@@ -24,6 +24,7 @@ export function mailIdentity(inbox:Inbox,mail:Letter,size=40,{recipient,full,bat
   const member=matches.length===1?matches[0]:memberForLetter(group,mail)
   const person=recipient?fallback:member?.profile.name||fallback
   const names=groups.map(g=>g.name).join(' · ')
+  const count=compactPortrait(size)&&group.members.length>4&&(!group.avatar||group.avatar.kind==='stack')
   const secondary=person!==group.name?person:undefined
   const label=secondary?names+' · '+secondary:names
   const badge=Math.max(12,Math.round(size*.48))
@@ -34,7 +35,7 @@ export function mailIdentity(inbox:Inbox,mail:Letter,size=40,{recipient,full,bat
     </span>
   </span>
   const name=<span className="mail-names" data-full={full||undefined} title={tr('In {0}',names)+' · '+fallback}>
-    <bdi className="group-label">{full?names:group.name}</bdi>
+    <bdi className="group-label">{full?names:group.name}{count&&` (${group.members.length})`}</bdi>
     {!full&&groups.length>1&&<span>+{groups.length-1}</span>}
     {secondary&&<bdi className="member-label">{secondary}</bdi>}
   </span>

@@ -4,7 +4,7 @@ import Mail from 'kubai-icons-react/icons/mail'
 import FileText from 'kubai-icons-react/icons/file-text'
 import Zap from 'kubai-icons-react/icons/zap'
 import UsersRound from 'kubai-icons-react/line/icons/users-round'
-import { pictureRows, type ContactAvatar, type Conversation, type Member } from '../contacts.ts'
+import { pictureRows, type ContactAvatar, type Conversation, type Member, type PictureTile } from '../contacts.ts'
 import type { Letter } from '../model.ts'
 import { Avatar, Monogram } from '../ui.tsx'
 import { mascotUrl } from './characters/index.ts'
@@ -44,13 +44,25 @@ export function MemberPortrait({member,size,letter,original=false}:{member:Membe
   </Picture>
 }
 
+export const compactPortrait=(size:number)=>size<=24
+
+function Tile({tile,size}:{tile:PictureTile,size:number}){
+  if('more' in tile){
+    const count='+'+tile.more
+    return <span className="avatar profile-more" dir="ltr" style={{fontSize:Math.min(22,64/count.length)+'cqi'}}>{count}</span>
+  }
+  const {member,initial}=tile
+  return initial?<Monogram seed={member.id} size={size}>{initial}</Monogram>:<MemberPortrait member={member} size={size}/>
+}
+
 function MemberStack({members,size}:{members:Member[],size:number}){
-  const rows=pictureRows(members)
-  const columns=rows.at(-1)?.length
-  const unit=Math.round(size*(columns===3 ? .27 : .4))
-  return <span className="avatar profile-stack" aria-hidden data-columns={columns} style={{width:size,height:size}}>
-    {rows.map(row=><span className="profile-row" key={row[0].id}>
-      {row.map(member=><MemberPortrait key={member.id} member={member} size={unit}/>)}
+  const compact=compactPortrait(size)
+  const rows=pictureRows(members,compact)
+  const overflow=members.length>4&&!compact
+  const unit=Math.round(size*(overflow ? .46 : .4))
+  return <span className="avatar profile-stack" aria-hidden data-overflow={overflow||undefined} style={{width:size,height:size}}>
+    {rows.map((row,i)=><span className="profile-row" key={i}>
+      {row.map(tile=><Tile key={'more' in tile?'more':tile.member.id} tile={tile} size={unit}/>)}
     </span>)}
   </span>
 }
