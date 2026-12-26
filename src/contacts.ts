@@ -39,6 +39,14 @@ export type Conversation={
 }
 export type Member={id:string,address:string,from?:string,stamp?:Stamp,organization?:string,profile:ContactProfile}
 
+// Pick one mark for the whole group, even as the sender badge changes between messages.
+export function groupInitial({name,members}:Conversation){
+  const initial=name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()
+  if(!initial)return
+  const taken=members.some(m=>!m.profile.avatar&&(m.from||m.address).toUpperCase().startsWith(initial))
+  return taken?undefined:initial
+}
+
 export function pictureSources(members:Member[]){
   const choice=(member:Member,follow:boolean)=>{
     const source:PictureSource=follow?{kind:'source',id:member.id,follow:true}:{kind:'source',id:member.id}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {conversations,memberForLetter,mergeContacts,setContactProfile,splitContact,type ContactBook} from '../src/contacts.ts'
+import {conversations,groupInitial,memberForLetter,mergeContacts,mergeMany,setContactProfile,splitContact,type ContactBook} from '../src/contacts.ts'
 import {complete,moveLetter,type Letter} from '../src/model.ts'
 import {chatIndex,groupsForLetter} from '../src/topics.ts'
 
@@ -25,6 +25,17 @@ test('Group labels follow merges, renames and splits without rewriting mail',()=
   for(const l of letters)assert.deepEqual(names(l,letters,renamed),['运行提醒'])
   const split=splitContact(renamed,conversations(letters,renamed)[0],ada.address)
   for(const l of letters)assert.deepEqual(names(l,letters,split),[])
+})
+
+test('A badged group uses its own initial or a group icon when a member already uses that letter',()=>{
+  const letters=[ada,ben,mail(5,'chen@home.example','htchen57')]
+  const [target,...others]=conversations(letters)
+  const merged=mergeMany(undefined,target,others)
+  const [group]=conversations(letters,merged)
+  assert.equal(group.members.length,3)
+  assert.equal(groupInitial({...group,name:'我自己'}),'我')
+  assert.equal(groupInitial({...group,name:'[tools]'}),'T')
+  for(const name of ['Home','Alpha','Beta','…'])assert.equal(groupInitial({...group,name}),undefined)
 })
 
 test('Group and sender pictures stay distinct when two employers use the same relay address',()=>{

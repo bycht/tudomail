@@ -100,6 +100,12 @@ const paints: Record<keyof typeof paths, [string,string]> = {
   github:['#20212a','#fff'],notion:['#fff','#151515'],linear:['#6666ed','#fff'],dribbble:['#fd82b2','#a11255'],producthunt:['#ff643c','#fff'],medium:['#111','#fff'],substack:['#ff702b','#fff'],apple:['#f3f4f7','#191a1e'],raycast:['#1a1c20','#ff635f'],stripe:['#615cff','#fff'],vercel:['#16181a','#fff']
 }
 const swatches = [['#deeeff','#3371b5'],['#e5e3fc','#6a5bc8'],['#fbdfdf','#ac4a58'],['#d4f1ef','#24736a'],['#fbefd1','#965c16']]
+export function Monogram({seed,size,children}:{seed:string,size:number,children:ReactNode}){
+  const hash=Array.from(seed).reduce((n,c)=>(31*n+c.codePointAt(0)!)>>>0,0)
+  const [background,color]=swatches[hash%swatches.length]
+  return <span className="avatar mono" style={{width:size,height:size,fontSize:size*.4,background,color}} aria-hidden>{children}</span>
+}
+
 export function Avatar({l,size=40,localOnly=false}:{l:Pick<Letter,'from'|'stamp'>&{address?:string},size?:number,localOnly?:boolean}) {
   const sender=senderIdentity(l.address,l.from)
   const brand=l.stamp||sender.stamp
@@ -109,9 +115,7 @@ export function Avatar({l,size=40,localOnly=false}:{l:Pick<Letter,'from'|'stamp'
     if(sender.icon!==undefined)return <DirectoryLogo index={sender.icon} size={size}/>
     if(sender.symbol)return <SenderMark key={sender.symbol} symbol={sender.symbol} domain={localOnly?undefined:sender.lookup} size={size}/>
     const seed=l.address?.trim().toLowerCase()||l.from
-    const hash=Array.from(seed).reduce((n,c)=>(31*n+c.codePointAt(0)!)>>>0,0)
-    const [background,color]=swatches[hash%swatches.length]
-    return <span className="avatar mono" style={{...style,background,color}} aria-hidden>{[...l.from][0]?.toUpperCase()||'B'}</span>
+    return <Monogram seed={seed} size={size}>{[...l.from][0]?.toUpperCase()||'B'}</Monogram>
   }
   if(brand==='jia') return <img className="avatar face" src={portraits} style={style} alt={alt}/>
   if(brand==='figma' || brand==='claude'||brand==='openai') return <span className={'avatar '+brand} style={style}>

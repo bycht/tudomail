@@ -28,7 +28,7 @@ export function mailIdentity(inbox:Inbox,mail:Letter,size=40,{recipient,full,bat
   const label=secondary?names+' · '+secondary:names
   const badge=Math.max(12,Math.round(size*.48))
   const avatar=<span className="mail-portrait" style={{width:size,height:size}} aria-hidden>
-    <Portrait group={group} size={size}/>
+    <Portrait group={group} size={size} badged/>
     <span className="member-portrait">
       {member?<MemberPortrait member={member} letter={recipient?undefined:mail} size={badge}/>:<Avatar l={original} size={badge}/>}
     </span>

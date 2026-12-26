@@ -3,9 +3,10 @@ import { Cal, BoxIcon, Gear, Plane, SafeIcon, GoldStar, Shine, Chats, MoonIcon }
 import Mail from 'kubai-icons-react/icons/mail'
 import FileText from 'kubai-icons-react/icons/file-text'
 import Zap from 'kubai-icons-react/icons/zap'
-import type { ContactAvatar, Conversation, Member } from '../contacts.ts'
+import UsersRound from 'kubai-icons-react/line/icons/users-round'
+import { groupInitial, type ContactAvatar, type Conversation, type Member } from '../contacts.ts'
 import type { Letter } from '../model.ts'
-import { Avatar } from '../ui.tsx'
+import { Avatar, Monogram } from '../ui.tsx'
 import { mascotUrl } from './characters/index.ts'
 import { COLORS } from '../orca/catalog.ts'
 
@@ -52,11 +53,15 @@ export function MemberStack({members,size}:{members:Member[],size:number}){
   </span>
 }
 
-export function Portrait({group,size=40}:{group:Conversation,size?:number}){
+export function Portrait({group,size=40,badged=false}:{group:Conversation,size?:number,badged?:boolean}){
   const source=group.avatar?.kind==='source'?group.avatar:undefined
   const logo=source&&group.members.find(m=>m.id===source.id)
   if(logo)return <MemberPortrait member={logo} original={!source.follow} size={size}/>
   const stack=group.avatar?.kind==='stack'||(!group.avatar||source)&&group.manual
+  // A member mosaic would duplicate the sender already shown in the corner.
+  if(stack&&badged)return <Monogram seed={group.key} size={size}>
+    {groupInitial(group)??<UsersRound size={size} trigger="none"/>}
+  </Monogram>
   return <Picture avatar={group.avatar} size={size}>
     {stack?<MemberStack members={group.members} size={size}/>:<Avatar l={{
       from:group.primary.from||group.defaultName,stamp:group.stamp,address:group.primary.address
