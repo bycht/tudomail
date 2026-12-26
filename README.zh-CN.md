@@ -1,5 +1,5 @@
 <div align="center">
-  <h1><img src="./release/previews/mascot.svg" width="48" align="middle" alt=""><br>Tudo Mail</h1>
+  <h1><img src="./release/previews/mascot.svg" width="80" align="middle" alt=""><br>Tudo Mail</h1>
   <p><b>开源的 Windows 邮件客户端，把多个邮箱里要回复、要跟进的事列在「今天」。</b></p>
   <p><a href="https://github.com/bycht/tudomail/releases/latest">下载 Windows 版</a> · <a href="#试用示例邮箱">试用示例邮箱</a> · <a href="./README.md">English</a></p>
   <a href="https://github.com/bycht/tudomail/releases"><img src="https://img.shields.io/github/v/release/bycht/tudomail?label=version&amp;style=flat-square" alt="最新版本"></a>
