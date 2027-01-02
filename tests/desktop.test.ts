@@ -1,27 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {assetPath,externalUrl,mailto,policy,restoreWindow} from '../desktop/policy.ts'
-import {isNight,greeting,count,complete} from '../src/model.ts'
-import {demoAddress,demoInbox,demoName,refreshDemoProfile,migrateResults} from '../src/seed.ts'
+import {demoInbox,migrateResults} from '../src/seed.ts'
+import {localizedInbox} from '../src/samples.ts'
 
-test('The greeting follows local time at 6 PM, midnight and 5 AM',()=>{
-  const at=(hour:number,min=0)=>new Date(2026,11,23,hour,min).getTime()
-  assert.equal(isNight(at(17,59)),false)
-  assert.equal(isNight(at(18)),true)
-  assert.equal(greeting(at(18)),'Good evening')
-  assert.equal(isNight(at(23,59)),true)
-  assert.equal(isNight(at(0)),true)
-  assert.equal(isNight(at(4,59)),true)
-  assert.equal(isNight(at(5)),false)
-  assert.equal(greeting(at(5)),'Good morning')
-  assert.equal(greeting(at(13)),'Good afternoon')
-  assert.equal(count(1,'message'),'1 message')
-  assert.equal(count(0,'action'),'0 actions')
-})
 test('The desktop origin serves only packaged, explicitly named assets',()=>{
   assert.equal(assetPath('breeze://app/'),'index.html')
   assert.equal(assetPath('breeze://app/assets/avatar-123.webp'),'assets/avatar-123.webp')
   assert.equal(assetPath('breeze://app/manifest.webmanifest'),'manifest.webmanifest')
+  assert.equal(assetPath('breeze://app/assets/HarmonyOS_Sans_SC_Medium-C0JYcCxp.ttf'),'assets/HarmonyOS_Sans_SC_Medium-C0JYcCxp.ttf')
   for(const s of ['https://app/','file:///tmp/mail','breeze://elsewhere/','breeze://app/main.cjs',
     'breeze://app/preload.cjs','breeze://app/assets/%2fprivate.js','breeze://app/package.json','breeze://app/index.html?q=x']){
     assert.equal(assetPath(s),undefined,s)
@@ -51,47 +38,26 @@ test('A restored desktop window remains reachable after a monitor is disconnecte
   assert.deepEqual(restoreWindow({...last,x:400,width:1450},display),{...last,x:0,width:1440})
   assert.equal(restoreWindow({x:'bad'},display),undefined)
 })
-test('An upgrade translates built-in examples while preserving dates, stars, folders and personal mail',()=>{
-  const demo=demoInbox(new Date(2026,10,4,9).getTime())
-  const original=demo.letters.find(m=>m.id==='jia')!
-  const old={...original,...complete('Done'),subject:'产品评审',text:'朋友，你好！\n\n评审已安排。',star:true}
-  const migrated=refreshDemoProfile('朋友',{letters:[old],drafts:[]})
-  assert.equal(migrated.name,demoName)
-  assert.equal(migrated.demo.letters[0].text,original.text)
-  assert.equal(migrated.demo.letters[0].result,'Done')
-  assert.equal(migrated.demo.letters[0].star,true)
-  assert.equal(migrated.demo.letters[0].time,original.time)
-  assert.equal(migrated.demo.letters[0].folder,original.folder)
-  const personal={...old,id:'local-sample'}
-  assert.deepEqual(migrateResults({letters:[personal],drafts:[]}).letters,[personal])
-  assert.equal(refreshDemoProfile('Max',{letters:[old],drafts:[]}).name,'Max')
+test('Results saved by the first versions read the same in every language, and nothing else is touched',()=>{
+  const mail={id:'1',from:'Lin',address:'lin@studio.example',subject:'产品评审',text:'已处理',time:1,folder:'inbox' as const,kind:'read' as const,star:true}
+  const box={letters:[{...mail,result:'已处理' as never},{...mail,id:'2',result:'Kept' as const},{...mail,id:'3'}],drafts:[]}
+  const {letters}=migrateResults(box)
+  assert.deepEqual(letters.map(l=>l.result),['Done','Kept',undefined])
+  assert.deepEqual({...letters[0],result:undefined},{...mail,result:undefined})
+  assert.equal(letters[2],box.letters[2])
 })
-test('The saved seat invitation gets a portrait without resetting seat choices, edited tools or drafts',()=>{
-  const invite={id:'view-seats',from:'Theater',address:'seats@example.org',time:42,subject:'Seats',text:'Choose two',
-    folder:'archive' as const,kind:'action' as const,star:true,live:{source:'my edit',state:'{"pair":"B3"}'},
-    plan:{title:'Seats',action:'reply' as const,detail:'',blocks:[],draft:''}}
-  const draft={id:'draft',parent:invite.id,to:invite.address,time:43,subject:'Seats',text:'Our choice'}
-  const other={...invite,id:'another'}
-  const {demo}=refreshDemoProfile(demoName,{letters:[invite,other],drafts:[draft]})
-  const [saved]=demo.letters
-  assert.equal(saved.from,'王宁')
-  assert.equal(saved.stamp,'ning')
-  assert.equal(saved.plan?.title,saved.action)
-  assert.equal(saved.address,draft.to)
-  assert.deepEqual(saved.live,invite.live)
-  assert.equal(saved.folder,'archive')
-  assert.equal(saved.star,true)
-  assert.deepEqual(demo.drafts,[draft])
-  assert.deepEqual(demo.letters[1],other)
-  assert.deepEqual(refreshDemoProfile(demoName,demo).demo,demo)
-  assert.deepEqual(refreshDemoProfile(demoName,{letters:[],drafts:[]}).demo.letters,[])
-})
-test('The new sender address applies to saved demo replies only',()=>{
-  const sent=demoInbox().letters.find(l=>l.id==='out1')!
-  const old={...sent,address:'demo@breeze.example',id:'my-reply',text:'My reply'}
-  const inbox={letters:[old],drafts:[]}
-  const {demo}=refreshDemoProfile(demoName,inbox)
-  assert.equal(sent.address,demoAddress)
-  assert.deepEqual(demo.letters,[{...old,address:demoAddress}])
-  assert.deepEqual(migrateResults(inbox).letters,[old])
+test('The sample is the same every time and only its own copy is translated',()=>{
+  const one=demoInbox(),two=demoInbox()
+  assert.deepEqual(one,two)
+  assert.ok(one.letters.every((l,i)=>l===two.letters[i]))
+  assert.equal(new Set(one.letters.map(l=>l.id)).size,one.letters.length)
+  for(const l of one.letters)assert.match(l.address,/\.example$/,'made-up addresses never belong to anyone')
+  const [first]=one.letters,mine={...first,subject:'My own words',star:true}
+  const shown=localizedInbox({...one,letters:[mine]},true,'zh-CN').letters[0]
+  assert.equal(shown.subject,'My own words')
+  assert.equal(shown.star,true)
+  assert.notEqual(shown.text,first.text)
+  assert.equal(shown.time,first.time)
+  const real={...mine,id:'real'}
+  assert.equal(localizedInbox({letters:[real],drafts:[]},false,'zh-CN').letters[0],real)
 })

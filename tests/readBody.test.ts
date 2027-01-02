@@ -79,8 +79,8 @@ test('A queued body read times out without cancelling sync and cannot follow a c
 
 test('Body recovery checks the returned UID and source size before parsing',async()=>{
   const input={accountId:'one',uid:3,validity:'42'}
-  for(const [uid,length] of [[4,100],[3,0],[3,sourceLimit+1]]){
+  for(const [uid,length,reason] of [[4,100,'gone'],[3,0,'file'],[3,sourceLimit+1,'file']] as const){
     const client={fetchOne:async()=>({uid,source:{length}})} as unknown as Parameters<typeof fetchBody>[0]
-    await assert.rejects(fetchBody(client,input.validity,input),{reason:'file'})
+    await assert.rejects(fetchBody(client,input.validity,input),{reason})
   }
 })

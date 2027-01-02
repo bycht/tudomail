@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import type {Letter} from './model.ts'
-import {localizedInbox} from './samples.ts'
-import {inbox,pref,useAI,useData,useDemo,useView} from './store.ts'
+import {bareSubject} from './model.ts'
+import {canSave,pref,useAI,useData,useDemo,useStorage} from './store.ts'
 import {normalizeLanguage,pieces,readingPlan,sensitiveLetter,translateParts,type SavedTranslation} from './translationCore.ts'
 import {translationSensitive,type TranslationRequest} from './translationApi.ts'
 import {createTranslationQueue,type Priority} from './translationQueue.ts'
@@ -30,7 +30,7 @@ export function useTranslationSettings(){
 export function translationConnected(){
   const {account,busy}=useAI.getState()
   return useData.getState().box==='local'&&typeof window!=='undefined'&&!!window.breeze?.ai?.translate&&
-    !!account.provider&&!account.error&&!busy&&useView.getState().saved
+    !!account.provider&&!account.error&&!busy&&canSave()
 }
 export function automaticTranslationAllowed(){
   const {translation}=useData.getState()
@@ -41,7 +41,7 @@ async function request(input:TranslationRequest,version:number,signal?:AbortSign
   const check=()=>{
     signal?.throwIfAborted()
     if(version!==generation)throw Error('cancelled')
-    if(!automaticTranslationAllowed()&&!(single&&input.purpose==='read'&&translationConnected()))throw Error('disabled')
+    if(!automaticTranslationAllowed()&&!(single&&(input.purpose==='read'||input.purpose==='rewrite')&&translationConnected()))throw Error('disabled')
   }
   for(let attempt=0;attempt<4;attempt++){
     check()
@@ -87,6 +87,23 @@ export async function translateText(text:string,target:string,signal=new AbortCo
     if(version!==generation)throw Error('cancelled')
     return {text:result.texts[0],source:sources.size===1?result.source||'und':'und'}
   }finally{signal.removeEventListener('abort',cancel)}
+}
+
+const samples:Record<'short'|'kind'|'en',[string,string]>={short:['麻烦今天把终稿发给青岚印务','海报定 B 版，麻烦今天把终稿发给青岚印务，周三开印。'],
+  kind:['麻烦今天把终稿发给青岚印务','海报我选 B 版，斜光这版远看最清楚，辛苦你们了。\n\n方便的话，今天能把终稿发给青岚印务吗？我跟他们约好周三开印，样书也会一起送过来。'],
+  en:['麻烦今天把终稿发给青岚印务','Let’s go with poster B. The slanted light reads best from a distance.\n\nCould you send the final file to Qinglan Print today? We agreed to print on Wednesday.']}
+/** The writer's own text, shorter, kinder or in English. Names and numbers stay as they are. */
+export async function rewriteText(text:string,style:'short'|'kind'|'en'){
+  if(useData.getState().box==='demo'){
+    await new Promise(resolve=>setTimeout(resolve,700))
+    const [known,result]=samples[style]
+    if(text.includes(known))return result
+    throw Error('sample')
+  }
+  if(style==='en')return (await translateText(text,'en')).text
+  if(translationSensitive(text))throw Error('sensitive')
+  const result=await request({purpose:'rewrite',texts:[text],target:'auto',style},generation,undefined,true)
+  return result.texts[0]
 }
 
 function currentLetter(l:Letter){
@@ -188,7 +205,7 @@ export function startTranslation(){
   const stopAI=useAI.subscribe((next,prev)=>{
     if(next.account!==prev.account||next.busy!==prev.busy||next.progress!==prev.progress)sync()
   })
-  const stopView=useView.subscribe((next,prev)=>{if(next.saved!==prev.saved)sync()})
+  const stopView=useStorage.subscribe((next,prev)=>{if(next.failed!==prev.failed)sync()})
   sync()
   return ()=>{
     stopData();stopAI();stopView()
@@ -197,25 +214,21 @@ export function startTranslation(){
   }
 }
 
-// Built-in English samples have hand-authored counterparts supplied by
-// the demo. They never enter the real translation or delivery service.
-function demoView(l:Letter,target:string){
-  if(target==='en'||target==='zh-CN'||target==='ja'){
-    const view=localizedInbox({letters:[l],drafts:[]},true,target).letters[0]
-    if(l.folder==='sent'&&l.reference){
-      const parent=inbox().letters.find(m=>m.id===l.reference)
-      const subject=parent&&l.subject==='Re: '+parent.subject?
-        'Re: '+localizedInbox({letters:[parent],drafts:[]},true,target).letters[0].subject:view.subject
-      return {...view,subject,text:l.authored?.language===target?l.authored.text:view.text}
-    }
-    return view
-  }
-  return l
+/** The subject as lists show it: translated when that was done already, never a reason to start. */
+export function shownSubject(l:Letter){
+  const {translation:{enabled,reading},box,lang}=useData.getState(),target=reading&&reading!=='raw'?reading:lang
+  if(!l.translation||l.translation.target!==target||box!=='demo'&&(!enabled||reading==='raw'))return bareSubject(l.subject)
+  return l.translation.pairs.find(([from])=>from===l.subject)?.[1]||bareSubject(l.subject)
+}
+// The sample carries its own translations. It never reaches a service.
+function samplePlan(l:Letter,target:string){
+  return l.translation?.target===target||l.authored?.language===target?{...readingPlan(l,target),missing:[]}:{letter:l,translated:false,missing:[]}
 }
 const noop=()=>{}
 export function useTranslatedLetter(l:Letter|undefined,priority:Exclude<Priority,'background'|'history'|'single'>='list',fields?:string[]){
-  const {enabled,reading,cloud}=useTranslationSettings()
+  const {enabled:on,reading,cloud}=useTranslationSettings()
   const demo=useDemo()
+  const enabled=on||demo
   const account=useAI(s=>s.account)
   const [visible,see]=useState(false)
   const [attempt,retry]=useState(0)
@@ -233,10 +246,7 @@ export function useTranslatedLetter(l:Letter|undefined,priority:Exclude<Priority
   const active=enabled&&!!l&&reading!=='raw'&&(!watching||visible||l.translation?.target===reading)
   const plan=useMemo(()=>{
     if(!active||!l)return
-    if(demo){
-      const letter=demoView(l,reading)
-      return {letter,translated:letter.text!==l.text||letter.subject!==l.subject,missing:[]}
-    }
+    if(demo)return samplePlan(l,reading)
     if(sensitiveLetter(l))return
     return readingPlan(l,reading,fields)
   },[active,demo,l,reading,fields])
@@ -257,7 +267,7 @@ export function useTranslatedLetter(l:Letter|undefined,priority:Exclude<Priority
     return ()=>{window.clearTimeout(timer);controller.abort()}
   },[live,key,priority,account,attempt,cloud,reading,version,immediate,fields])
   const error=key&&failure?.key===key?failure.error:undefined
-  const source=enabled&&l?demo?'en':normalizeLanguage(l.translation?.source):undefined
+  const source=enabled&&l?normalizeLanguage(l.translation?.source):undefined
   return {letter:plan?.letter||l!,original:l!,source,translated:plan?.translated||false,version,
     pending:live&&!error,error,retry:()=>retry(n=>n+1),ref:watching?observe:noop}
 }

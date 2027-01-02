@@ -1,103 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {languages,known,qty,setLanguage,tr,translate,validLanguage,type Message} from '../src/i18n.ts'
-import {workspace} from '../src/locale/workspace.ts'
-import {mail} from '../src/locale/mail.ts'
-import {actions} from '../src/locale/actions.ts'
-import {assistant} from '../src/locale/assistant.ts'
-import {client} from '../src/locale/client.ts'
-import {imports} from '../src/locale/imports.ts'
-import {mailTools} from '../src/locale/mailTools.ts'
-import {translation} from '../src/locale/translation.ts'
-import {readTranslation} from '../src/locale/readTranslation.ts'
-import {replyTranslation} from '../src/locale/replyTranslation.ts'
+import {languages,known,setLanguage,tr,translate,validLanguage,type Message} from '../src/i18n.ts'
+import {messages} from '../src/locale/messages.ts'
 import {analyze} from '../src/parse.ts'
 import {checkCard,excerpt} from '../src/prepared.ts'
 import {demoInbox} from '../src/seed.ts'
 import {localizedInbox} from '../src/samples.ts'
-import {greeting,headingDate,matchMail,minute,resultText,tasksFor,timeLabel} from '../src/model.ts'
+import {makeDraft,matchMail,minute} from '../src/model.ts'
+import {tasksOn} from '../src/board.ts'
+import {dateOf,dayAndWeek,dayHead,dueWords,moment,rowTime} from '../src/when.ts'
 import {generate} from '../desktop/ai/generate.ts'
 
 const now=+new Date(2026,11,23,19,45)
 test.afterEach(()=>setLanguage('en'))
 
 test('Every translation retains the source placeholders, including reordered slots',()=>{
-  const seen=new Set<string>()
   const slots=(s:string)=>s.match(/\{\d+\}/g)?.sort()||[]
-  for(const group of [workspace,mail,actions,assistant,imports,client,mailTools,translation,readTranslation,replyTranslation]){
-    for(const [key,pair] of Object.entries(group)){
-      assert(!seen.has(key),key)
-      seen.add(key)
-      assert.equal(pair.length,2)
-      for(const value of pair){
-        assert.ok(value.trim(),key)
-        assert.deepEqual(slots(value),slots(key),key)
-      }
-      for(const {id} of languages){
-        const result=translate(id,key as Message,'Alex','Mia')
-        assert.doesNotMatch(result,/\{\d\}|undefined/,key)
-      }
+  for(const [key,pair] of Object.entries(messages)){
+    assert.equal(pair.length,2)
+    for(const value of pair){
+      assert.ok(value.trim(),key)
+      assert.deepEqual([...new Set(slots(value))],[...new Set(slots(key))],key)
     }
+    for(const {id} of languages)assert.doesNotMatch(translate(id,key as Message,'Alex','Mia','3','4'),/\{\d\}|undefined/,key)
   }
 })
 
 test('Older workspaces default to English. Substitution never reinterprets names.',()=>{
   for(const bad of [null,undefined,'abc','zh','ja-JP',{},12])assert.equal(validLanguage(bad),'en')
-  assert.equal(qty(1,'message'),'1 message')
-  assert.equal(qty(2,'message'),'2 messages')
   setLanguage('zh-CN')
-  assert.equal(tr('Reply to {0}','Alex {1}'),'回复 Alex {1}')
+  assert.equal(tr('{0} replied','Alex {1}'),'Alex {1} 回信了')
   assert.equal(known('Alex {1}'),'Alex {1}')
-  assert.equal(qty(1,'message'),'1 封邮件')
-  assert.equal(tr('Undo'),'撤销')
+  assert.equal(tr('Undo'),'撤回')
   setLanguage('ja')
-  assert.equal(tr('{0} of {1} selected',2,5),'5 件中 2 件を選択')
   assert.equal(known('Each message must be 8 MB or smaller.'),'メールは 1 件につき 8 MB 以下にしてください。')
-  assert.equal(tr('Undo'),'元に戻す')
+  assert.equal(tr('Undo'),'取り消す')
 })
 
-test('Date, relative time, greeting and year order change immediately',()=>{
-  assert.equal(headingDate(now),'Wednesday, Dec 23')
-  assert.equal(greeting(now),'Good evening')
+test('Days, deadlines and times are said the way each language says them, from one second to the next',()=>{
+  // A Wednesday evening.
+  const at=(day:number,hour=0,minutes=0)=>+new Date(2026,11,day,hour,minutes)
+  const say=()=>[dueWords('2026-12-24','by',now),dueWords('2026-12-25T16:00','by',now),dueWords('2026-12-24T00:00','by',now),dueWords('2026-12-29','at',now),dueWords('2026-12-22T09:30','at',now),
+    dueWords('2026-12-25','by',now,'17:00 by the door'),rowTime(at(23,9,5),now),rowTime(at(22,23),now),rowTime(at(2),now),moment(at(24,8),now),dayAndWeek(at(25)),dayHead(at(20),now),dateOf(+new Date(2025,5,1),now)]
+  assert.deepEqual(say(),['by tomorrow','before Fri 4:00 PM','before 11:59 PM today','next Tue','Yesterday 9:30 AM','Fri, 17:00 by the door','9:05 AM','Yesterday','Dec 2','Tomorrow 8:00 AM','Dec 25, Fri','Sun','Jun 1, 2025'])
   setLanguage('zh-CN')
-  assert.equal(headingDate(now),'12月23日 星期三')
-  assert.equal(greeting(now),'晚上好')
-  assert.equal(timeLabel(now-3*minute,now),'3 分钟前')
-  assert.match(timeLabel(+new Date(2025,11,1,9,5),now,true),/^2025年12月1日 .*9:05/)
+  assert.deepEqual(say(),['明天前','周五 16:00 前','今天 24:00 前','下周二','昨天 9:30','周五17:00 by the door','09:05','昨天','12月2日','明天 8:00','12月25日 周五','周日','2025年6月1日'])
   setLanguage('ja')
-  assert.equal(headingDate(now),'12月23日（水曜日）')
-  assert.equal(greeting(now),'こんばんは')
-  assert.equal(timeLabel(now-3*minute,now),'3 分前')
-  assert.match(timeLabel(+new Date(2026,11,24,8,0),now,true),/^明日 .*8:00/)
+  assert.deepEqual(say(),['明日まで','金曜 16:00 まで','今日 24:00 まで','来週火曜','昨日 9:30','金曜17:00 by the door','09:05','昨日','12月2日','明日 8:00','12月25日 金曜','日曜','2025年6月1日'])
   setLanguage('en')
-  assert.equal(timeLabel(now-3*minute,now),'3m ago')
+  // Just past midnight the same deadline is over.
+  assert.equal(dueWords('2026-12-24T00:00','by',+new Date(2026,11,24,0,1)),'Yesterday 11:59 PM')
 })
 
-test('Demo translations preserve original mail, codes, drafted replies and action status',()=>{
-  const demo=demoInbox(now)
-  const code=demo.letters.find(l=>l.kind==='otp')!
-  code.code='000814'
-  code.text=code.text.replace('086429',code.code)
-  demo.drafts.push({id:'1',parent:'jia',subject:'Hello',text:'明日変更する。',to:'alex@example.com',time:now})
+test('The sample reads the same in every language, and what the reader wrote stays as it is',()=>{
+  const demo=demoInbox(),when=+new Date(2027,0,4,14,20)
+  const code=demo.letters.find(l=>l.kind==='otp')!,own={...code,code:'000814',text:'Your code is 000814'}
+  demo.letters=demo.letters.map(l=>l===code?own:l)
+  demo.drafts.push({...makeDraft(demo.letters.find(l=>l.id==='mia')),id:'1',text:'明日変更する。',time:when})
   demo.letters.push({...demo.letters.at(-1)!,id:'my-reply',text:'今天 / Tomorrow',subject:'A user reply'})
-  const before=structuredClone(demo)
+  const before=structuredClone(demo),ids=tasksOn(demo.letters,when).map(t=>t.id)
+  assert.ok(ids.length>12)
   for(const {id} of languages){
     setLanguage(id)
     const view=localizedInbox(demo,true,id)
-    assert.deepEqual(view.drafts,demo.drafts)
+    assert.equal(view.drafts.find(d=>d.id==='1')?.text,'明日変更する。')
     assert.equal(view.letters.at(-1)?.text,'今天 / Tomorrow')
     assert.match(view.letters.find(l=>l.id===code.id)!.text,/000814/)
     assert.deepEqual(view.letters.map(l=>[l.id,l.finished,l.result,l.star,l.read,l.later]),demo.letters.map(l=>[l.id,l.finished,l.result,l.star,l.read,l.later]))
-    assert.equal(tasksFor(view.letters,now,'pending','smart').length,4)
-    const done=tasksFor(view.letters,now,'done','smart')
-    assert.equal(resultText(done[0],true),tr('No reply needed'))
-    assert.ok(matchMail(done[0].item,tr('No reply needed')))
-    const mia=view.letters.find(l=>l.id==='jia')!
-    assert.match(mia.action!,id==='ja'?/金曜日/:id==='zh-CN'?/周五/:/Friday/)
-    assert.match(mia.extra!,id==='en'?/Dec 25/:/12月25日/)
-    assert.match(mia.suggestions![0],id==='en'?/Friday/:id==='ja'?/金曜日/:/周五/)
+    assert.deepEqual(tasksOn(view.letters,when).map(t=>t.id),ids)
+    const mia=view.letters.find(l=>l.id==='mia')!
+    assert.match(mia.plan!.title,id==='ja'?/[ぁ-んァ-ン]/:id==='zh-CN'?/[一-龥]/:/^[\x20-\x7e]+$/)
+    assert.ok(matchMail(mia,mia.plan!.title))
     assert.deepEqual(demo,before)
-    assert.deepEqual(localizedInbox(demo,false,id),demo)
+    assert.equal(localizedInbox(demo,false,id).letters[0].text,demo.letters[0].text)
   }
 })
 

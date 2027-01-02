@@ -35,11 +35,12 @@ export type MailSetup = Omit<MailAccount,'id'|'paused'|'aliases'|'primaryAlias'|
 }
 
 export type MailProblem = 'invalid'|'duplicate'|'storage'|'incoming'|'outgoing'|'login'|'smtpLogin'|
-  'offline'|'cancelled'|'busy'|'account'|'recipient'|'rejected'|'uncertain'|'file'|'unavailable'
+  'offline'|'cancelled'|'busy'|'account'|'recipient'|'rejected'|'uncertain'|'file'|'gone'|'throttled'|'unavailable'
 export type MailResult<T> = {data:T,error?:never}|{error:MailProblem,data?:never}
 export type AccountChange = 'default'|'pause'|'resume'|'remove'|'removeAlias'
 export type MailCursor = {validity:string, high:number, before?:number}
-export type MailPage = {cursor:MailCursor, letters:Letter[], more?:boolean, live?:boolean}
+/** full: the provider says there is no room left, so new mail bounces. */
+export type MailPage = {cursor:MailCursor, letters:Letter[], more?:boolean, live?:boolean, full?:boolean}
 export type MailEvent={id:string,type:'new'|'closed'}
 export type Attachment = {name:string, bytes:Uint8Array}
 export type Delivery = {
@@ -53,10 +54,17 @@ export type Delivery = {
   inReplyTo?:string
   references?:string[]
   files?:Attachment[]
+  /** The name others see. An extra address brings its own. */
+  name?:string
+  /** How long it can still be taken back, in milliseconds. */
+  hold?:number
 }
 export type Receipt = {messageId:string,time:number,rejected?:string[]}
-export type RemoteFile = {accountId:string, validity:string, uid:number, index:number, sent?:boolean}
-export type RemoteMessage = Omit<RemoteFile,'index'>
+/** key names the saved copy, so it can be shown in its folder later. Index -1 is the message itself. */
+export type RemoteFile = {accountId:string, validity:string, uid:number, index:number, sent?:boolean, key?:string}
+export type RemoteMessage = Omit<RemoteFile,'index'|'key'>
+/** Read one message again: with the charset the reader picked, or with its whole layout however large. */
+export type Rereading = RemoteMessage & {charset?:string,roomy?:boolean}
 export type ThreadQuery = {accountId:string,validity:string,sent:boolean,uids:number[]}
 export type ThreadInfo = {uid:number,threadId:string|null,refs?:string[]}
 export type UnsubscribeRequest = {url:string} & ({remote:RemoteMessage}|{raw:Uint8Array})
@@ -72,10 +80,13 @@ export type MailClient = {
   sync(id:string,cursor?:MailCursor,older?:boolean,sent?:boolean):Promise<MailResult<MailPage>>
   threadInfo?(query:ThreadQuery):Promise<MailResult<ThreadInfo[]>>
   readBody?(input:RemoteMessage):Promise<MailResult<MailBody|null>>
+  readAgain?(input:Rereading):Promise<MailResult<Letter>>
   send(input:Delivery,committing?:()=>void):Promise<MailResult<Receipt>>
   undoSend?(id:string):Promise<boolean>
   unsubscribe(input:UnsubscribeRequest):Promise<MailResult<UnsubscribeStatus>>
   download(input:RemoteFile):Promise<MailResult<boolean>>
+  /** Shows a file that was saved in this session. False when it is gone. */
+  reveal?(key:string):Promise<boolean>
 }
 
 export const services = {
@@ -129,6 +140,11 @@ export function senderFor(draft:Draft,parent:Letter|undefined,accounts:MailAccou
   return inbox
 }
 
+// What the reader once said about an address holds for everything it sends later.
+function verdict(inbox:Inbox,l:Letter,now:number):Partial<Letter>{
+  const address=l.address.toLowerCase()
+  return inbox.blocked?.includes(address)?{folder:'trash',trashed:now,read:true}:inbox.trusted?.includes(address)?{vouched:true}:{}
+}
 export function mergePage(inbox:Inbox,accountId:string,page:MailPage,now:number,older=false){
   const current=inbox.cursors?.[accountId]
   const history=older||current?.validity!==page.cursor.validity
@@ -165,7 +181,7 @@ export function mergePage(inbox:Inbox,accountId:string,page:MailPage,now:number,
     }
     // The first page and explicitly fetched history predate the live subscription.
     // Keep local actions, but wait for an explicit request to process this backlog with AI.
-    incoming.push({...l,arrived:history?0:now,history})
+    incoming.push({...l,arrived:history?0:now,history,...verdict(inbox,l,now)})
   }
   const base=changed?{...inbox,letters:inbox.letters.map(l=>byId.get(l.id)!)}:inbox
   const {updated,added}=addLocalMail(base,incoming)
@@ -222,6 +238,11 @@ export function mergeSentPage(inbox:Inbox,accountId:string,page:MailPage){
   return {...inbox,letters:[...added,...letters],sentCursors:{...inbox.sentCursors,[accountId]:page.cursor}}
 }
 
+// A reply that went out finishes the letter it answers, unless it was finished before.
+export function settleReply(l:Letter,time:number):Letter{
+  const {sending:_,...rest}=l
+  return l.sending?rest:{...rest,...complete('Replied',time)}
+}
 export function recordDelivery(inbox:Inbox,draft:Draft,account:Sender,receipt:Receipt,mailboxId=account.id,authored?:Letter['authored']):Inbox{
   const {time,messageId}=receipt
   if(inbox.letters.some(l=>l.id==='sent-'+draft.id))return inbox
@@ -242,8 +263,11 @@ export function recordDelivery(inbox:Inbox,draft:Draft,account:Sender,receipt:Re
   })
   const letters=[accepted,...remaining.map(l=>{
     if(l.id!==draft.parent||rejected.size)return l
-    if(l.folder==='sent')return waiting(l)?{...l,followUp:undefined}:l
-    return {...l,...complete('Replied',time)}
+    if(l.folder==='sent'){
+      const {sending,...rest}=l
+      return sending||waiting(l)?{...rest,followUp:undefined}:l
+    }
+    return settleReply(l,time)
   })]
   return {...inbox,letters:sent.followUp?reconcileFollowUps(letters):letters,drafts}
 }

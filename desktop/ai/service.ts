@@ -1,5 +1,8 @@
 import {randomUUID} from 'node:crypto'
-import { ASTRA_MODEL,excerpt,viewGoal,earlierContext } from '../../src/prepared.ts'
+import { ASTRA_MODEL,excerpt,viewGoal,earlierContext,topicName } from '../../src/prepared.ts'
+import { topicLimit } from '../../src/prepareQueue.ts'
+import { modelKinds } from '../../src/cards/spec.ts'
+import { tones } from '../../src/prefs.ts'
 import type { AccountState, APIInput, APIResult, Connection, MailExcerpt, Preparation } from '../../src/prepared.ts'
 import { endpoint, inspectKey, validKey } from './api.ts'
 import { canDesign } from '../../src/actionPolicy.ts'
@@ -15,7 +18,8 @@ import type { Transport } from './http.ts'
 
 type Active={provider:'chatgpt',grant:Grant,model:string}|(ProviderKey & {model:string})
 type Work='prepare'|'translate'|'reply'
-const timeout=75_000
+// The reader is told that it took two minutes.
+const timeout=120_000
 const refreshWindow=90_000
 // Do not silently send an old key to a new destination or upgrade a metered
 // API connection. An existing ChatGPT grant can rediscover Astra in its own catalog.
@@ -201,6 +205,10 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       const earlier=earlierContext((raw as MailExcerpt).earlier,input.sentAt,saved.since)
       if(earlier)input.earlier=earlier
       if((raw as MailExcerpt).subscription===true)input.subscription=true
+      const {topics,as,tone}=raw as MailExcerpt
+      if(Array.isArray(topics)&&!input.subscription)input.topics=topics.slice(0,topicLimit).map(topicName).filter(Boolean)
+      if(as&&modelKinds.includes(as))input.as=as
+      if(tone&&tones.includes(tone))input.tone=tone
     }
     if(saved.since&&(typeof arrived!=='number'||!Number.isFinite(arrived)||arrived<saved.since))return {error:'disabled'}
     return run('prepare',(network,signal,credential)=>generate(network,signal,credential,{...input,lang:validLanguage((raw as MailExcerpt).lang)}))
@@ -208,7 +216,7 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
   async function translate(raw:unknown):Promise<TranslationResult>{
     const input=translationInput(raw)
     if('error' in input)return input
-    const draft=input.purpose==='reply'
+    const draft=input.purpose==='reply'||input.purpose==='rewrite'
     if(checked||operation&&!inference)return {error:'busy'}
     if(draft){
       if(reply||inference?.kind==='reply'||operation&&!readyForReply())return {error:'busy'}
@@ -278,6 +286,8 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
       signal.throwIfAborted()
       return result
     }catch(err){
+      // One email that takes too long must not hold up the others.
+      if(kind==='prepare'&&!controller.signal.aborted&&signal.aborted)return {error:'slow'}
       const reason=failure(err,controller.signal)
       if(reason==='limit'||reason==='login'||reason==='unavailable'){
         try{await pause(reason)}catch{return {error:'disabled'}}
@@ -297,5 +307,10 @@ export async function createAssistant(storage:Persistence,open:(url:string)=>Pro
     }
     return status()
   }
-  return {status,checkKey,clearKey,connect,disconnect,cancel,cancelCurrent,prepare,translate,cancelTranslation,cancelReplyTranslation,resume}
+  /** The reader agreed that mail from before the connection may be read as well. */
+  async function allowEarlier():Promise<AccountState>{
+    if(saved.active&&saved.since)try{await commit({...saved,since:undefined})}catch{return {error:'storage'}}
+    return status()
+  }
+  return {allowEarlier,status,checkKey,clearKey,connect,disconnect,cancel,cancelCurrent,prepare,translate,cancelTranslation,cancelReplyTranslation,resume}
 }

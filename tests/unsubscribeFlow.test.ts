@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MailAccount } from '../src/mailAccounts.ts'
-import { getPhase, resultText, tasksFor, type Inbox, type Letter } from '../src/model.ts'
+import type { Inbox, Letter } from '../src/model.ts'
 import { parseFile, parseRaw } from '../src/parse.ts'
 import { recordUnsubscribe, submitUnsubscribes, subscriptionGroups, unsubscribeRequest } from '../src/unsubscribe.ts'
 
@@ -101,10 +101,8 @@ test('Batch receipts are independent, leave unchecked mail untouched and only al
   assert.deepEqual(inbox.letters.map(l=>l.unsubscribeStatus),['submitted','submitted','manual','unknown','failed','submitted',undefined])
   assert.equal(inbox.letters[6],letters[6])
   assert.ok(inbox.letters.every(l=>l.folder==='inbox'))
-  const done=tasksFor(inbox.letters,Date.now(),'done','smart')
-  assert.equal(done.length,1)
-  assert.equal(resultText(done[0],false),'2 unsubscribe requests submitted')
-  assert.deepEqual(inbox.letters.filter(l=>getPhase(l,Date.now())==='pending').map(l=>l.remote!.uid),[3,4,5,7])
+  assert.deepEqual(inbox.letters.filter(l=>l.result==='Unsubscribe requested').map(l=>l.remote!.uid),[1,2,6])
+  assert.deepEqual(inbox.letters.filter(l=>!l.result||l.result==='Confirmation needed').map(l=>l.remote!.uid),[3,4,5,7])
   const reopened=inbox.letters.map(l=>({...l,result:undefined,finished:undefined}))
   assert.deepEqual(reopened.filter(l=>unsubscribeRequest(l,accounts)).map(l=>l.remote!.uid),[5,7])
 })

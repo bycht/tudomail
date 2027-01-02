@@ -20,7 +20,7 @@ export function assetPath(raw:string) {
   if (url.protocol!=='breeze:' || url.host!=='app' || url.username || url.password || url.search || url.hash) return
   const path=url.pathname.slice(1) || 'index.html'
   if (/^(?:index\.html|manifest\.webmanifest|mark\.png|touch\.png|notices\.txt)$/.test(path) ||
-    /^assets\/[a-zA-Z0-9_.-]+\.(?:css|js|png|woff2|webp|svg)$/.test(path)) return path
+    /^assets\/[a-zA-Z0-9_.-]+\.(?:css|js|png|ttf|webp|svg)$/.test(path)) return path
 }
 
 export function externalUrl(input:unknown) {

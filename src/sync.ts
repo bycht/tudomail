@@ -1,7 +1,9 @@
 import {create} from 'zustand'
-import {toast} from 'sonner'
+import {toast} from './toast.ts'
 import {tr,type Message} from './i18n.ts'
-import {pref,useData,useView} from './store.ts'
+import {canSave,pref,useData,useStorage} from './store.ts'
+import {readKept,remark} from './safe.ts'
+import {useView} from './view.ts'
 import {assignLabels} from './identities.ts'
 import {mergePage,withoutAccount,type AccountChange,type AliasSetup,type MailAccount,type MailEvent,type MailProblem,type MailSetup} from './mailAccounts.ts'
 
@@ -17,12 +19,14 @@ const problems:Record<MailProblem,Message>={
   cancelled:'Cancel',busy:'Please try again in a moment.',account:'Select an active sending account.',
   recipient:'Check the recipient’s email address.',rejected:'The server declined this message. Your draft is saved.',
   uncertain:'Delivery is uncertain. Check Sent with your provider before retrying.',
-  file:'Couldn’t access the attachment.',unavailable:'Return to Tudo Mail and try again.',
+  file:'Couldn’t access the attachment.',gone:'The email is no longer in the mailbox.',throttled:'The mailbox asks to be checked less often. Try again in a while.',unavailable:'Return to Tako Mail and try again.',
 }
 export const mailProblem=(error:MailProblem)=>tr(problems[error])
-type Status={busy?:boolean, error?:MailProblem, at?:number, checkedAt?:number}
-type MailState={accounts:MailAccount[],status:Record<string,Status>,error?:MailProblem,changing?:boolean,sending?:string,undoSend?:()=>void}
-export const useMail=create<MailState>(()=>({accounts:[],status:{}}))
+/** until: when a provider that is asked too often is asked again. full: it has no room for new mail. */
+type Status={busy?:boolean, error?:MailProblem, at?:number, checkedAt?:number, until?:number, full?:boolean}
+/** outbox lists drafts that are on their way, newest last. undoSend takes back the newest one. */
+type MailState={accounts:MailAccount[],status:Record<string,Status>,error?:MailProblem,changing?:boolean,outbox:string[],undoSend?:()=>void}
+export const useMail=create<MailState>(()=>({accounts:[],status:{},outbox:[]}))
 const {setState:update,getState:state}=useMail
 function setAccounts(accounts:MailAccount[]){
   const current=useData.getState().labels
@@ -31,6 +35,7 @@ function setAccounts(accounts:MailAccount[]){
   update({accounts})
 }
 const setStatus=(id:string,patch:Status)=>update(s=>({status:{...s.status,[id]:{...s.status[id],...patch}}}))
+const pauseFor=15*60_000
 const failures=new Map<string,number>()
 const nextAttempt=new Map<string,number>()
 const wakeTimers=new Map<string,number>()
@@ -62,11 +67,11 @@ function resetStatus(id:string){
 
 async function receive(id:string,older=false,automatic=false){
   const client=window.breeze?.mail
-  if(!client||!useView.getState().saved||!available(id)||state().status[id]?.busy)return
+  if(!client||!canSave()||!available(id)||state().status[id]?.busy)return
   if(automatic&&(nextAttempt.get(id)||0)>Date.now())return
   setStatus(id,{busy:true})
   let error:MailProblem|undefined
-  let live=false
+  let live=false,full:boolean|undefined
   let checkedAt:number|undefined
   try{
     // Persist a page and its high-water mark together. Each account advances independently.
@@ -75,9 +80,10 @@ async function receive(id:string,older=false,automatic=false){
       if(older&&!cursor?.before)break
       const started=Date.now()
       const result=await client.sync(id,cursor,older)
-      if(!available(id)||!useView.getState().saved)return
+      if(!available(id)||!canSave())return
       if(result.error){error=result.error;break}
       live=!!result.data.live
+      full=result.data.full??full
       const {local}=useData.getState()
       if(local.cursors?.[id]!==cursor)return
       const next=mergePage(local,id,result.data,Date.now(),older)
@@ -96,11 +102,11 @@ async function receive(id:string,older=false,automatic=false){
       if(error&&error!=='cancelled'&&error!=='busy'){
         const n=(failures.get(id)||0)+1
         failures.set(id,n)
-        nextAttempt.set(id,Date.now()+(error==='login'?Infinity:Math.min(15,2**(n-1))*60_000))
-        setStatus(id,{busy:false,error})
+        nextAttempt.set(id,Date.now()+(error==='login'?Infinity:error==='throttled'?pauseFor:Math.min(15,2**(n-1))*60_000))
+        setStatus(id,{busy:false,error,until:error==='throttled'?nextAttempt.get(id):undefined})
       }else if(!error){
         failures.delete(id);nextAttempt.set(id,Date.now()+(live?4*60_000:45_000))
-        setStatus(id,{busy:false,error:undefined,at:Date.now(),...(older?{}:{checkedAt})})
+        setStatus(id,{busy:false,error:undefined,until:undefined,at:Date.now(),...(older?{}:{checkedAt}),...(full===undefined?{}:{full})})
       }else setStatus(id,{busy:false})
       if(error==='busy')mailChanged({id,type:'closed'})
       else if(!error&&dirty.has(id))mailChanged({id,type:'new'})
@@ -114,6 +120,23 @@ export async function refreshMail(older=false,automatic=false,accountId?:string)
     for(let account=accounts.shift();account;account=accounts.shift())await receive(account.id,older,automatic)
   }
   await Promise.all([worker(),worker(),worker()])
+}
+/** After a damaged file: fetch page by page until as much is here as before, with the reader's marks on it. */
+export async function receiveAll(total:number){
+  const marks=readKept()?.marks||{}
+  const stop=useData.subscribe((next,prev)=>{
+    if(next.local.letters===prev.local.letters)return
+    const letters=remark(next.local.letters,marks)
+    if(letters!==next.local.letters)pref({local:{...next.local,letters}})
+  })
+  const count=()=>useData.getState().local.letters.length
+  await refreshMail()
+  for(let last=-1;count()<total&&count()!==last&&state().accounts.length;){
+    last=count()
+    await refreshMail(true)
+  }
+  stop()
+  if(useStorage.getState().again!==undefined)useStorage.setState({again:undefined})
 }
 export async function startMail(){
   const client=window.breeze?.mail
@@ -133,7 +156,7 @@ export async function startMail(){
 
 export async function saveAccount(input:MailSetup):Promise<MailProblem|undefined>{
   const client=window.breeze?.mail
-  if(!client||!useView.getState().saved)return 'storage'
+  if(!client||!canSave())return 'storage'
   if(state().changing)return 'busy'
   update({changing:true})
   try{
@@ -148,7 +171,7 @@ export async function saveAccount(input:MailSetup):Promise<MailProblem|undefined
 }
 export async function saveAlias(input:AliasSetup):Promise<MailProblem|undefined>{
   const client=window.breeze?.mail
-  if(!client||!useView.getState().saved)return 'storage'
+  if(!client||!canSave())return 'storage'
   if(state().changing)return 'busy'
   update({changing:true})
   try{

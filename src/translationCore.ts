@@ -1,4 +1,4 @@
-import {language} from './i18n.ts'
+import {language,tr} from './i18n.ts'
 import type {Letter} from './model.ts'
 import {translationLiteral,translationSensitive} from './translationApi.ts'
 import {bodyDictionary} from './bodyTranslation.ts'
@@ -17,6 +17,20 @@ export function languageLabel(code:string){
   if(code==='zh-CN')return {'zh-CN':'简体中文',en:'Simplified Chinese',ja:'簡体字中国語'}[lang]
   if(code==='zh-TW')return {'zh-CN':'繁体中文',en:'Traditional Chinese',ja:'繁体字中国語'}[lang]
   try{return new Intl.DisplayNames([lang],{type:'language'}).of(code)||code}catch{return code}
+}
+/** The name of a language as something written: 英文 rather than 英语. */
+export function writtenLabel(code?:string){
+  const lang=language()
+  if(!code)return tr('another language')
+  if(lang==='en'||code.startsWith('zh')&&lang==='ja')return code==='zh-CN'?lang==='en'?'Chinese':'中国語':languageLabel(code)
+  return code==='zh-CN'?'中文':lang==='zh-CN'?languageLabel(code).replace(/语$/,'文'):languageLabel(code)
+}
+// A rough look at the script, enough to tell whether something is written in another language.
+export function foreignTo(text:string,target?:string):string|undefined{
+  const n=(re:RegExp)=>text.match(re)?.length||0
+  const kana=n(/[\u3040-\u30ff]/g),han=n(/\p{Script=Han}/gu),hangul=n(/\p{Script=Hangul}/gu),latin=n(/\p{Script=Latin}/gu)
+  const own=kana>4&&kana*8>han?'ja':hangul>4&&hangul>latin/4?'ko':han>4&&han*6>latin?'zh-CN':latin>12?'en':undefined
+  return own&&own!==target?.replace('zh-TW','zh-CN')?own:undefined
 }
 export function normalizeLanguage(code?:string){
   if(!code||!/^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(code)||/^(und|mul|zxx|raw|auto)$/i.test(code))return

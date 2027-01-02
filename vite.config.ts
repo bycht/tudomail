@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import pack from './package.json' with {type:'json'}
 
 export default defineConfig({
   base: './',
+  define: {__VERSION__:JSON.stringify(pack.version)},
   plugins: [react()],
   worker: {format:'iife',rolldownOptions:{output:{codeSplitting:false}}},
   build: {

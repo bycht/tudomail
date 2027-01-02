@@ -5,7 +5,7 @@ import pkg from '../package.json' with {type:'json'}
 export type ResolveProxy=(url:string)=>Promise<string>
 
 export function imapClientInfo(){
-  return {name:pkg.productName,version:pkg.version,vendor:'Tudo'}
+  return {name:pkg.productName,version:pkg.version,vendor:'Tako'}
 }
 
 const unreachable=new Set([

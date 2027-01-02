@@ -1,6 +1,8 @@
 import {hasSensitiveContent} from './localCodes.ts'
 
-export type TranslationRequest={texts:string[],target:string,purpose?:'read'|'reply'|'detect',context?:string}
+export type RewriteStyle='short'|'kind'
+/** rewrite: the writer’s own draft, in its own language. target is not used for it. */
+export type TranslationRequest={texts:string[],target:string,purpose?:'read'|'reply'|'detect'|'rewrite',context?:string,style?:RewriteStyle}
 export type TranslationResult={texts:string[],source:string,error?:never}|{error:string,texts?:never,source?:never}
 // Both chunking and the desktop redactor must agree where a protected span ends.
 export const translationLiteral=/\{choice\}|(?:https?:\/\/|www\.|mailto:)[^\s<>"「」，。！？、]+(?<![.,!?;:])|[\w.%+-]{1,128}@[\w.-]*\w|\p{Nd}+(?:[.,:/-]\p{Nd}+)*|[\r\n\t]+/giu

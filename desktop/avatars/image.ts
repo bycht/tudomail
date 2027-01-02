@@ -1,5 +1,5 @@
 // Adapted from stablyai/orca@74da4904af1e04cdeaad44a70a9176225fd363ba
-// src/main/avatar-generation/avatar-image-file-read.ts and avatar-image-agent-run.ts. Copyright (c) 2026 Lovecast Inc. MIT, see ../../src/orca/LICENSE.txt.
+// src/main/avatar-generation/avatar-image-file-read.ts and avatar-image-agent-run.ts. Copyright (c) 2026 Lovecast Inc. MIT, see LICENSE.txt.
 import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath, rm, type FileHandle } from 'node:fs/promises'
 import { extname, isAbsolute, join, relative, sep } from 'node:path'

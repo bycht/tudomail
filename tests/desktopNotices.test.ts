@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test,{type TestContext} from 'node:test'
 import {startNotices} from '../src/desktopNotices.ts'
-import {useData,useView} from '../src/store.ts'
+import {useData} from '../src/store.ts'
+import {useView} from '../src/view.ts'
 import {useMail} from '../src/sync.ts'
 import {mergePage,recordDelivery,type MailAccount,type MailPage} from '../src/mailAccounts.ts'
 import {makeDraft,type Inbox,type Letter} from '../src/model.ts'
@@ -58,7 +59,8 @@ test('inbox reminders notify once, survive a restart and withdraw when cancelled
   const {shown,closed}=harness(t,{...empty,letters:[held]})
   useView.setState({now:now+5})
   useView.setState({now:now+6})
-  assert.deepEqual(shown,[{id:held.id,kind:'reminder',label:'Work'}])
+  assert.deepEqual(shown.map(n=>[n.id,n.kind,n.title,n.label]),[[held.id,'reminder',held.subject,undefined]])
+  assert.match(shown[0].body!,/^Design/)
   const local=useData.getState().local
   assert.equal(local.letters[0].watch?.notified,true)
   useData.setState({local:JSON.parse(JSON.stringify(local))})
@@ -77,7 +79,8 @@ test('due notifications wait for a current successful sync, persist once, and wi
   assert.equal(shown.length,0)
   useMail.setState({accounts:[account],status:{a:fresh}})
   useView.setState({now:now+1})
-  assert.deepEqual(shown,[{id:sent.id,kind:'follow',label:'Work'}])
+  assert.deepEqual(shown.map(n=>[n.id,n.kind]),[[sent.id,'follow']])
+  assert.match(shown[0].title!,/has not answered yet$/)
   const local=useData.getState().local
   assert.equal(local.letters[0].followUp?.notified,true)
   useData.setState({local:mergePage(local,'a',page(incoming),now)})
@@ -117,11 +120,32 @@ test('a real notification in a demo view updates only the matching connected mes
   const demo=useData.getState().demo
   const local=mergePage(empty,'a',page({...incoming,kind:'otp',code:'004821'}),now)
   useData.setState({box:'demo',local})
-  assert.deepEqual(shown,[{id:'in',kind:'code',label:'Work'}])
+  assert.deepEqual(shown.map(n=>[n.id,n.kind]),[['in','code']])
+  assert.ok(!JSON.stringify(shown).includes('004821'),'the digits are never in the notification')
   emit({type:'copied',id:'unrelated'})
   assert.equal(useData.getState().local,local)
   emit({type:'copied',id:'in'})
   assert.equal(useData.getState().local.letters[0].result,'Copied')
   assert.equal(useData.getState().demo,demo)
   assert.equal(useData.getState().box,'demo')
+})
+
+test('mail that was put off and cards with a deadline ring once, a muted mailbox stays silent',t=>{
+  const card=(due:string)=>({action:'complete' as const,title:'Send the proof',detail:'',draft:'',blocks:[],spec:{kind:'note' as const,due,mode:'by' as const}})
+  const held:Letter={...incoming,kind:'action',plan:card('2099-01-01'),later:now-1,putOff:now-90000}
+  const {shown}=harness(t,{...empty,letters:[held]})
+  useView.setState({now:now+5})
+  useView.setState({now:now+6})
+  assert.deepEqual(shown.map(n=>[n.id,n.kind]),[[held.id,'task']])
+  assert.ok(useData.getState().local.letters[0].rang)
+  useMail.setState({accounts:[{...account,paused:true}]})
+  useData.setState({local:{...empty,letters:[{...held,id:'other'}]}})
+  useView.setState({now:now+7})
+  assert.equal(shown.length,1)
+})
+test('the mailbox is named only when there is more than one',t=>{
+  const {shown}=harness(t,empty)
+  useMail.setState({accounts:[account,{...setupFor(userB),id:'b',paused:false}]})
+  useData.setState({local:mergePage(empty,'a',page({...incoming,kind:'otp',code:'004821'}),now)})
+  assert.equal(shown[0].label,'Work')
 })

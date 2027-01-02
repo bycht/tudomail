@@ -9,7 +9,9 @@ import {createMailbox,type MailTransport} from '../desktop/mail/service.ts'
 import {newAccount,cursorOf,epoch,validateDelivery,MailFailure,type StoredAccount} from '../desktop/mail/settings.ts'
 import {imapOptions,smtpOptions} from '../desktop/mail/transport.ts'
 import {mergePage,recordDelivery,withoutAccount,senderFor,detectService,type MailSetup,type MailPage} from '../src/mailAccounts.ts'
-import {folderItems,makeDraft,matchMail,tasksFor,type Inbox,type Letter} from '../src/model.ts'
+import {makeDraft,matchMail,type Inbox,type Letter} from '../src/model.ts'
+import {snoozed} from '../src/lists.ts'
+import {onToday} from './helpers.ts'
 
 const sample:MailSetup={email:'kai@studio.example',name:'Kai',imapHost:'imap.studio.example',imapPort:993,
   smtpHost:'smtp.studio.example',smtpPort:465,login:'',smtpLogin:'',password:'fixture-only'}
@@ -116,9 +118,9 @@ test('Unified inbox keeps identical deliveries separate by account, respects sno
   one.letters[0].later=800
   const joined=mergePage(one,'b',page('b',3,200),520)
   assert.equal(joined.letters.length,2)
-  assert.deepEqual(folderItems(joined.letters,'all').map(l=>l.accountId),['b','a'])
-  assert.equal(tasksFor(joined.letters,600,'later','smart').length,1)
-  assert.equal(tasksFor(joined.letters,600,'pending','smart').length,1)
+  assert.deepEqual(joined.letters.map(l=>l.accountId).sort(),['a','b'])
+  assert.deepEqual(joined.letters.filter(l=>snoozed(l,600)).map(l=>l.accountId),['a'])
+  assert.deepEqual(onToday(joined.letters,600),[joined.letters.find(l=>l.accountId==='b')!.id])
   assert.equal(joined.letters.filter(l=>matchMail(l,'meeting')).length,2)
   assert.equal(mergePage(joined,'a',page('a',3,100),700),joined)
   const [original]=one.letters

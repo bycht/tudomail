@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { analyze, parseRaw } from '../src/parse.ts'
-import { checkCard, excerpt, replyChoices } from '../src/prepared.ts'
+import { checkCard, excerpt } from '../src/prepared.ts'
 import { createPreparationQueue } from '../src/prepareQueue.ts'
-import { briefings, cardCopy, latestText, summaryOf } from '../src/brief.ts'
-import { brandOf, chatTarget, contactKey, conversations, importDirection, mergeContacts, parties, splitContact } from '../src/contacts.ts'
+import { latestText, summaryOf } from '../src/brief.ts'
+import { ownGist } from '../src/gist.ts'
+import { issues, subscriptions } from '../src/lists.ts'
+import { cardSpec } from '../src/cards/older.ts'
+import { tasksOn } from '../src/board.ts'
+import { keyOf } from './helpers.ts'
+import { answerRoute, brandOf, conversations, importDirection, mergeMany, parties, splitContact } from '../src/contacts.ts'
 import { subscriptionGroups } from '../src/unsubscribe.ts'
 import { demoInbox } from '../src/seed.ts'
-import { makeDraft, pendingActions, sourceKey, type Inbox, type Letter } from '../src/model.ts'
+import { makeDraft, sourceKey, type Inbox, type Letter } from '../src/model.ts'
 import { mergePage, mergeSentPage, recordDelivery, senderFor, withoutAccount } from '../src/mailAccounts.ts'
 import { createMailbox } from '../desktop/mail/service.ts'
 import { mailTransport } from '../desktop/mail/transport.ts'
@@ -38,8 +43,7 @@ test('Merely mentioning alternatives never creates buttons. An explicit model de
   const original=mail('a@b.com','Would you like PDF or Word?')
   const result=checkCard({action:'reply',title:'Format',choices:['PDF 版本','Word 版本']},original)
   assert.ok('card' in result&&result.card)
-  assert.deepEqual(replyChoices({...original,plan:result.card})?.map(v=>v.value),['PDF 版本','Word 版本'])
-  assert.equal(replyChoices({...original,plan:{...result.card,action:'review'}}),undefined)
+  assert.deepEqual(cardSpec({...original,kind:'action',plan:result.card})?.answers?.map(a=>a.label),['PDF 版本','Word 版本'])
 })
 
 test('A task-free message can retain a paraphrased synopsis, independently of action fields',()=>{
@@ -68,9 +72,13 @@ test('Local key points skip greetings, signatures, footer links and obsolete quo
   }
 })
 
-test('Local action copy separates the decision, the reason and the deadline without repeating source paragraphs',()=>{
+test('A line in the list says what matters even without an assistant, and never repeats the subject or a long address',()=>{
   const l=mail('events@example.org','小王你好，想跟你同步一下，我们把产品评审的时间从周三上午改到了周四下午 2 点。由于项目排期紧张，麻烦你明天下午五点前确认是否参加，谢谢！')
-  assert.deepEqual(cardCopy(l),{title:'请明天下午五点前确认是否参加。',detail:'产品评审从周三上午改到周四下午 2 点。',summary:undefined})
+  assert.match(ownGist(l),/从周三上午改到周四下午 2 点/)
+  assert.equal(ownGist({...l,summary:'Written by the assistant'}),'')
+  assert.equal(ownGist(mail('a@b.example','Update')),'')
+  const long='https://shop.example/track/'+'a1b2c3'.repeat(40)
+  assert.doesNotMatch(ownGist(mail('ship@shop.example','Your parcel left Osaka on Friday '+long)),/a1b2c3a1b2c3/)
   const wait=mail('finance@example.org','您好，您的申请尚未通过审核。我们会在 3 个工作日内通知您审核结果，无需重复申请。')
   assert.equal(summaryOf(wait),'申请尚未通过审核。3 个工作日内通知审核结果，无需重复申请。')
 })
@@ -99,34 +107,32 @@ test('One request saves the summary even for a digest. Sent copies stay out of t
   assert.equal(calls,3)
   assert.equal(box.letters[0].reviewed,'none')
   assert.equal(summaryOf(box.letters[0]),'Deployment delayed until Monday.')
-  assert.equal(cardCopy(box.letters[1]).summary,'Trip moved to Friday.')
+  assert.equal(box.letters[1].summary,'Trip moved to Friday.')
   assert.equal(box.letters[2].kind,'newsletter')
   assert.equal(summaryOf(box.letters[2]),'Tuesday event.')
   assert.equal(box.letters[2].reviewed,'none')
   assert.equal(box.letters[3],sent)
 })
 
-test('Digest groups issues by list and receiving mailbox, outside the default action count',()=>{
+test('Subscriptions are kept apart by list and receiving mailbox, and stay off Today',()=>{
   const newsletter=mail('news@anthropic.com','Newsletter\nNew workspace roles are available.')
   const items=[newsletter,{...newsletter,id:'2',time:5,text:'Faster search is now available.'},
     {...newsletter,id:'3',listId:'other'},{...newsletter,id:'4',accountId:'other'},
     {...newsletter,id:'5',folder:'trash' as const}]
-  const groups=briefings(items)
+  const box={letters:items,drafts:[]},groups=subscriptions(box)
   assert.equal(groups.length,3)
-  assert.deepEqual(groups[0].messages.map(l=>l.id),['2',newsletter.id])
-  assert.equal(groups[0].highlights.length,2)
-  assert.deepEqual(pendingActions(items,10,'smart'),[])
-  const manual={...newsletter,id:'6',result:'Confirmation needed' as const}
-  assert.deepEqual(pendingActions([...items,manual],10,'smart').map(t=>t.sources),[[manual]])
+  assert.deepEqual(groups[0].letters.map(l=>l.id),['2',newsletter.id])
+  assert.deepEqual(issues(box).map(l=>l.id).sort(),['2','3','4'])
+  assert.deepEqual(tasksOn(items,10),[])
 })
 
 test('Known mail domains group organizations, unrelated names, public mailboxes and hosted newsletters stay separate',()=>{
   for(const address of ['billing@anthropic.com','help@claude.ai','hello@email.claude.com','a@News.Anthropic.Com'])assert.equal(brandOf(address)?.stamp,'claude')
-  assert.equal(contactKey('news@mail.openai.com'),contactKey('support@chatgpt.com'))
+  assert.equal(keyOf('news@mail.openai.com'),keyOf('support@chatgpt.com'))
   assert.equal(brandOf('news@email.openai.com')?.stamp,'openai')
   for(const deceptive of ['help@notopenai.com','a@openai.com.thief.example','b@claude.ai.bad.com','Claude','a@bad..openai.com','a@anthropic.com@evil.com'])assert.equal(brandOf(deceptive),undefined)
   for(const host of ['gmail.com','outlook.com','icloud.com','substack.com','medium.com','studio.example']){
-    assert.notEqual(contactKey('a@'+host),contactKey('b@'+host))
+    assert.notEqual(keyOf('a@'+host),keyOf('b@'+host))
   }
   const original=mail('first@studio.example','Please confirm.')
   const second=mail('other@studio.example','Thanks!')
@@ -134,7 +140,7 @@ test('Known mail domains group organizations, unrelated names, public mailboxes 
   const empty=[{...second,id:'unknown',address:''},{...second,id:'trash',folder:'trash' as const}]
   const groups=conversations([original,second,...empty])
   assert.equal(groups.length,2)
-  const merged=mergeContacts(undefined,groups[0],groups[1])
+  const merged=mergeMany(undefined,groups[0],[groups[1]])
   const together=conversations([original,second],merged)
   assert.equal(together.length,1)
   for(const address of [original.address,second.address]){
@@ -169,7 +175,7 @@ test('Explicit import identity and sent aliases preserve the right side and the 
   assert.equal(sent.kind,'read')
   assert.deepEqual(parties(sent),['dev@anthropic.com','support@claude.ai'])
   assert.equal(conversations([sent]).length,1)
-  assert.equal(chatTarget(sent,conversations([sent])[0]),undefined)
+  assert.equal(answerRoute(sent,conversations([sent])[0]).to,'dev@anthropic.com')
   assert.equal(sent.bcc,undefined)
   const account={...setupFor(userA),id:'a',paused:false,aliases:[{id:'alias',name:'',email:'alias@home.example'}]}
   assert.equal(senderFor(makeDraft(sent),sent,[account])?.id,'alias')
@@ -181,23 +187,20 @@ test('Explicit import identity and sent aliases preserve the right side and the 
   assert.equal(senderFor(draft,remote,[{...account,id:'elsewhere'}]),undefined)
 })
 
-test('Chat order is chronological across subjects and archive. Multi-recipient mail never becomes an implicit group send',()=>{
-  const demo=demoInbox()
-  const claude=conversations(demo.letters).find(g=>g.name==='Claude')!
-  assert.equal(claude.addresses.length,3)
-  assert.equal(claude.letters.length,6)
-  assert.deepEqual(claude.letters.map(l=>l.time),claude.letters.map(l=>l.time).sort((a,b)=>a-b))
-  const last=claude.letters.at(-1)!
-  assert.equal(chatTarget(last,claude),'support@claude.example')
-  assert.equal(chatTarget({...last,replyTo:'updates@anthropic.example'},claude),undefined)
-  assert.equal(chatTarget(last,claude,{...makeDraft(last),to:'elsewhere@example.com'}),undefined)
+test('A conversation runs in order across subjects and folders. Mail to several people never becomes a group answer',()=>{
+  const shop=conversations(demoInbox().letters,demoInbox().contacts).find(g=>g.addresses.includes('print@qinglan.example'))!
+  assert.ok(shop.addresses.length>1&&shop.letters.length>2)
+  assert.deepEqual(shop.letters.map(l=>l.time),shop.letters.map(l=>l.time).sort((a,b)=>a-b))
+  const last=shop.letters.findLast(l=>l.folder!=='sent')!
+  assert.deepEqual(answerRoute(last,shop),{to:undefined,elsewhere:undefined,deaf:false})
+  assert.equal(answerRoute({...last,replyTo:'updates@elsewhere.example'},shop).elsewhere,'updates@elsewhere.example')
   const groupMail={...last,folder:'sent' as const,to:'a@claude.ai, b@anthropic.com',cc:'a@elsewhere.com',bcc:'secret@friend.com'}
   const grouped=conversations([groupMail])
   assert.equal(grouped.length,2)
   assert.equal(grouped[0].letters.length,1)
   assert.ok(!parties(groupMail).includes('secret@friend.com'))
-  assert.equal(chatTarget(groupMail,grouped[0]),undefined)
-  assert.equal(chatTarget({...last,address:'noreply@anthropic.example'},claude),undefined)
+  for(const g of grouped)assert.ok(g.addresses.includes(answerRoute(groupMail,g).to!))
+  assert.equal(answerRoute({...last,address:'noreply@qinglan.example'},shop).deaf,true)
 })
 
 test('Read-only IMAP Sent discovery, separate cursors, duplicate UIDs, attachment routing and no phantom inbox notices', {timeout:15000},async t=>{

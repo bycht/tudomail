@@ -10,7 +10,7 @@ import type {ViewRequest} from '../src/live/program.ts'
 import {assetPath,assetPolicy,policy} from '../desktop/policy.ts'
 
 const engine=await createEngine()
-const sample=(name:string)=>readFileSync(new URL('../src/live/examples/'+name+'.view',import.meta.url),'utf8')
+const sample=(name:string)=>readFileSync(new URL('./views/'+name+'.view',import.meta.url),'utf8')
 const run=async(request:ViewRequest)=>renderProgram(engine,request)
 const take=(name:string,state:object={})=>{
   const frame=readFrame(renderProgram(engine,{source:sample(name),state:JSON.stringify(state)}))

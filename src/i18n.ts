@@ -1,13 +1,4 @@
-import { workspace } from './locale/workspace.ts'
-import { mail } from './locale/mail.ts'
-import { actions } from './locale/actions.ts'
-import { assistant } from './locale/assistant.ts'
-import { client } from './locale/client.ts'
-import { imports } from './locale/imports.ts'
-import { mailTools } from './locale/mailTools.ts'
-import { translation } from './locale/translation.ts'
-import { readTranslation } from './locale/readTranslation.ts'
-import { replyTranslation } from './locale/replyTranslation.ts'
+import {messages} from './locale/messages.ts'
 
 export const languages = [
   {id:'en',name:'English'},
@@ -15,11 +6,11 @@ export const languages = [
   {id:'ja',name:'日本語'},
 ] as const
 export type Language = typeof languages[number]['id']
+export const languageNames=Object.fromEntries(languages.map(l=>[l.id,l.name])) as Record<Language,string>
 export function validLanguage(value:unknown):Language {
   return languages.find(l=>l.id===value)?.id ?? 'en'
 }
 
-const messages = {...workspace,...mail,...actions,...assistant,...imports,...client,...mailTools,...translation,...readTranslation,...replyTranslation}
 export type Message = keyof typeof messages
 type Value = string|number
 let current:Language='en'
@@ -40,12 +31,6 @@ export function tr(key:Message,...args:Value[]){return translate(current,key,...
 export function known(text:string){
   return Object.hasOwn(messages,text)?tr(text as Message):text
 }
-type Unit='message'|'action'|'draft'|'result'|'subscription'|'duplicate'|'list'|'email'|'unsubscribe request'|'update'
-export function qty(n:number,unit:Unit) {
-  if(current==='en'&&n===1)return '1 '+unit
-  return tr(`{0} ${unit}s`,n)
-}
-
 const formatters=new Map<string,Intl.DateTimeFormat>()
 export function formatTime(time:number,options:Intl.DateTimeFormatOptions,lang=language()){
   const key=lang+JSON.stringify(options)

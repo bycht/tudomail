@@ -1,0 +1,78 @@
+
+/* ---------- 输入 ---------- */
+.tk-field { display: flex; align-items: center; gap: 6px; min-width: 0; height: var(--tk-control); padding: 0 10px; border-radius: var(--tk-r-10); background: var(--tk-raise); box-shadow: var(--tk-s-out); color: var(--tk-dim); cursor: text; transition: box-shadow var(--tk-fast); }
+.tk-field > :is(input, textarea) { flex: 1; min-width: 0; color: var(--tk-ink); }
+.tk-field:hover { box-shadow: var(--tk-s-out), 0 0 0 1px var(--tk-line); }
+.tk-field:focus-within, .tk-field.is-focus { box-shadow: var(--tk-s-focus); }
+.tk-field:disabled, .tk-field:has(> :disabled), .tk-range:disabled { opacity: 0.5; cursor: default; } .tk-field:disabled:hover, .tk-field:has(> :disabled):hover { box-shadow: var(--tk-s-out); }
+.tk-field .tk-kbd { margin-right: -5px; }
+.tk-field.is-bad { box-shadow: 0 0 0 1px var(--tk-red), 0 0 0 4px var(--tk-red-tint); }
+.tk-field.is-many { flex-wrap: wrap; height: auto; min-height: 36px; padding: 5px 6px; }
+.tk-field.is-many > input { min-width: 60px; height: 26px; padding-left: 4px; }
+.tk-field.is-pick { cursor: pointer; } .tk-field.is-pick > span { flex: 1; color: var(--tk-ink); text-align: left; }
+.tk-field.is-l { height: var(--tk-control-l); padding: 0 14px; border-radius: var(--tk-r-12); font-size: 16px; }
+.tk-label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tk-label > span:first-child { font-weight: 500; }
+.tk-help { display: flex; align-items: center; gap: 4px; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-help.is-bad { color: var(--tk-red-ink); }
+.tk-person { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 4px 0 4px; border-radius: var(--tk-r-full); background: var(--tk-chip); color: var(--tk-ink); font-size: 12px; line-height: 18px; white-space: nowrap; flex-shrink: 0; }
+.tk-person > .tk-av { background: var(--tk-raise); }
+.tk-person > button { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 99px; color: var(--tk-dim); }
+.tk-person > button:hover { background: var(--tk-chip); color: var(--tk-ink); }
+.tk-person.is-bad { background: var(--tk-red-tint); color: var(--tk-red-ink); }
+
+/* ---------- 浮在上面的：菜单、说明、提示条、对话框 ---------- */
+.tk-pop { padding: 6px; border-radius: var(--tk-r-16); background: var(--tk-card); box-shadow: var(--tk-s-pop); color: var(--tk-ink); }
+.tk-menu { display: flex; flex-direction: column; width: 232px; }
+.tk-mi { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: var(--tk-item); padding: 0 8px 0 10px; border-radius: var(--tk-r-10); color: var(--tk-ink); text-align: left; white-space: nowrap; transition: background-color var(--tk-fast); flex-shrink: 0; }
+.tk-mi > span:not(.tk-av) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk-mi > .tk-i { color: var(--tk-dim); }
+.tk-mi > :is(small, time) { color: var(--tk-dim); font-size: 12px; line-height: 18px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-mi:is(:hover, :focus-visible, .is-at) { background: var(--tk-chip); outline: none; }
+.tk-mi:is([aria-checked="true"], [aria-selected="true"], .is-on) { color: var(--tk-link); } .tk-mi:is([aria-selected="true"], .is-on) { background: var(--tk-tint); }
+.tk-mi:is([aria-checked="true"], [aria-selected="true"], .is-on) > .tk-i { color: inherit; }
+.tk-mi.is-bad, .tk-mi.is-bad > .tk-i { color: var(--tk-red-ink); }
+.tk-hr { display: block; height: 1px; margin: 5px 10px; border: 0; background: var(--tk-line); flex-shrink: 0; }
+.tk-menu > h3 { padding: 6px 10px 4px; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-tip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 11px; border-radius: var(--tk-r-10); background: var(--tk-tip); color: var(--tk-on-tip); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.tk-tip > kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-right: -5px; padding: 0 5px; border-radius: var(--tk-r-6); background: var(--tk-tip-key); font: inherit; }
+.tk-toast { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-radius: var(--tk-r-16); background: var(--tk-card); box-shadow: var(--tk-s-pop); white-space: nowrap; }
+.tk-toast:has(> .tk-btn) { padding-right: 10px; }
+.tk-toast > .tk-i { color: var(--tk-dim); }
+.tk-toast.is-bad > .tk-i { color: var(--tk-red-ink); }
+.tk-hold { width: 14px; height: 14px; transform: rotate(-90deg); }
+.tk-hold circle { fill: none; stroke: var(--tk-ring); stroke-width: 2; }
+.tk-hold circle + circle { stroke: var(--tk-link); stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 0; animation: tk-hold 5s linear forwards; }
+@keyframes tk-hold { to { stroke-dashoffset: 1; } }
+.tk-dialog { display: flex; flex-direction: column; gap: 6px; width: 400px; max-width: 100%; padding: 20px; border-radius: var(--tk-r-20); background: var(--tk-card); box-shadow: var(--tk-s-pop); }
+.tk-dialog > h2 { font-size: 16px; line-height: 20px; font-weight: 700; }
+.tk-dialog > p { color: var(--tk-dim); }
+.tk-dialog > footer, .tk-dialog > form > footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.tk-scrim { background: var(--tk-scrim); }
+
+/* ---------- 搜索 ---------- */
+.tk-find { display: flex; flex-direction: column; width: 640px; max-width: 100%; max-height: min(660px, 100%); border-radius: var(--tk-r-20); background: var(--tk-card); box-shadow: var(--tk-s-pop); overflow: hidden; }
+.tk-find-in { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 16px 0 20px; color: var(--tk-dim); cursor: text; flex-shrink: 0; }
+.tk-find-in > input { flex: 1; min-width: 0; color: var(--tk-ink); font-size: 16px; line-height: 23px; }
+.tk-find-list { display: flex; flex-direction: column; padding: 0 8px 10px; overflow: auto; }
+.tk-find-list > h3 { padding: 8px 12px 4px; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-hit { position: relative; display: grid; grid-template-columns: 36px minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px; border-radius: var(--tk-r-12); font-size: 16px; line-height: 23px; text-align: left; }
+.tk-hit > .tk-ico { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--tk-r-12); background: var(--tk-chip); color: var(--tk-dim); } .tk-hit > .tk-ico > .tk-i { width: 20px; height: 20px; stroke-width: 1.5; }
+.tk-hit > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tk-dim); font-size: 14px; line-height: 20px; }
+.tk-hit > time { color: var(--tk-dim); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-hit:is([aria-selected="true"], .is-at) { background: var(--tk-tint); color: var(--tk-link); }
+.tk-hit mark { padding: 1px 0; border-radius: 3px; background: var(--tk-pen); color: var(--tk-ink); }
+.tk-find > footer { display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 20px; border-top: 1px solid var(--tk-line); color: var(--tk-dim); font-size: 12px; line-height: 18px; flex-shrink: 0; }
+.tk-find > footer > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- 选日子和时间 ---------- */
+.tk-cal { display: flex; flex-direction: column; gap: 6px; width: 264px; padding: 12px; }
+.tk-cal > header { display: flex; align-items: center; gap: 2px; padding-left: 8px; font-weight: 500; }
+.tk-cal > header > span { flex: 1; }
+.tk-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.tk-cal-grid > small { height: 24px; color: var(--tk-dim); font-size: 12px; line-height: 24px; text-align: center; }
+.tk-cal-grid > button { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 34px; border-radius: var(--tk-r-10); font-weight: 500; }
+.tk-cal-grid > button:hover:not(:disabled) { background: var(--tk-chip); }
+.tk-cal-grid > button:disabled { color: var(--tk-off); }
+.tk-cal-grid > button.is-today { color: var(--tk-link); }
+.tk-cal-grid > button[aria-pressed="true"] { background: var(--tk-pri); color: var(--tk-on-pri); }

@@ -2,6 +2,8 @@ export function isAddress(address:string){
   return /^[\w.+%-]+@(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(address.trim())
 }
 
+/** Addresses that only send. */
+export const sendsOnly=(address:string)=>/^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon)(?:[+@._-]|$)/i.test(address)
 export type Recipients={to:string,cc?:string,bcc?:string}
 export const recipientLimit=50
 export function addressList(input:string|undefined){

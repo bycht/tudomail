@@ -1,8 +1,9 @@
-import type { Inbox, Letter } from './model.ts'
-import type { MailExcerpt, Preparation } from './prepared.ts'
-import { eligible, excerpt, viewGoal, earlierExcerpt, earlierLimit } from './prepared.ts'
+import { bareSubject, type Inbox, type Letter } from './model.ts'
+import type { MailExcerpt, Preparation, PreparedCard } from './prepared.ts'
+import { eligible, excerpt, viewGoal, earlierExcerpt, earlierLimit, topicName } from './prepared.ts'
 import { relatedLetters } from './updates.ts'
 import {canDesign} from './actionPolicy.ts'
+import type {CardKind} from './cards/spec.ts'
 
 type QueuePort={
   read():Inbox
@@ -11,13 +12,22 @@ type QueuePort={
   cancel():void
   progress(ids:ReadonlySet<string>):void
   editing?(id:string):boolean
+  /** What the reader said mail like this is about. */
+  kindOf?(letter:Letter):CardKind|undefined
+  /** False for mail the reader has not asked about while automatic reading is off. */
+  wants?(letter:Letter):boolean
   pause(error:'login'|'offline'|'limit'|'unavailable'):void
 }
 
+export const topicLimit=12
 export function preparationInput(l:Letter,box:Inbox,since=0){
   const mail:MailExcerpt={...excerpt(l)!,arrived:l.arrived,sentAt:l.time}
   const prior:Letter[]=[]
   if(l.kind==='newsletter'||l.inBriefing)mail.subscription=true
+  else{
+    const topics=[...new Set(box.letters.filter(x=>x.topic&&x.folder!=='trash'&&x.accountId===l.accountId).sort((a,b)=>b.time-a.time).map(x=>topicName(x.topic)).filter(Boolean))].slice(0,topicLimit)
+    if(topics.length)mail.topics=topics
+  }
   for(const item of relatedLetters(l,box.letters,since)){
     if(box.drafts.some(d=>d.parent===item.id))continue
     const entry=earlierExcerpt(item)
@@ -29,10 +39,18 @@ export function preparationInput(l:Letter,box:Inbox,since=0){
   }
   return {mail,prior}
 }
+/** Stands in for a card that the assistant did not make. It gives way as soon as there is one. */
+export const doubted=(l:Letter,why:'slow'|'paused'|'secret'):PreparedCard=>({action:'review',title:bareSubject(l.subject),detail:'',draft:'',blocks:[],provisional:true,doubt:{why,...(l.action?{quotes:[l.action]}:{})}})
 export function applyPreparation(l:Letter,result:Preparation,prior:(Letter|undefined)[]=[]):Letter {
-  if('error' in result)return {...l,reviewed:'fallback'}
+  if('error' in result){
+    // It took too long. Mail that seems to ask for something keeps its place, with its own words.
+    const plan=result.error==='slow'&&(l.kind==='reply'||l.kind==='offer')?doubted(l,'slow'):undefined
+    return {...l,reviewed:'fallback',...(plan?{plan}:{})}
+  }
   const plan=result.card
   const summary=result.summary||l.summary
+  const {marks,topic,topicLine,points}=result
+  l={...l,...(marks?{marks}:{}),...(topic?{topic}:{}),...(topicLine?{topicLine}:{}),...(points?{points}:{})}
   const tools=result.tools
   const previous=result.replaces&&prior[result.replaces-1]
   if(previous&&!previous.result&&previous.reviewed!=='manual'&&previous.time<l.time)l={...l,replaces:previous.id}
@@ -46,7 +64,7 @@ export function applyPreparation(l:Letter,result:Preparation,prior:(Letter|undef
 export function createPreparationQueue(port:QueuePort) {
   let invalidCount=0
   let since=0
-  const included=(l:Letter,box:Inbox)=>!l.history&&(!since||(l.arrived||0)>=since)&&!port.editing?.(l.id)&&eligible(l,box)
+  const included=(l:Letter,box:Inbox)=>!l.history&&(!since||(l.arrived||0)>=since)&&!port.editing?.(l.id)&&port.wants?.(l)!==false&&eligible(l,box)
   let running=false
   let active:Letter|undefined
   let revision=0
@@ -131,7 +149,8 @@ export function createPreparationQueue(port:QueuePort) {
   async function run(original:Letter,at:number){
     active=original
     let result:Preparation
-    const {mail,prior}=preparationInput(original,port.read(),since)
+    const {mail,prior}=preparationInput(original,port.read(),since),as=port.kindOf?.(original)
+    if(as)mail.as=as
     try {result=await port.prepare(mail)}
     catch {result={error:'offline'}}
     if(at!==revision)return
@@ -139,7 +158,7 @@ export function createPreparationQueue(port:QueuePort) {
     const box=port.read()
     const current=box.letters.find(l=>sameMail(l,original))
     if(current && included(current,box)) {
-      if('error' in result && result.error!=='invalid'){
+      if('error' in result && result.error!=='invalid' && result.error!=='slow'){
         const fault=result.error
         stop()
         port.pause(fault==='disabled'?'login':fault==='cancelled'?'offline':fault)

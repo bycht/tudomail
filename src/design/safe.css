@@ -1,0 +1,35 @@
+
+/* ---------- 兜底：坏了一块，只坏那一块 ---------- */
+/* 一页、一栏、一封信没出来 */
+.tk-safe { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; text-align: center; }
+.tk-safe-ico { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 14px; border-radius: 14px; background: var(--tk-block); color: var(--tk-dim); flex-shrink: 0; }
+.tk-safe-ico > .tk-i { width: 24px; height: 24px; } .tk-safe.is-col > .tk-safe-ico > .tk-i { width: 20px; height: 20px; } .tk-safe > b { font-size: 16px; line-height: 22px; font-weight: 700; } .tk-safe > p { max-width: 320px; margin-top: 4px; color: var(--tk-dim); text-wrap: balance; }
+.tk-safe > .tk-line { justify-content: center; gap: 8px; margin-top: 18px; } .tk-safe > .tk-err { margin-top: 14px; }
+.tk-safe.is-page { flex: 1; padding-bottom: 104px; } .tk-safe.is-letter { min-height: 440px; }
+.tk-safe.is-col { padding: 28px 20px 24px; border-radius: var(--tk-r-16); box-shadow: inset 0 0 0 1px var(--tk-rim); } .tk-safe.is-col > .tk-safe-ico { width: 40px; height: 40px; margin-bottom: 10px; border-radius: 12px; } .tk-safe.is-col > .tk-line { margin-top: 14px; }
+.tk-err { color: var(--tk-dim); font-size: 12px; line-height: 18px; text-decoration: underline; text-decoration-color: var(--tk-off); text-underline-offset: 3px; border-radius: 4px; transition: color var(--tk-fast); } .tk-err:hover { color: var(--tk-ink); }
+/* 整个窗口：只剩最要紧的 */
+.tk-rescue { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px 72px; background: var(--tk-bg); }
+.tk-rescue-octo { width: 84px; height: 84px; } .tk-rescue > h1 { margin-top: 18px; font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: -0.4px; } .tk-rescue > p { max-width: 400px; margin-top: 6px; color: var(--tk-dim); text-align: center; text-wrap: balance; }
+.tk-rescue > ul { display: flex; flex-direction: column; width: 420px; max-width: 100%; margin-top: 28px; padding: 6px 16px; border-radius: var(--tk-r-16); background: var(--tk-card); box-shadow: var(--tk-s-card); } .tk-rescue > ul > li { display: flex; align-items: center; gap: 10px; min-height: 44px; } .tk-rescue > ul > li + li { border-top: 1px solid var(--tk-line); } .tk-rescue > ul > li > span:nth-child(2) { flex: 1; min-width: 0; } .tk-rescue > ul small { color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-rescue > ul .tk-num, .tk-rescue > ul .tk-spin { flex-shrink: 0; width: 20px; height: 20px; } .tk-rescue > ul .tk-num > .tk-i { width: 12px; height: 12px; }
+.tk-rescue > .tk-prog { width: 420px; max-width: 100%; margin-top: 20px; } .tk-rescue > .tk-line { gap: 8px; margin-top: 24px; } .tk-rescue > .tk-err { margin-top: 18px; }
+/* 卡片：退回原信那几句 */
+.tk-since.is-warn { color: var(--tk-amber-ink); } .tk-card.is-safe > .tk-quote { margin-top: 12px; } .tk-card.is-safe.is-gone > :is(.tk-quote, .tk-top > .tk-who) { opacity: 0.55; }
+.tk-hole { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 84px; margin-top: 14px; padding: 0 16px; border-radius: 12px; background: var(--tk-soft); color: var(--tk-dim); } .tk-hole > .tk-i { color: var(--tk-faint); }
+/* 一列太多：前三张是卡片，后面一行一件 */
+.tk-rest { padding: 6px; } .tk-rest > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 10px; border-radius: 12px; text-align: left; transition: background-color var(--tk-fast); } .tk-rest > button:hover { background: var(--tk-chip); } .tk-rest > button > span:not(.tk-who) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tk-rest > button > time { color: var(--tk-dim); font-size: 12px; line-height: 18px; letter-spacing: 0.2px; white-space: nowrap; } .tk-rest > button.is-all { justify-content: center; color: var(--tk-link); font-weight: 500; } .tk-rest > button.is-all > span { flex: none; }
+/* 信：还没收下来、整封是图、没写正文 */
+.tk-wait-body { display: flex; flex-direction: column; gap: 16px; max-width: 680px; } .tk-wait-body > .tk-bone { height: 12px; border-radius: 6px; } .tk-wait-body > .tk-bone.is-gap { margin-top: 10px; }
+.tk-pic-hole { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 620px; height: 380px; border-radius: 16px; background: var(--tk-soft); box-shadow: inset 0 0 0 1px var(--tk-rim); color: var(--tk-dim); } .tk-pic-hole > .tk-i { width: 32px; height: 32px; color: var(--tk-faint); }
+.tk-letter-head > h1.is-faint { text-indent: -0.45em; } .tk-letter-head > h1.is-faint, .tk-body > p.is-faint, .tk-row .is-faint { color: var(--tk-dim); } .tk-dead { color: var(--tk-dim); text-decoration: line-through; text-decoration-color: var(--tk-off); }
+.tk-clip { position: relative; } .tk-clip > .tk-hitbox { border-radius: 12px; } .tk-clip > .tk-ib { position: relative; z-index: 2; } .tk-clip.is-warn small, .tk-clip.is-warn .tk-i { color: var(--tk-amber-ink); } .tk-clip.is-bad > .tk-doc { background: var(--tk-red-tint); } .tk-clip.is-warn > .tk-doc { background: var(--tk-amber-tint); }
+/* 搜索：还没整理完、断网 */
+.tk-find-say { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0 8px; padding: 0 12px; border-radius: 10px; background: var(--tk-soft); color: var(--tk-dim); font-size: 12px; line-height: 18px; } .tk-find-say > .tk-i { width: 16px; height: 16px; } .tk-find-say > span:not(.tk-spin) { flex: 1; } .tk-find-say > .tk-spin { width: 14px; height: 14px; flex-shrink: 0; } .tk-find-say > .tk-prog { width: 120px; }
+/* 设置：这一项现在不管用 */
+.tk-opt.is-mute { opacity: 0.5; } .tk-set-in .tk-note { margin: 4px 0 8px; }
+/* 主题太长：顶上一行省略，信里第一行写全 */
+.tk-long-subject { max-width: 680px; margin-bottom: -4px; font-size: 16px; line-height: 24px; font-weight: 700; overflow-wrap: anywhere; }
+/* 电脑时间不准的时候，不倒数 */
+.tk-flaps.is-calm > .tk-ring-clock { display: none; }
+.tk-clip b:has(> span) { display: flex; } .tk-clip b > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tk-peek.is-bad > header > :is(.tk-i, b) { color: var(--tk-red-ink); } .tk-peek > .tk-help { margin: -4px 0 -2px; }

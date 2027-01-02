@@ -3,7 +3,8 @@ import type {createSendWindow} from '../../src/sendWindow.ts'
 import { createUnsubscriber } from './unsubscribe.ts'
 import { threadBatchSize } from '../../src/threadHistory.ts'
 import type { MailBody } from '../../src/mailBody.ts'
-import type { AccountChange, AliasSetup, Delivery, MailClient, MailCursor, MailResult, MailSetup, Receipt, RemoteFile, RemoteMessage, MailPage, ThreadQuery, ThreadInfo } from '../../src/mailAccounts.ts'
+import type { Letter } from '../../src/model.ts'
+import type { AccountChange, AliasSetup, Delivery, MailClient, MailCursor, MailResult, MailSetup, Receipt, RemoteFile, RemoteMessage, Rereading, MailPage, ThreadQuery, ThreadInfo } from '../../src/mailAccounts.ts'
 import { asSender, newAlias, cursorOf, MailFailure, newAccount, publicAccount, readAccounts, requireMail, validEpoch, validUID, validateDelivery, type StoredAccount } from './settings.ts'
 
 export interface AccountVault {
@@ -17,6 +18,7 @@ export interface MailTransport {
   read(account:StoredAccount,cursor:MailCursor|undefined,older:boolean,signal:AbortSignal,sent?:boolean):Promise<MailPage>
   threadInfo?(account:StoredAccount,query:ThreadQuery,signal:AbortSignal):Promise<ThreadInfo[]>
   readBody?(account:StoredAccount,input:RemoteMessage,signal:AbortSignal):Promise<MailBody|null>
+  readAgain?(account:StoredAccount,input:Rereading,signal:AbortSignal):Promise<Letter>
   deliver(account:StoredAccount,input:Delivery):Promise<Receipt>
   download(account:StoredAccount,input:RemoteFile,signal:AbortSignal):Promise<boolean>
   source?(account:StoredAccount,input:RemoteMessage,signal:AbortSignal):Promise<Buffer>
@@ -35,7 +37,10 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport,g
   try{accounts=readAccounts(await vault.read()??[])}catch{locked=true}
   let editing:AbortController|undefined
   const reads=new Map<string,{controller:AbortController,done:Promise<void>}>()
-  const sending=new Set<string>()
+  // Deliveries in progress, by message. One account hands them over one at a time.
+  const sending=new Map<string,string>()
+  const lanes=new Map<string,Promise<unknown>>()
+  const delivering=(account:string)=>[...sending.values()].includes(account)
   const receipts=new Map<string,Receipt>()
   const ensure=()=>requireMail(!locked,'storage')
   const current=()=>{ensure();return accounts.map(publicAccount)}
@@ -72,7 +77,7 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport,g
   }
   async function saveAlias(input:AliasSetup,signal:AbortSignal){
     const account=accountFor(input?.accountId)
-    requireMail(!sending.has(account.id),'busy')
+    requireMail(!delivering(account.id),'busy')
     const alias=newAlias(input,input.id??randomUUID())
     const existing=account.aliases||[]
     const old=existing.find(item=>item.id===alias.id)
@@ -86,11 +91,11 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport,g
     return accounts.map(a=>a===account?{...a,aliases}:a)
   }
   async function save(input:MailSetup,signal:AbortSignal) {
-    const next=newAccount(input,input?.id??randomUUID())
-    const old=accounts.find(a=>a.id===next.id)
+    const old=input?.id?accounts.find(a=>a.id===input.id):undefined
+    const next=newAccount(old?keepPasswords(input,old):input,input?.id??randomUUID())
     requireMail(!input.id||old&&old.email===next.email,'account')
     checkAddress(next)
-    requireMail(!sending.has(next.id),'busy')
+    requireMail(!delivering(next.id),'busy')
     if(old){
       // UIDVALIDITY is scoped to a mailbox on one server. A migration may
       // reuse both UID and UIDVALIDITY for entirely different messages.
@@ -103,10 +108,18 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport,g
     await transport.verify(next,signal)
     return old?accounts.map(a=>a===old?next:a):[...accounts,next]
   }
+  // An empty password means "the one you have", but only for the server it was given to.
+  function keepPasswords(input:MailSetup,old:StoredAccount):MailSetup{
+    const host=(value:unknown)=>String(value??'').trim().toLowerCase()
+    const same=host(input.imapHost)===old.imapHost&&input.imapPort===old.imapPort&&(input.login||input.email)===old.login
+    const sends=host(input.smtpHost)===old.smtpHost&&input.smtpPort===old.smtpPort
+    return {...input,password:input.password||(same&&(sends||!!old.smtpPassword)?old.password:''),
+      smtpPassword:input.smtpPassword||(input.smtpPassword!==undefined&&sends&&(input.smtpLogin||input.login)===old.smtpLogin?old.smtpPassword:undefined)}
+  }
   async function change(id:string,action:AccountChange){
     const target=accounts.find(a=>a.id===id||a.aliases?.some(item=>item.id===id))
     requireMail(target,'account')
-    requireMail(!sending.has(target.id),'busy')
+    requireMail(!delivering(target.id),'busy')
     const alias=id!==target.id
     requireMail(!alias||action==='default'||action==='removeAlias','account')
     const rest=accounts.filter(a=>a!==target)
@@ -140,24 +153,49 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport,g
       return data
     }finally{reads.delete(id);resolve()}
   }
+  // One message of the reader's choice, after whatever is being read already.
+  async function inTurn<T>(input:RemoteMessage,read:(a:StoredAccount,signal:AbortSignal)=>Promise<T>){
+    requireMail(input&&validEpoch(input.validity)&&validUID(input.uid)&&(input.sent===undefined||typeof input.sent==='boolean'))
+    const account=accountFor(input.accountId)
+    let pending=reads.get(account.id)
+    if(pending){
+      // Sent or thread history can take the slot as Inbox finishes.
+      // Bound the entire wait, even when more than one read goes first.
+      const deadline=Promise.withResolvers<never>()
+      const timer=setTimeout(()=>deadline.reject(new MailFailure('busy')),30_000)
+      try{
+        while(pending){
+          await Promise.race([pending.done,deadline.promise])
+          requireMail(stillConnected(account,accounts),'account')
+          pending.controller.signal.throwIfAborted()
+          pending=reads.get(account.id)
+        }
+      }finally{clearTimeout(timer)}
+    }
+    return withRead(account.id,read)
+  }
   async function send(input:Delivery){
     const letter=validateDelivery(input)
     const a=accounts.find(a=>a.aliases?.some(item=>item.id===letter.accountId))||accountFor(letter.accountId)
     ensure()
     requireMail(!a.paused,'account')
     const alias=a.aliases?.find(item=>item.id===letter.accountId)
-    requireMail(!sending.has(a.id)&&!editing,'busy')
+    requireMail(!sending.has(letter.id)&&!editing,'busy')
     const previous=receipts.get(letter.id)
     if(previous)return previous
-    requireMail(!grace?.waiting(),'busy')
-    sending.add(a.id)
+    sending.set(letter.id,a.id)
     try{
-      if(grace)requireMail(await grace.wait(letter.id),'cancelled')
-      const receipt=await transport.deliver(alias?asSender(a,alias):a,letter)
+      if(grace)requireMail(await grace.wait(letter.id,letter.hold),'cancelled')
+      const delivery=(lanes.get(a.id)??Promise.resolve()).catch(()=>{}).then(()=>transport.deliver(alias?asSender(a,alias):a,letter))
+      lanes.set(a.id,delivery)
+      const receipt=await delivery
       receipts.set(letter.id,receipt)
       if(receipts.size>500)receipts.delete(receipts.keys().next().value!)
       return receipt
-    }finally{sending.delete(a.id)}
+    }finally{
+      sending.delete(letter.id)
+      if(!delivering(a.id))lanes.delete(a.id)
+    }
   }
   const unsubscriber=createUnsubscriber(async remote=>{
     // Opening a newsletter during automatic sync must not lose the click.
@@ -186,36 +224,24 @@ export async function createMailbox(vault:AccountVault,transport:MailTransport,g
       await reads.get(query.accountId)?.done
       return withRead(query.accountId,(a,signal)=>readHeaders(a,query,signal))
     }),
-    readBody:input=>guarded(async()=>{
-      requireMail(input&&validEpoch(input.validity)&&validUID(input.uid)&&(input.sent===undefined||typeof input.sent==='boolean'))
+    readBody:input=>guarded(()=>{
       const readBody=transport.readBody
       requireMail(readBody,'unavailable')
-      const account=accountFor(input.accountId)
-      let pending=reads.get(account.id)
-      if(pending){
-        // Sent or thread history can take the slot as Inbox finishes.
-        // Bound the entire wait, even when more than one read goes first.
-        const deadline=Promise.withResolvers<never>()
-        const timer=setTimeout(()=>deadline.reject(new MailFailure('busy')),30_000)
-        try{
-          while(pending){
-            await Promise.race([pending.done,deadline.promise])
-            requireMail(stillConnected(account,accounts),'account')
-            pending.controller.signal.throwIfAborted()
-            pending=reads.get(account.id)
-          }
-        }finally{clearTimeout(timer)}
-      }
-      return withRead(account.id,(a,signal)=>readBody(a,input,signal))
+      return inTurn(input,(a,signal)=>readBody(a,input,signal))
+    }),
+    readAgain:input=>guarded(()=>{
+      const readAgain=transport.readAgain
+      requireMail(readAgain,'unavailable')
+      return inTurn(input,(a,signal)=>readAgain(a,input,signal))
     }),
     send:input=>guarded(()=>send(input)),
     unsubscribe:input=>guarded(()=>unsubscriber.submit(input)),
     download:input=>guarded(()=>withRead(input?.accountId,(a,signal)=>{
-      requireMail(input&&validEpoch(input.validity)&&validUID(input.uid)&&Number.isInteger(input.index)&&input.index>=0&&input.index<50,'file')
+      requireMail(input&&validEpoch(input.validity)&&validUID(input.uid)&&Number.isInteger(input.index)&&input.index>=-1&&input.index<50,'file')
       return transport.download(a,input,signal)
     })),
   }
-  return {api,isSending:()=>sending.size>Number(!!grace?.waiting())||unsubscriber.busy(),close(){
+  return {api,pending:()=>sending.size,isSending:()=>sending.size>(grace?.count()??0)||unsubscriber.busy(),close(){
     grace?.cancel()
     editing?.abort()
     for(const {controller} of reads.values())controller.abort()

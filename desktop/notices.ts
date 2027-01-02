@@ -3,9 +3,9 @@ import {codeAvailable,codeDeadline,codeScope,type NoticeEvent,type NoticeRequest
 import type {MailCursor,MailPage} from '../src/mailAccounts.ts'
 
 type Candidate={digits:string,until:number,domain:string,scope:string}
-type Display={title:string,body:string,button?:string}
+type Display={title:string,body:string,button?:string,more?:string}
 type Host={
-  display:(content:Display,activate:()=>void,failed:()=>void)=>()=>void
+  display:(content:Display,activate:(button?:number)=>void,failed:()=>void)=>()=>void
   event:(event:NoticeEvent)=>void
   unlocked:()=>boolean
   copy:(code:string)=>void
@@ -58,16 +58,18 @@ export function createNotices(host:Host){
     if(active.has(id))return
     const code=kind==='code'?candidates.get(id):undefined
     candidates.delete(id)
-    if((!code&&kind!=='follow'&&kind!=='reminder')||(code&&(Date.now()>=code.until||!host.unlocked()))){
+    if((!code&&!['follow','reminder','task','digest'].includes(kind))||(code&&(Date.now()>=code.until||!host.unlocked()))){
       host.event({type:'closed',id})
       return
     }
-    const label=typeof input.label==='string'?input.label.slice(0,24).replace(/[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim():''
+    const plain=(value:unknown,max:number)=>typeof value==='string'?value.slice(0,max).replace(/[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim():''
+    const label=plain(input.label,24),own=plain(input.title,90),name=plain(input.name,30)
     const prefix=label&&!label.includes(code?.digits||'\0')?label+' · ':''
     const content:Display=code?{
-      title:code.domain?tr('Sign-in code from {0}',code.domain):tr('Sign-in code'),
-      body:prefix+tr('Click to copy the code'),button:tr('Copy code')
-    }:kind==='reminder'?{title:tr('Mail reminder'),body:prefix+tr('Open the message in Tudo Mail.')}:
+      title:name&&!name.includes(code.digits)?tr('A code from {0}',name):code.domain?tr('A code from {0}',code.domain):tr('A sign-in code'),
+      body:prefix+tr('Click here to copy it, good for {0} minutes',Math.max(1,Math.round((code.until-Date.now())/60_000))),button:tr('Copy')
+    }:own?{title:own,body:plain(input.body,160),...(kind==='digest'?{}:{button:plain(input.act,16)||tr('Have a look'),...(kind==='task'?{more:tr('In 30 minutes')}:{})})}:
+      kind==='reminder'?{title:tr('Mail reminder'),body:prefix+tr('Open the message in Tako Mail.')}:
       {title:tr('No reply yet'),body:prefix+tr('Open the sent message to follow up.')}
     if(active.size>=24)dismiss(active.keys().next().value!)
     const ttl=code?code.until-Date.now():24*60*60*1000
@@ -78,8 +80,13 @@ export function createNotices(host:Host){
       dismiss(id)
       host.event({type:'failed',id})
     }
-    function activate(){
+    function activate(button=0){
       if(active.get(id)!==item)return
+      if(button===1&&content.more){
+        host.event({type:'later',id})
+        dismiss(id)
+        return
+      }
       if(!host.unlocked()||code&&Date.now()>=code.until){dismiss(id);return}
       try{
         if(code)host.copy(code.digits)

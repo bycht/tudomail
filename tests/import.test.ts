@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {analyze, fromHtml, getCode, parseFile, parseRaw} from '../src/parse.ts'
-import { minute, uniqueSources } from '../src/model.ts'
+import { minute, sourceKey } from '../src/model.ts'
 const now=Date.parse('2026-12-24T00:00:00+08:00')
 const get=(text:string)=>analyze({text},now)
 test('Numeric tokens preserve leading zeroes and ignore URL IDs or phone-length strings',()=>{
@@ -92,7 +92,7 @@ test('Packages for different list IDs sharing one sender stay separate',async()=
   const a=await source('design',1), b=await source('design',2),c=await source('engineering',1)
   assert.equal(a.kind,'newsletter')
   assert.equal(a.link,'https://product.example/u/design')
-  assert.equal(uniqueSources([a,b,c]).length,2)
+  assert.equal(new Set([a,b,c].map(sourceKey)).size,2)
   assert.notEqual(a.id,c.id)
 })
 test('Quoted request or earlier login code does not create a new task',()=>{

@@ -3,6 +3,12 @@ import { connectImap, type ResolveProxy } from '../../server/imapConnection.ts'
 import type { MailEvent } from '../../src/mailAccounts.ts'
 import { MailFailure, requireMail } from './settings.ts'
 
+const enough=/throttl|too many (?:simultaneous|concurrent|connections|login|requests)|(?:command|bandwidth|rate|login frequency) limit|exceeded .{0,40}limits?|频繁|頻繁|次数过多/i
+function tooOften(error:unknown){
+  const {code,responseText,serverResponseCode,message}=(error||{}) as Record<string,unknown>
+  return code==='ETHROTTLE'||[responseText,serverResponseCode,message].some(s=>typeof s==='string'&&enough.test(s))
+}
+
 type Read<T>=(client:ImapFlow,box:MailboxObject,signal:AbortSignal)=>Promise<T>
 
 // Resolve the folder on the trusted side. Never accept a mailbox path from
@@ -70,6 +76,8 @@ export function inboxSessions(notify?:(event:MailEvent)=>void,resolveProxy?:Reso
     }catch(error){
       signal.throwIfAborted()
       if(error instanceof MailFailure)throw error
+      // Said before the password is doubted: a server that is busy refuses the sign-in as well.
+      if(tooOften(error))throw new MailFailure('throttled')
       if(error&&typeof error==='object'&&'authenticationFailed' in error&&error.authenticationFailed)throw new MailFailure('login')
       throw new MailFailure('incoming')
     }finally{

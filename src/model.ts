@@ -1,4 +1,4 @@
-import { formatTime, language, qty, tr, type Message } from './i18n.ts'
+import { tr } from './i18n.ts'
 import type { Attachment, MailCursor } from './mailAccounts.ts'
 import type { PreparedCard } from './prepared.ts'
 import type { MailAction, SavedSheet } from './mailActions.ts'
@@ -7,16 +7,13 @@ import type { LiveView } from './live/program.ts'
 import type { ContactBook } from './contacts.ts'
 import { waiting, type FollowDays, type FollowUp } from './followUp.ts'
 import { isAddress } from './recipients.ts'
-import { expiredCode, versions, type Invitation } from './versions.ts'
+import type { Invitation } from './versions.ts'
 export { isAddress }
 
 export type Box = 'demo' | 'local'
-export type Section = 'today' | 'all' | 'starred' | 'drafts' | 'sent' | 'archive' | 'trash' | 'digest'
-export type Phase = 'pending' | 'later' | 'done'
 export type Kind = 'otp' | 'reply' | 'offer' | 'newsletter' | 'read' | 'action'
-export type Sort = 'smart' | 'recent' | 'oldest'
 export type Folder = 'inbox' | 'archive' | 'trash' | 'sent'
-export type Stamp = 'jia' | 'ning' | 'github' | 'claude' | 'openai' | 'figma' | 'notion' | 'linear' | 'dribbble' | 'producthunt' | 'medium' | 'substack' | 'vercel' | 'apple' | 'stripe' | 'raycast'
+export type Stamp = 'github' | 'claude' | 'openai' | 'figma' | 'notion' | 'linear' | 'dribbble' | 'producthunt' | 'medium' | 'substack' | 'vercel' | 'apple' | 'stripe' | 'raycast'
 export type Result = 'Replied' | 'No reply needed' | 'Applied' | 'Skipped' | 'Copied' | 'Done' | 'Unsubscribed' | 'Unsubscribe requested' | 'Kept' | 'Confirmation needed' | 'Expired'
 export type UnsubscribeStatus = 'submitted' | 'manual' | 'failed' | 'unknown'
 
@@ -62,6 +59,8 @@ export interface Letter {
   replaces?: string
   invitation?: Invitation
   savedSheets?: SavedSheet[]
+  /** What the reader wrote down about it. did holds the lines that are ticked. */
+  note?: {text:string,list?:boolean,did?:number[]}
   watch?: InboxReminder
   live?: LiveView
   checked?: number[]
@@ -80,12 +79,58 @@ export interface Letter {
   reference?: string
   folder: Folder
   previous?: Exclude<Folder,'trash'>
+  /** When it was deleted. Cleared for good 30 days later. */
+  trashed?: number
   star?: boolean
   read?: boolean
+  /** When it was pinned. Kept on this device only. */
+  pinned?: number
+  /** When the reader put it on Today by hand. */
+  added?: number
+  // Put back from Done by the reader, at this time.
+  back?: number
+  /** The kind of card the reader picked instead. */
+  cast?: import('./cards/spec.ts').CardKind
+  /** The reader confirmed a card that looked doubtful. */
+  sure?: boolean
+  /** Phrases in the text worth a highlight. */
+  marks?: string[]
+  /** The matter it belongs to, shared with other emails, and where that matter stands. */
+  topic?: string
+  topicLine?: string
+  /** What an issue of a subscription says, in a few lines. */
+  points?: string[]
+  /** The sample has no older issues, only what is shown about them. */
+  past?: {rate:string,opened:boolean[],issues:{title:string,time:number}[]}
+  pictures?: string[]
+  /** Why the text is not what was written: it is encrypted, its charset is unknown, or its layout is too much. */
+  trouble?: 'locked'|'garbled'|'heavy'
+  /** Too large to fetch whole. Its words are here, its files stay in the webmail. */
+  large?: boolean
+  /** The reader says this sender is who the name says. */
+  vouched?: boolean
+  /** Sent from a phone or tablet, as the program that wrote it says. */
+  handheld?: boolean
+  quoted?: {from:string,time?:number,text:string}[]
+  toName?: string
+  /** Sent by an organization. Known from the address otherwise. */
+  company?: boolean
   later?: number
+  /** When it was put off, so the card can say so on its return. */
+  putOff?: number
+  /** A notification for a card that stays where it is. */
+  remindAt?: number
+  /** The moment of the last notification about it. */
+  rang?: number
   result?: Result
   finished?: number
+  /** What the reader did, in the app's words or the label they picked. */
+  how?: string
+  /** The draft that finished this letter and is still on its way out. */
+  sending?: string
   files?: string[]
+  /** In bytes, in the order of files. Older copies have none. */
+  fileSizes?: number[]
   /** Positions are preserved for fetching the matching original MIME part. */
   inlineFiles?: number[]
 }
@@ -97,6 +142,12 @@ export interface Draft {
   accountId?: string
   files?: Attachment[]
   parent?: string
+  /** Sent at a chosen time instead of right away. */
+  sendAt?: number
+  /** The translated body of a message with a time, and the language it was written in. */
+  authored?: {wire:string,language:string}
+  /** Why the last attempt did not go out. */
+  failed?: string
   to: string
   cc?: string
   bcc?: string
@@ -112,65 +163,18 @@ export interface Inbox {
   letters: Letter[]
   drafts: Draft[]
   rules?: ArchiveRule[]
+  /** Subscriptions that are read in the inbox like ordinary mail. */
+  inboxRules?: ArchiveRule[]
+  /** Addresses whose mail goes straight to the trash, and those that are fine although they looked false. */
+  blocked?: string[]
+  trusted?: string[]
 }
-export type Task = { id: string, item: Letter, sources: Letter[], phase: Phase }
 
 export const minute = 60_000
 export const hour = 60 * minute
 export const day = 24 * hour
-export const phases: Record<Phase,Message> = { pending: 'To do', later: 'Snoozed', done: 'Done' }
-export const sections: Record<Section,Message> = {
-  today: 'Today', all: 'Inbox', starred: 'Starred', drafts: 'Drafts',
-  sent: 'Sent', archive: 'Archive', trash: 'Trash',
-  digest:'Briefing',
-}
-export const kinds: Record<Kind,Message> = {
-  otp:'Code', reply:'Reply', offer:'Offer', newsletter:'Newsletter', read:'General', action:'Action',
-}
-export const sorts: Record<Sort,Message> = { smart: 'Priority', recent: 'Newest first', oldest: 'Oldest first' }
-
-export function count(n: number, singular: string, plural = singular + 's') {
-  return `${n} ${n===1 ? singular : plural}`
-}
 export function id() {
   return crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
-}
-export function pad(n: number) { return String(n).padStart(2,'0') }
-export function clock(t:number,seconds=false) {
-  return formatTime(t,{hour:'numeric',minute:'2-digit',...(seconds?{second:'2-digit'}:{})})
-}
-export function dateLabel(t:number,lang=language()) {return formatTime(t,{month:'short',day:'numeric'},lang)}
-export function week(t:number) {return formatTime(t,{weekday:'long'})}
-export function headingDate(t:number) {
-  if(language()==='en')return week(t)+', '+dateLabel(t)
-  return dateLabel(t)+(language()==='ja'?'（'+week(t)+'）':' '+week(t))
-}
-export function isNight(t: number) {
-  const hour = new Date(t).getHours()
-  return hour >= 18 || hour < 5
-}
-export function greeting(t: number) {
-  const hr = new Date(t).getHours()
-  return tr(hr < 5 ? 'Hello' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening')
-}
-export function timeLabel(t: number, now: number, future = false) {
-  const d = new Date(now)
-  const dayAt = (n:number) => +new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)
-  const diff = Math.floor((now-t)/minute)
-  if (!future && diff === 0) return tr('Just now')
-  if (!future && diff >= 1 && diff < 60) return tr('{0}m ago',diff)
-  if (t >= dayAt(0) && t < dayAt(1)) return future?tr('Today, {0}',clock(t)):clock(t)
-  if (t >= dayAt(1) && t < dayAt(2)) return tr('Tomorrow, {0}',clock(t))
-  if (t >= dayAt(-1) && t < dayAt(0)) return tr('Yesterday, {0}',clock(t))
-  const year = new Date(t).getFullYear()
-  const date=d.getFullYear()===year?dateLabel(t):formatTime(t,{year:'numeric',month:'short',day:'numeric'})
-  return future?tr('{0} at {1}',date,clock(t)):date
-}
-export function getPhase(l: Letter, now: number): Phase {
-  if(waiting(l))return l.followUp.due>now?'later':'pending'
-  if (l.result && l.result !== 'Confirmation needed') return 'done'
-  if (l.later && l.later > now) return 'later'
-  return 'pending'
 }
 export function listRecipient(letter:Letter){
   return letter.remote?.recipients?.length===1?letter.remote.recipients[0]:letter.unsubscribe?.recipient
@@ -180,67 +184,11 @@ export function sourceKey(letter: Letter) {
   const recipient=listRecipient(letter)
   return JSON.stringify([letter.accountId,recipient?.toLowerCase(),letter.listId?'list':'sender',identity.trim().toLowerCase()])
 }
-export function uniqueSources(letters: Letter[]) {
-  const seen = new Set<string>()
-  return letters.filter(l => {
-    const key = sourceKey(l)
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
-export function tasksFor(letters: Letter[], now: number, phase: Phase, sort: Sort): Task[] {
-  const tasks: Task[] = []
-  const {newer,root}=versions(letters)
-  const groups = new Map<string,Task>()
-  for (const item of letters) {
-    if(waiting(item)){
-      if(getPhase(item,now)===phase)tasks.push({id:item.id,item,sources:[item],phase})
-      continue
-    }
-    if (item.folder !== 'inbox' || item.kind === 'read' || getPhase(item,now) !== phase) continue
-    if(newer.has(item.id)||item.invitation?.cancelled||(phase!=='done'&&expiredCode(item,now)))continue
-    if (item.kind === 'newsletter') {
-      const id = 'subscriptions-' + (phase === 'done' ? item.finished : phase === 'later' ? item.later : item.result==='Confirmation needed'?'confirm':phase)
-      const group = groups.get(id)
-      if (group) {
-        group.sources.push(item)
-        if (item.time > group.item.time) group.item = item
-      } else {
-        const task = { id, item, sources:[item], phase }
-        groups.set(id,task)
-        tasks.push(task)
-      }
-    } else tasks.push({id:root.get(item.id)||item.id, item, sources:[item], phase})
-  }
-  const ranks = { otp: 0, reply: 1, action: 1, offer: 2, newsletter: 3, read: 4 }
-  const date = (t: Task) => phase === 'done' ? t.item.finished || t.item.time : t.item.followUp?.due??t.item.time
-  const due = (t:Task) => t.item.followUp?.due??t.item.later??0
-  const priority = (t:Task)=>waiting(t.item)?1:ranks[t.item.kind]
-  return tasks.sort((a,b) => {
-    if (sort === 'smart' && phase === 'later') return due(a)-due(b)
-    if (sort === 'smart' && phase === 'pending') {
-      const rank = priority(a) - priority(b)
-      if (rank) return rank
-    }
-    return (date(b) - date(a)) * (sort === 'oldest' ? -1 : 1)
-  })
-}
 export function inBriefing(l:Letter){
   return l.kind==='newsletter'||l.inBriefing===true
 }
-export function isBriefing(t:Task){
-  return t.item.kind==='newsletter'&&!t.sources.some(l=>l.result==='Confirmation needed')
-}
-export function pendingActions(letters:Letter[],now:number,sort:Sort){
-  return tasksFor(letters,now,'pending',sort).filter(t=>!isBriefing(t))
-}
-export function folderItems(letters: Letter[], section: Section) {
-  return letters.filter(l => section === 'starred' ? l.star && l.folder !== 'trash' :
-    section === 'all' ? l.folder === 'inbox' : l.folder === section)
-    .sort((a,b) => b.time-a.time)
-}
-const searchName=(s:string)=>s.normalize('NFKC').toLowerCase().trim()
+/** For comparing: full-width and half-width, upper and lower case are the same. */
+export const searchName=(s:string)=>s.normalize('NFKC').toLowerCase().trim()
 export function matchingFile(l:Letter,query:string){
   if(!l.files?.length||!query.trim())return
   const q=searchName(query),words=q.split(/\s+/)
@@ -259,25 +207,11 @@ export function matchMail(l: Letter, search: string) {
   if(match&&match.rank>1)return true
   const content = [l.from,l.address,l.to,l.cc,l.bcc,l.subject,l.summary,l.action,l.plan?.lead,l.extra,l.savedSheets?.map(s=>s.label+' '+s.text).join(' '),l.tools?.map(t=>t.label).join(' '),l.plan?.blocks.flatMap(b=>b.items.map(i=>i.value)).join(' '),
     l.authored?.text,l.translation?.pairs.map(([,translated])=>translated).join(' '),
-    l.text,l.code,l.result,kinds[l.kind],l.result&&tr(l.result),tr(kinds[l.kind])].filter(Boolean).join(' ').toLocaleLowerCase()
+    l.text,l.code,l.toName,l.topic,l.highlight,...(l.points||[]),l.plan?.title,l.how,l.result&&tr(l.result)].filter(Boolean).join(' ').toLocaleLowerCase()
   return search.toLocaleLowerCase().trim().split(/\s+/).every(word => content.includes(word)||!!match&&searchName(match.name).includes(searchName(word)))
 }
-export function searchMail(letters:Letter[],input:string){
-  return letters.filter(l=>l.folder!=='trash'&&matchMail(l,input)).map(letter=>({letter,file:matchingFile(letter,input)}))
-    .sort((a,b)=>(b.file?.rank||0)-(a.file?.rank||0)||b.letter.time-a.letter.time)
-    .slice(0,input.trim()?80:6)
-}
-export function resultText(t: Task, demo: boolean) {
-  if (t.item.kind !== 'newsletter') return t.item.result ? tr(t.item.result) : ''
-  const sources = uniqueSources(t.sources)
-  const requested=sources.filter(l=>l.result==='Unsubscribe requested').length
-  if(requested)return requested===1?tr('Unsubscribe requested'):tr('{0} unsubscribe requests submitted',requested)
-  const removed = sources.filter(l=>l.result === 'Unsubscribed').length
-  if (!removed) return demo ? tr('Kept {0}',qty(sources.length,'subscription')) : tr('Subscriptions reviewed')
-  return tr('Unsubscribed from {0}',removed) + (removed < sources.length ? ' · '+tr('Kept {0}',sources.length-removed) : '')
-}
-export function complete(result: Result, time = Date.now()): Partial<Letter> {
-  return {result, finished: time, later:undefined, watch:undefined, read:true}
+export function complete(result: Result, time = Date.now(), how?:string): Partial<Letter> {
+  return {result, finished: time, later:undefined, watch:undefined, read:true, ...(how?{how}:{})}
 }
 export function moveLetter(l: Letter, destination: Folder | 'restore'): Letter {
   if (destination === 'trash') {
@@ -286,6 +220,9 @@ export function moveLetter(l: Letter, destination: Folder | 'restore'): Letter {
   }
   return {...l, folder: destination === 'restore' ? l.previous || 'inbox' : destination, previous:undefined}
 }
+/** Mail without a subject is stored with these words. They are never shown as they are. */
+export const emptySubject='(No subject)'
+export const bareSubject=(subject:string)=>{const s=subject.trim();return s===emptySubject?'':s}
 export function makeDraft(parent?: Letter): Draft {
   const sent=parent?.folder==='sent'
   return {id:id(), time:Date.now(), parent:parent?.id, ...(sent&&!parent.remote?.sent?{accountId:parent.accountId}:{}),

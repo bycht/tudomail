@@ -57,3 +57,19 @@ export function getCode(input:string){
   const candidates=direct.size?direct:nearby
   return candidates.size===1?[...candidates][0]:undefined
 }
+/** How long a code is good for, as the email says it. */
+export function durationMs(text:string){
+  const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分[钟鐘]|小[时時]|秒[钟鐘]?|時間|分|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
+  for(const m of candidates){
+    // A resend cooldown, course length or delivery estimate is not a lifetime.
+    const before=text.slice(Math.max(0,m.index-48),m.index).trimEnd()
+    const after=text.slice(m.index+m[0].length,m.index+m[0].length+28).trimStart()
+    const prefix=/(?:有效(?:期|时间|時間)?|有効期限)(?:是|为|為|[:：]|は)?$|\b(?:valid(?: only)? for|expires? (?:in|after)|(?:enter|use|verify|submit) (?:this |your |the )?(?:code |otp )?within)(?: the next)?$/i
+    const suffix=/^(?:(?:以?[内內]|間|之[内內])?\s*(?:有效|有効|使用|输入|輸入|(?:完成|[进進]行)?[验驗][证證]|填[写寫])|(?:[后後]|[内內])?(?:将|將|自动|自動)?(?:[过過]期|失效)|以?内に(?:入力|使用)|before (?:it |the code )?expires)/i
+    if(!prefix.test(before)&&!suffix.test(after))continue
+    const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小[时時]|時間|hour)/i.test(m[2])?3600_000:60_000
+    return Number(m[1])*unit
+  }
+}
+/** The subject promises a code. */
+export const aboutCode=(subject:string)=>verification.test(codeText(subject))
