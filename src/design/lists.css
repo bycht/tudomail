@@ -126,6 +126,39 @@
 .tk-empty b { font-size: 16px; line-height: 22px; font-weight: 700; } .tk-empty p { color: var(--tk-dim); }
 .tk-float { animation: tk-float 3.6s ease-in-out infinite; }
 @keyframes tk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+/* 接上了。先接通：左边是接上的那个，右边是 Tako，线从两头画到中间，打上小勾；再合起来：两边收到勾底下，勾长大，泡泡散开。
+   还在等的时候停在第一步，线是断的，几个点往那边走。空态用章鱼，成功用这个，两个不混 */
+.tk-linked { --join: 1.05s; position: relative; display: inline-block; width: 232px; height: 112px; }
+.tk-linked > span { position: absolute; top: 24px; width: 64px; height: 64px; }
+.tk-linked > span:first-of-type { left: 0; --from: -14px; --to: 84px; } .tk-linked > span:last-of-type { right: 0; --from: 14px; --to: -84px; }
+.tk-linked > span > span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: var(--tk-r-20); background: var(--tk-face); color: var(--tk-face-ink); font-size: 26px; line-height: 1; font-weight: 700; animation: tk-linked-in var(--tk-move) backwards; }
+.tk-linked > span:last-of-type > span { background: var(--tk-tint); } .tk-linked .tk-i { width: 28px; height: 28px; } .tk-linked .tk-octo { width: 42px; height: 42px; }
+.tk-linked > i { position: absolute; left: 71px; top: 54px; width: 90px; height: 4px; }
+.tk-linked > i > u { position: absolute; inset: 0; background: radial-gradient(circle, var(--tk-off) 1.6px, transparent 2px) 0 50% / 10px 4px repeat-x; -webkit-mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); animation: tk-linked-go 0.8s linear infinite; transition: opacity var(--tk-fast); }
+.tk-linked > i::before, .tk-linked > i::after { content: ""; position: absolute; top: 0.75px; width: 26px; height: 2.5px; border-radius: 9px; background: color-mix(in srgb, var(--tk-use) 42%, transparent); opacity: 0; }
+.tk-linked > i::before { left: 0; transform-origin: left; } .tk-linked > i::after { right: 0; transform-origin: right; }
+.tk-linked > b { position: absolute; left: 86px; top: 26px; width: 60px; height: 60px; opacity: 0; }
+.tk-linked > b::before { content: ""; position: absolute; inset: -14px; border-radius: 99px; background: var(--tk-use-tint); }
+.tk-linked > b > svg { position: relative; display: block; width: 60px; height: 60px; fill: var(--tk-use); } .tk-linked path { transition: none; }
+.tk-linked > b path { fill: none; stroke: var(--tk-on-pri); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 17; }
+.tk-linked > svg { position: absolute; inset: 0; width: 232px; height: 112px; overflow: visible; opacity: 0; fill: var(--tk-use-tint); stroke: color-mix(in srgb, var(--tk-use) 50%, transparent); stroke-width: 1.4; }
+.tk-linked > svg > circle { transform-box: fill-box; transform-origin: center; } .tk-linked circle:nth-child(1) { --x: 60px; --y: 30px; } .tk-linked circle:nth-child(2) { --x: 70px; --y: -6px; } .tk-linked circle:nth-child(3) { --x: 50px; --y: -36px; } .tk-linked circle:nth-child(4) { --x: -60px; --y: 34px; } .tk-linked circle:nth-child(5) { --x: -70px; --y: 4px; } .tk-linked circle:nth-child(6) { --x: -56px; --y: -32px; }
+.tk-linked.is-on > i > u { opacity: 0; animation-play-state: paused; } .tk-linked.is-on > :is(b, svg) { opacity: 1; } .tk-linked.is-on > span { opacity: 0; transform: translateX(var(--to)) scale(0.4); }
+.tk-linked.is-on > i::before, .tk-linked.is-on > i::after { animation: tk-linked-line var(--tk-page) 0.14s backwards, tk-linked-off 0.1s var(--join) backwards; }
+.tk-linked.is-on > b > svg { animation: tk-linked-tick var(--tk-pop) 0.34s backwards; } .tk-linked.is-on > b path { animation: tk-linked-check 0.22s 0.44s ease-out backwards; }
+.tk-linked.is-on > span { animation: tk-linked-join var(--tk-page) var(--join) backwards; } .tk-linked.is-on > b { animation: tk-linked-grow var(--tk-pop) var(--join) backwards; }
+.tk-linked.is-on > b::before { animation: tk-linked-halo var(--tk-pop) calc(var(--join) + 0.04s) backwards; }
+.tk-linked.is-on > svg > circle { animation: tk-linked-burst var(--tk-pop) calc(var(--join) + 0.08s) backwards; } .tk-linked.is-on circle:nth-child(2n) { animation-delay: calc(var(--join) + 0.12s); } .tk-linked.is-on circle:nth-child(3n) { animation-delay: calc(var(--join) + 0.16s); }
+@keyframes tk-linked-in { from { opacity: 0; transform: translateX(var(--from)); } }
+@keyframes tk-linked-go { to { background-position-x: -10px; } }
+@keyframes tk-linked-line { from { transform: scaleX(0); } }
+@keyframes tk-linked-off { from { opacity: 1; } }
+@keyframes tk-linked-tick { from { opacity: 0; transform: scale(0.3); } }
+@keyframes tk-linked-check { from { stroke-dashoffset: 17; } }
+@keyframes tk-linked-join { from { opacity: 1; transform: none; } 30% { opacity: 1; } }
+@keyframes tk-linked-grow { from { transform: scale(0.4667); } }
+@keyframes tk-linked-halo { from { opacity: 0; transform: scale(0.5); } }
+@keyframes tk-linked-burst { from { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.2); } }
 .tk-bone { display: block; height: 12px; border-radius: 99px; background-color: var(--tk-chip); background-image: linear-gradient(100deg, transparent 35%, var(--tk-soft) 50%, transparent 65%); background-size: 220% 100%; animation: tk-shine 1.6s ease-in-out infinite; }
 @keyframes tk-shine { from { background-position: 140% 0; } to { background-position: -60% 0; } }
 .tk-prog { height: 6px; border-radius: 99px; background: var(--tk-chip); overflow: hidden; }

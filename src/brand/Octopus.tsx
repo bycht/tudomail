@@ -12,7 +12,7 @@ export function Lockup(){
     <path className="tk-fade" d={wordmark} fill="var(--tk-ink)"/>
   </svg>
 }
-// Nothing left to do, first run, and while a tool is being made.
+// Nothing left to do, and the first run. What went well has its own picture, see ui/Linked.tsx.
 export function IdleOctopus({size=168}:{size?:number}){
   return <svg className="tk-idle" width={size} height={Math.round(size*.8)} viewBox="0 0 168 134" aria-hidden="true">
     <ellipse cx="84" cy="124" rx="34" ry="5" fill="var(--tk-chip)"/>

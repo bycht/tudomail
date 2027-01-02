@@ -4,7 +4,7 @@ import {tr} from '../i18n.ts'
 import {Icon} from '../design/icons.tsx'
 import {Btn,Ib,Mark,Spin,Switch} from '../ui/parts.tsx'
 import {serviceMark} from '../ui/Face.tsx'
-import {IdleOctopus} from '../brand/Octopus.tsx'
+import {Linked} from '../ui/Linked.tsx'
 import {play} from '../design/motion.ts'
 import {detectService,needsMicrosoftLogin,services,type MailProblem,type Service} from '../mailAccounts.ts'
 import {titleOf} from '../mailboxes.ts'
@@ -104,7 +104,7 @@ function Box({join}:{join:Join}){
   const link=kind==='gmail'?{text:tr('Make one at Google'),url:'https://myaccount.google.com/apppasswords'}:kind==='icloud'?{text:tr('Make one at Apple'),url:'https://account.apple.com/account/manage'}:undefined
   const ports=(el:Element,list:[993|143|465|587,string][],value:number,set:(n:never)=>void,name:string)=>choiceMenu(el,list.map(([n,sub])=>({value:n as number,label:String(n),sub})),value,n=>set(n as never),152,name)
   const steps=[tr('Find the server'),tr('Try receiving'),tr('Try sending')]
-  return <Over name="join" shut={tr('Close')} onShut={leave} z={52}><section className="tk-dialog tk-join" role="dialog" aria-label={head} data-box="">
+  return <Over name="join" shut={tr('Close')} onShut={leave} z={52} step={step}><section className="tk-dialog tk-join" role="dialog" aria-label={head} data-box="">
     <header>{step!=='pick'&&step!=='done'&&!old&&<Ib icon="ArrowLeft" label={tr('Back')} tip={false} style={{marginLeft:-8}} onClick={up}/>}<h2>{head}</h2><Ib icon="XMark" label={tr('Close')} tip={false} onClick={leave}/></header>
     {step==='pick'&&<><div className="tk-brands">{brand('gmail','Gmail')}{brand('icloud','iCloud')}{brand('qq',titleOf('qq'))}{brand('netease',titleOf('netease'))}{brand('custom',tr('Your own domain'),'@')}<button type="button" onClick={()=>go('more')}><span className="tk-av is-32 is-org" aria-hidden="true">…</span><span>{tr('Other mailboxes')}</span></button></div>
       <p className="tk-sub">{tr('It takes the “app password” of your mailbox. Only IMAP and SMTP with a password work.')}</p></>}
@@ -126,7 +126,7 @@ function Box({join}:{join:Join}){
       {at!==undefined&&<ul className="tk-tasks">{steps.map((label,i)=>{const wrong=problem?.at===i;return <li key={label} className={i>at?'is-off':undefined}>{i<at?<Mark ok/>:i>at?<Mark off>{i+1}</Mark>:wrong?<span className="tk-num" style={{background:'var(--tk-red)',color:'var(--tk-on-pri)'}}><Icon name="XMark" size={12}/></span>:<span className="tk-spin" style={{margin:'0 2px'}}/>}<span>{label}</span><span className="tk-sub">{i===0&&at>0?host:''}</span></li>})}</ul>}
       {(bad(2)||bad(-2))&&<p className="tk-help is-bad" role="alert"><Icon name="ExclamationTriangle" size={14}/>{bad(2)||bad(-2)}</p>}
       <footer><Btn tone="quiet" onClick={up}>{old?tr('Cancel'):tr('Back')}</Btn><button className="tk-btn is-pri" type="submit" disabled={off}><span>{busy?tr('Connecting'):problem?tr('Try once more'):old?tr('Save'):tr('Connect it')}</span></button></footer></form>}
-    {step==='done'&&<><div className="tk-empty" style={{padding:'12px 0'}}><IdleOctopus size={140}/><div><b>{tr('You are connected')}</b><p>{tr('The latest 50 emails come first. What needs doing shows up on Today by itself.')}</p></div></div>
+    {step==='done'&&<><div className="tk-empty" style={{padding:'12px 0'}}><Linked on>{known?serviceMark(title):'@'}</Linked><div><b>{tr('You are connected')}</b><p>{tr('The latest 50 emails come first. What needs doing shows up on Today by itself.')}</p></div></div>
       <footer><Btn tone="quiet" onClick={()=>void shut().then(start)}>{tr('Back to Today')}</Btn>{!connected&&<Btn tone="pri" onClick={()=>void shut().then(()=>{start();view({ai:true})})}>{tr('Connect AI next')}</Btn>}</footer></>}
   </section></Over>
 }

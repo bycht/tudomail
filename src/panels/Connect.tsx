@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import {tr} from '../i18n.ts'
 import {Icon} from '../design/icons.tsx'
 import {Btn,Ib,Spin} from '../ui/parts.tsx'
-import {IdleOctopus} from '../brand/Octopus.tsx'
+import {Linked} from '../ui/Linked.tsx'
 import {inbox,useAI,useData} from '../store.ts'
 import {useView,view} from '../view.ts'
 import {closeOver} from '../stage.ts'
@@ -61,18 +61,18 @@ function Box(){
     go('done')
   }
   useEffect(()=>{if(first==='plan')void plan()},[])
-  const via=account.provider==='chatgpt'?'ChatGPT':'OpenAI API key',name=step==='pick'?tr('Let AI read along'):step==='wait'?tr('Sign in in the browser'):step==='key'?tr('Enter an API key'):via
-  return <Over name="net" shut={tr('Close')} onShut={leave} z={52}><section className="tk-dialog tk-join" role="dialog" aria-label={name} data-box="">
+  const done=step==='done',planned=account.provider==='chatgpt',via=planned?'ChatGPT':'OpenAI API key',name=step==='pick'?tr('Let AI read along'):step==='wait'?tr('Sign in in the browser'):step==='key'?tr('Enter an API key'):via
+  return <Over name="net" shut={tr('Close')} onShut={leave} z={52} step={step}><section className="tk-dialog tk-join" role="dialog" aria-label={name} data-box="">
     <header>{(step==='wait'||step==='key')&&<Ib icon="ArrowLeft" label={tr('Back')} tip={false} style={{marginLeft:-8}} onClick={()=>{turn.current++;cancelConnection();check(false);setBad('');go('pick')}}/>}<h2>{name}</h2><Ib icon="XMark" label={tr('Close')} tip={false} onClick={leave}/></header>
     {step==='pick'&&<><p className="tk-dim">{tr('Once connected, it reads new mail for you and turns what needs doing into cards.')}</p>{(bad||wrong)&&<div className="tk-note is-bad"><Icon name="ExclamationTriangle"/><span>{bad||wrong!.text}</span></div>}<AiWays pick={way=>{if(way==='plan')void plan();else{setBad('');go('key')}}}/>
       <p className="tk-sub">{tr('Only the subject and the first 6,000 characters are sent, and mail in another language in full to translate it. Attachments, codes and pickup numbers never are.')}</p><footer><Btn tone="quiet" onClick={leave}>{welcome.current?tr('Not now'):tr('Cancel')}</Btn></footer></>}
-    {step==='wait'&&<><div className="tk-empty" style={{padding:'12px 0'}}><IdleOctopus size={140}/><div><b>{tr('ChatGPT is open in the browser')}</b><p>{tr('Agree over there, then come back here.')}</p></div></div>
-      <footer><Btn tone="quiet" onClick={()=>{turn.current++;cancelConnection();go('pick')}}>{tr('Don’t sign in')}</Btn><Btn icon="ArrowTopRightOnSquare" onClick={()=>{turn.current++;cancelConnection();void plan()}}>{tr('Open it again')}</Btn></footer></>}
+    {(step==='wait'||done)&&<div className="tk-empty" style={{padding:'12px 0'}}><Linked on={done}><Icon name={done&&!planned?'Key':'ChatBubbleLeftRight'}/></Linked>{done?<div><b>{tr('All connected')}</b><p>{planned?account.account?tr('Using the plan of {0}',account.account):tr('Using your ChatGPT plan'):tr('Paid by use, the bill is with OpenAI')}</p></div>:
+      <div><b>{tr('ChatGPT is open in the browser')}</b><p>{tr('Agree over there, then come back here.')}</p></div>}</div>}
+    {step==='wait'&&<footer><Btn tone="quiet" onClick={()=>{turn.current++;cancelConnection();go('pick')}}>{tr('Don’t sign in')}</Btn><Btn icon="ArrowTopRightOnSquare" onClick={()=>{turn.current++;cancelConnection();void plan()}}>{tr('Open it again')}</Btn></footer>}
     {step==='key'&&<form onSubmit={e=>{e.preventDefault();void verify()}} style={{display:'contents'}} autoComplete="off"><label className="tk-label"><span>OpenAI API key</span><span className={clsx('tk-field',bad&&'is-bad')}><input type="password" value={key} placeholder="sk-" maxLength={1024} autoComplete="off" spellCheck={false} readOnly={checking} onChange={e=>{setKey(e.target.value);setBad('')}} aria-label="OpenAI API key"/></span>
         {bad?<span className="tk-help is-bad"><Icon name="ExclamationTriangle" size={14}/>{bad}</span>:<span className="tk-help">{tr('One that may use GPT-6.3 Astra. It stays on this computer, encrypted by the system')}</span>}</label>
       <footer><Btn tone="quiet" onClick={()=>{turn.current++;window.breeze?.ai.cancel();check(false);go('pick')}}>{tr('Back')}</Btn><button className="tk-btn is-pri" type="submit" disabled={!key.trim()||checking}>{checking&&<Spin/>}<span>{checking?tr('Checking it'):tr('Check it')}</span></button></footer></form>}
-    {step==='done'&&<><div className="tk-empty" style={{padding:'12px 0'}}><IdleOctopus size={140}/><div><b>{tr('All connected')}</b><p>{account.provider==='chatgpt'?account.account?tr('Using the plan of {0}',account.account):tr('Using your ChatGPT plan'):tr('Paid by use, the bill is with OpenAI')}</p></div></div>
-      {earlier>0&&<label className="tk-check tk-host" style={{cursor:'pointer'}}><input className="tk-box" type="checkbox" checked={old} onChange={()=>setOld(!old)}/><span>{earlier===1?tr('Read the email that is already here too'):tr('Read the {0} emails that are already here too',earlier)}</span></label>}
+    {done&&<>{earlier>0&&<label className="tk-check tk-host" style={{cursor:'pointer'}}><input className="tk-box" type="checkbox" checked={old} onChange={()=>setOld(!old)}/><span>{earlier===1?tr('Read the email that is already here too'):tr('Read the {0} emails that are already here too',earlier)}</span></label>}
       <footer><Btn tone="pri" onClick={()=>{if(old)void lookBack();void shut()}}>{tr('Start reading')}</Btn></footer></>}
   </section></Over>
 }

@@ -31,5 +31,5 @@
 /* ---------- 减少动态效果 ---------- */
 @media (prefers-reduced-motion: reduce) {
   .tk *, .tk *::before, .tk *::after { transition-duration: 0.01ms !important; transition-delay: 0s !important; }
-  .tk-float, .tk-typing > i, .tk-bone { animation: none; } .tk-spin { animation-duration: 2s; }
+  .tk-float, .tk-typing > i, .tk-bone, .tk-linked *, .tk-linked > i::before, .tk-linked > i::after { animation: none; } .tk-spin { animation-duration: 2s; }
 }
