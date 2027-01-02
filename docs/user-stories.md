@@ -1,4 +1,4 @@
-# Tudo Mail · Product brief and user stories
+# Tako Mail · Product brief and user stories
 
 ## A day in the inbox
 
@@ -25,7 +25,7 @@ As the recipient of a request, I want to see the sender, the question and any re
 - A meeting invitation preserves the actual question and the date or time when available. The original stays accessible.
 - Reply opens an editable draft addressed to the right person. A different reply-to address is visible in the original.
 - A suggested reply stays editable. Closing the editor preserves the draft.
-- Choosing No reply needed clears the action, keeps the message searchable and sends nothing.
+- Ticking a card off clears the action, keeps the message under Done and sends nothing.
 
 ## 02 · Review an offer
 
@@ -34,9 +34,8 @@ As someone considering a trial, I want to verify the benefit, terms and deadline
 **Acceptance criteria**
 
 - The card shows the offer and the terms available in the message. Missing terms stay unspecified.
-- A supported application requires confirmation. Additional clicks while it is being submitted have no effect.
-- A receipt distinguishes submission from approval. An incomplete request explains what remains to be done.
-- The demo models a completed submission awaiting review. For imported mail, the user inspects the URL and continues on the provider’s site. Marking the local task done makes no claim about the provider’s decision.
+- Applying happens on the provider’s page. I see where the link really goes before it opens.
+- When I come back, I say whether it is done. Until then the card stays. Marking it done makes no claim about the provider’s decision.
 
 ## 03 · Catch up on newsletters and manage subscriptions
 
@@ -44,12 +43,12 @@ As a newsletter reader, I want to understand what is new and decide which issues
 
 **Acceptance criteria**
 
-- Today shows highlights from unread publications separately from the task count. Briefing lets me search, open the original, read earlier issues and mark the visible results as read. None of these actions starts an unsubscribe request.
-- In Manage subscriptions, multiple messages from one list appear as a single choice. Different lists using the same sender remain separate when list identifiers are available.
+- Subscriptions shows the newest issue of each publication with the one line that stands out, apart from the tasks on Today. I can open the issue, read earlier ones and mark them all read. None of these actions starts an unsubscribe request.
+- Under Manage, multiple messages from one list appear as a single choice. Different lists using the same sender remain separate when list identifiers are available.
 - I can review the selected lists and leave individual publications unchecked before confirming.
 - The demo reports each outcome. A subscription that requires another confirmation stays open until resolved.
-- In the Windows reader I can send a one-click request for an eligible list. In Briefing I can select several lists and send one verified request per list and receiving address. My original messages stay available.
-- Each accepted request is labeled as submitted. Failed, unverified and uncertain requests stay open. I can use a publisher link if available. Auto-archive remains a separate local choice.
+- On Windows I can send a one-click request for an eligible list from an open issue. Under Manage I can select several lists and send one verified request per list and receiving address. My original messages stay available.
+- Each accepted request is labeled as submitted. Failed, unverified and uncertain requests stay open. I can use a publisher link if available. Sending new issues straight to Done remains a separate local choice.
 
 ## 04 · Copy a sign-in code
 
@@ -57,14 +56,15 @@ As someone in the middle of signing in, I want to copy the latest valid code wit
 
 **Acceptance criteria**
 
-- Show the sender, arrival time and code on the card. Show expiry when the message states it.
-- With Tudo Mail running on Windows, I can copy a newly received code directly from a notification and keep typing in my browser. The notification hides the digits. A newer code from the same sender replaces the previous shortcut.
+- Show the sender and the code on the card, and how long it is valid when the message states it.
+- With Tako Mail running on Windows, I can copy a newly received code directly from a notification and keep typing in my browser. The notification hides the digits. A newer code from the same sender replaces the previous shortcut.
 - One click copies the digits, including leading zeroes. Confirm only after the copy succeeds.
-- Expired codes lose priority and cannot be copied from the card. Demo codes can be regenerated locally.
+- Expired codes cannot be copied from the card and leave Today after half an hour.
+- A code that could not be recognized keeps its card, which leads to the email.
 
 ## 05 · Connect once and choose how usage is billed
 
-I already pay for AI. I want to choose which account or API key Tudo Mail uses, understand what it will read and keep control of spending.
+I already pay for AI. I want to choose which account or API key Tako Mail uses, understand what it will read and keep control of spending.
 
 **Acceptance criteria**
 
@@ -82,9 +82,10 @@ An email offers me several times. Another lists the documents I need to bring. I
 
 - After I connect, the desktop app prepares incoming local messages in the background. I can keep reading mail or switch inboxes.
 - A message leads with the outcome, change or next step and retains relevant dates, amounts and conditions. An informational message can have a summary without a task. The original stays available.
-- A time choice opens its prepared draft when the sender explicitly asks me to pick one. I get a normal reply editor for open questions. A request for several required items shows them together. A change can include the previous and current values and a copyable reference.
+- A choice on a card writes the reply, and I check it before it goes. I get a normal reply field for open questions. A request for several required items shows them together. A change can include the previous and current values and a copyable reference.
 - A notification can stay in Inbox. A detected login code is handled on this device.
-- When I correct a card, archive a message or start a draft, a delayed model result must respect my work. I can undo a correction.
+- When I correct a card, finish a message or start a draft, a delayed model result must respect my work. I can undo a correction.
+- A card that is not sure, misses a fact or does not add up says so and offers to ask.
 - Existing cards and drafts remain usable after I disconnect. Only my decisions trigger external actions.
 
 ## 07 · Use my preferred language
@@ -100,9 +101,9 @@ As a reader who works across languages, I want to switch the interface without s
 
 I use a personal mailbox and an address on my website. I want one place to find mail and decide what needs my attention.
 
-- I can connect a mailbox using its full address. If Tudo Mail finds no configuration, I can choose a host or enter my IMAP and SMTP details separately.
+- I can connect a mailbox using its full address. If Tako Mail finds no configuration, I can choose a host or enter my IMAP and SMTP details separately.
 - Inbox, Today, search and unread counts combine all active mailboxes. Reading a message requires no account switch.
-- I can name and color a mailbox directly in the accounts list. I see the same label on messages and when I choose a sender. A local label never changes my outgoing name.
+- I can name a mailbox in Settings. I see the same name on messages and when I choose a sender. It never changes my outgoing name.
 - When two providers deliver the same message, I see one item and one decision. A second message with different content stays separate.
 - Pausing a mailbox stops its network activity. Other accounts keep receiving messages. Removing it leaves the original mailbox alone and preserves shared items, drafts and sent records.
 - After I restart, new mail can arrive without another sign-in. Adding a mailbox does not automatically spend AI credits on its initial history.
@@ -123,7 +124,7 @@ I want to defer a decision without losing its context or copying a date into ano
 
 - I can choose a preset or pick a date on the calendar, adjust the time with the keyboard and check the result before saving.
 - I can move across months and years. Past or impossible times cannot be saved.
-- Snoozing keeps the message and its draft together. The action returns when due or when I next open Tudo Mail.
+- Putting it off keeps the message and its draft together. It returns when due or when I next open Tako Mail.
 
 ## 11 · Follow up if nobody replies
 
@@ -139,8 +140,8 @@ As someone who keeps in touch by email, I want to follow the conversation with a
 
 **Acceptance criteria**
 
-- Inbox defaults to List, where every received email opens individually. I can select Topics or People, and the app remembers my choice. Looking up a conversation from a message keeps my preferred view, filters and place in the list.
-- Topics and People place incoming and locally archived messages on the left and my sent replies on the right. Dates, subjects, addresses and attachments provide context. I can search, read the original and answer an earlier message.
+- Inbox defaults to Mail, where every received email opens individually. I can select Topics or Conversations, and the app remembers my choice. Looking up a conversation from a message keeps my preferred view, filters and place in the list.
+- Conversations place incoming and finished messages on the left and my sent replies on the right. Dates, subjects, addresses and attachments provide context. I can search, read the original and answer an earlier message.
 - A known service can have several addresses under one name and logo. A matching display name alone cannot merge contacts. I can rename, merge and separate contacts locally without changing the original messages.
 - My visible recipients determine where a sent copy appears. Bcc never becomes a chat contact. The reply editor shows its actual destination. A different Reply-To or a group of recipients requires review.
 - On Windows, a provider’s readable Sent folder supplies earlier replies in pages. On file import I can identify my sending addresses for that batch. Drafts remain available after restart.
@@ -172,19 +173,20 @@ I want to read a conversation and compose a reply in my preferred language while
 
 | Task | Observable outcome |
 | --- | --- |
-| Reorder the music program | Move an act up one place. Its performer, program and position match the editable draft. |
-| Account for stock | With five full boxes available, the example requires another 16 boxes and has ten pieces left over. |
-| Read a routine receipt | The acknowledgement is in Inbox and creates no task. |
+| Copy a code | The user resumes sign-in with the right digits and no unnecessary detour. |
+| Pick two seats | The reply names both seats, and the user knows that nothing was sent before choosing Send. |
+| Answer in another language | The user can point out what the other side will read. |
+| Finish and bring back | The user finishes an email in any of the three ways, finds it under Done and puts it back. |
+| Put something off | The user selects a date next month and the email returns at the chosen local time. |
+| Correct a card | The user changes what a card is about without asking how. |
+| Make a tool | The user splits an amount between people and can say where the numbers come from. |
+| Find an invoice | The user can see their request and the revised invoice in a single conversation and reply to the right address. |
+| Read a newsletter | The user finds what stands out and a prior issue without entering subscription management. |
+| Review subscriptions | The intended lists are kept and any pending confirmation remains visible. |
+| Notice a false sender | The user sees why the links are off and moves the email to the junk. |
 | Connect two accounts | One inbox shows new messages from each address, including a single copy of one shared delivery. |
 | Reply to a forwarded message | The expected domain address appears in From and stays selected after a restart. |
 | Fix one rejected address | The next submission includes only the previously rejected address. |
-| Schedule a reminder | The user selects a date next month and the action returns at the chosen local time. |
 | Change language | The user can switch languages, find the same draft after restarting, and switch back. |
-| Connect AI | The user can identify who pays for requests before granting access. |
-| Review new cards | The user can explain what changed and answer an open question without picking an option. |
-| Find an invoice | The user can see their request and the revised invoice in a single conversation and reply to the right address. |
-| Read a briefing | The user can find the latest update and a prior issue without entering subscription management. |
-| Reply | The user understands the request and controls the final send. |
-| Apply | The user can tell whether the next step belongs to them or the provider. |
-| Review subscriptions | The intended lists are kept and any pending confirmation remains visible. |
-| Copy a code | The user resumes sign-in with the right digits and no unnecessary detour. |
+| Connect AI | The user can identify who pays for requests and what is sent before granting access. |
+| Read a routine receipt | The acknowledgement is in Inbox and creates no task. |
