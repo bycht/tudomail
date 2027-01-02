@@ -30,6 +30,7 @@
   --tk-tint: rgba(10, 115, 251, 0.08);
   --tk-ring: rgba(10, 115, 251, 0.18);
   --tk-slot: #F3F8FF;
+  --tk-mine: #D8E9FE;
   --tk-reply: #0A73FB;
   --tk-use: #0A8F6A;
   --tk-do: #DE5206;
@@ -100,6 +101,7 @@
   --tk-tint: rgba(90, 174, 255, 0.12);
   --tk-ring: rgba(90, 174, 255, 0.24);
   --tk-slot: #121F2C;
+  --tk-mine: #1E374C;
   --tk-reply: #5AAEFF;
   --tk-use: #3DD6A3;
   --tk-do: #FF9E5E;

@@ -95,7 +95,7 @@
 .tk-turn > small { padding: 0 14px; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
 .tk-turn > p { padding: 10px 14px 9px; border-radius: 18px 18px 18px 6px; background: var(--tk-block); font-size: 16px; line-height: 24px; }
 .tk-turn.is-mine { align-self: flex-end; align-items: flex-end; }
-.tk-turn.is-mine > p { border-radius: 18px 18px 6px 18px; background: var(--tk-pri); color: var(--tk-on-pri); }
+.tk-turn.is-mine > p { border-radius: 18px 18px 6px 18px; background: var(--tk-mine); }
 .tk-gist { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px 12px 12px; border-radius: var(--tk-r-12); background: var(--tk-tint); font-size: 16px; line-height: 24px; }
 .tk-gist > :is(img, svg) { width: 22px; height: 22px; margin-top: 1px; }
 /* 一行回信 */

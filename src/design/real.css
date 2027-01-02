@@ -3,7 +3,6 @@
 .tk-rich { max-width: 100%; color: #202124; }
 [data-theme="dark"] .tk-rich { padding: 14px; border-radius: 12px; background: #fff; }
 .tk-turn-all { display: block; margin-top: 6px; }
-.tk-turn.is-mine .tk-go { color: inherit; text-decoration-color: currentColor; }
 ::highlight(tako-mark) { background-color: #fdebae; }
 /* A picture that only exists as a name, and a ticket whose code is text. */
 .tk-pic-none { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 3 / 4; border-radius: 12px; background: var(--tk-soft); box-shadow: inset 0 0 0 1px var(--tk-rim); color: var(--tk-dim); } .tk-scan > .tk-pic-none { width: 168px; aspect-ratio: 1; }
