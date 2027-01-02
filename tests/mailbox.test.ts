@@ -39,7 +39,7 @@ test('Desktop and web IMAP clients and release files use the project version',()
   assert.equal(guide.split(/\r?\n/,1)[0],`${pkg.productName} ${pkg.version} · Windows`)
   for(const file of ['README.md','README.zh-CN.md','docs/guide.md']){
     const readme=readFileSync(new URL('../'+file,import.meta.url),'utf8')
-    const links=readme.match(/https:\/\/github\.com\/bycht\/tudomail\/releases\/[^"\s)]+/g)
+    const links=readme.match(/https:\/\/github\.com\/bycht\/tako-mail\/releases\/[^"\s)]+/g)
     assert.ok(links?.every(link=>link.endsWith('/tag/v'+pkg.version)),file)
     if(file==='docs/guide.md')continue
     const badge=readme.split('\n').find(line=>line.includes('href="./package.json"'))

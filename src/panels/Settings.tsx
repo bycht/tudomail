@@ -189,7 +189,7 @@ const Keys=()=><ul className="tk-keys">{keyRows.map(([say,keys])=><li key={say}>
 // ---- about ----
 function About(){
   return <><Option name="Tako Mail" say={tr('Version {0}',__VERSION__)}/>
-    <Option name={tr('Source code')} say="github.com/bycht/tudomail"><Btn icon="ArrowTopRightOnSquare" onClick={()=>void visit('https://github.com/bycht/tudomail')}>{tr('Open')}</Btn></Option>
+    <Option name={tr('Source code')} say="github.com/bycht/tako-mail"><Btn icon="ArrowTopRightOnSquare" onClick={()=>void visit('https://github.com/bycht/tako-mail')}>{tr('Open')}</Btn></Option>
     <Option name={tr('Fonts and icons')} say={tr('HarmonyOS Sans by Huawei, Heroicons by Tailwind Labs, animated after heroicons-animated. Used under their licences')}/></>
 }
 

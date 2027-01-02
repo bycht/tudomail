@@ -21,7 +21,7 @@ const generated=(path:string)=>[
 ].map(line=>JSON.stringify(line)).join('\n')
 const exit=(stdout='',code=0)=>({stdout,stderr:'',code})
 async function homeDir(t:TestContext){
-  const home=await mkdtemp(join(await realpath(tmpdir()),'tudo-avatar-test-'))
+  const home=await mkdtemp(join(await realpath(tmpdir()),'tako-avatar-test-'))
   t.after(async()=>rm(home,{recursive:true,force:true}))
   return home
 }

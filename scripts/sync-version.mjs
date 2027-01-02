@@ -23,9 +23,9 @@ update('release/Quick start.txt',source=>{
 })
 for(const file of ['README.md','README.zh-CN.md','docs/guide.md']){
   update(file,source=>{
-    const link=/https:\/\/github\.com\/bycht\/tudomail\/releases\/tag\/v\d+\.\d+\.\d+/g
+    const link=/https:\/\/github\.com\/bycht\/tako-mail\/releases\/tag\/v\d+\.\d+\.\d+/g
     assert.ok(source.match(link),`Missing preview download in ${file}`)
-    source=source.replace(link,`https://github.com/bycht/tudomail/releases/tag/v${version}`)
+    source=source.replace(link,`https://github.com/bycht/tako-mail/releases/tag/v${version}`)
     if(file==='docs/guide.md')return source
     const badge=/<a href="\.\/package\.json"><img [^>]+><\/a>/g
     assert.equal(source.match(badge)?.length,1,`Missing or duplicate version badge in ${file}`)

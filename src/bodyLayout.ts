@@ -60,7 +60,7 @@ function rules(list:CSSRuleList,media=true){
     const selector=rule.selectorText
     if(selector.length>512||!/^[-\w\s,.#*>+~]+$/.test(selector))continue
     fitWidth(rule.style)
-    const scoped=selector.replace(/(^|[\s,>+~])body(?![\w-])/gi,'$1.tudo-body')
+    const scoped=selector.replace(/(^|[\s,>+~])body(?![\w-])/gi,'$1.tako-body')
       .replace(/(^|[\s,>+~])img(?![\w-])/gi,'$1:is(img,:where([data-alt]))')
     result+=scoped+'{'+rule.style.cssText+'}'
   }
@@ -99,7 +99,7 @@ function messageContent(body:MailBody){
       if(props.id||props.lang||props.dir||props.title||props['aria-label']){
         el.id=String(metadata.push(props)-1)
       }
-      if(tag==='body')el.classList.add('tudo-body')
+      if(tag==='body')el.classList.add('tako-body')
       if(tag==='blockquote'&&props.cite)el.classList.add('gmail_quote')
       if(props.bgcolor)el.style.backgroundColor=props.bgcolor
       if(props.style){

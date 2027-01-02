@@ -42,7 +42,7 @@ export function createAvatarService(find=findAgent,run=launch,timeout=4*60_000){
       const state=await probe(tool,run,signal)
       signal.throwIfAborted()
       if(state!=='ready')return {ok:false,error:state}
-      cwd=await mkdtemp(join(await realpath(tmpdir()),'tudo-avatar-'))
+      cwd=await mkdtemp(join(await realpath(tmpdir()),'tako-avatar-'))
       // An API-key-only Grok installation can have no home folder until the first request.
       if(agent==='grok'&&tool.env.XAI_API_KEY)await mkdir(tool.home,{recursive:true,mode:0o700})
       const collect=await trackOutput(agent,tool.home,cwd)

@@ -2,7 +2,7 @@
   <h1><img src="./release/previews/mascot.svg" width="80" align="middle" alt=""><br>Tako Mail</h1>
   <p><b>开源 AI 邮件客户端，直接在邮件里办事。</b></p>
   <p><a href="#mailos">mailOS</a> · <a href="#ai-actions">AI Actions</a> · <a href="#双向翻译">双向翻译</a> · <a href="#往来和主题">往来和主题</a></p>
-  <p><a href="https://github.com/bycht/tudomail/releases/tag/v0.14.4">下载 Windows 预览版</a> · <a href="#开始使用">试用示例邮箱</a> · <a href="./README.md">English</a></p>
+  <p><a href="https://github.com/bycht/tako-mail/releases/tag/v0.14.4">下载 Windows 预览版</a> · <a href="#开始使用">试用示例邮箱</a> · <a href="./README.md">English</a></p>
   <a href="./package.json"><img src="https://img.shields.io/badge/预览版-0.14.4-0A73FB?style=flat-square" alt="预览版 0.14.4"></a>
   <a href="./docs/guide.md#get-started"><img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT 许可证"></a>
@@ -80,9 +80,9 @@
 
 </details>
 
-截图和离线演示用的是 `main` 里的新界面。0.14.4 预览包还是旧界面和旧名字 Tudo Mail，用法看[它自己的说明](https://github.com/bycht/tudomail/blob/v0.14.4/docs/guide.md)。换上新界面的安装包会随下一个预览版发布。
+截图和离线演示用的是 `main` 里的新界面。0.14.4 预览包还是旧界面和旧名字 Tudo Mail，用法看[它自己的说明](https://github.com/bycht/tako-mail/blob/v0.14.4/docs/guide.md)。换上新界面的安装包会随下一个预览版发布。
 
-**接入自己的邮箱。** 从[预览版发布页](https://github.com/bycht/tudomail/releases/tag/v0.14.4)下载 Windows x64 安装包或免安装 ZIP。两者均未签名，请先[核对 SHA-256](./docs/guide.md#get-started)。免安装版需完整解压，再打开文件夹里的程序。用应用专用密码或授权码[加邮箱](./docs/guide.md#add-your-mailbox)。邮箱需支持通过 TLS 使用密码认证的 IMAP 和 SMTP，暂不支持仅允许 OAuth 的邮箱，例如 Outlook。
+**接入自己的邮箱。** 从[预览版发布页](https://github.com/bycht/tako-mail/releases/tag/v0.14.4)下载 Windows x64 安装包或免安装 ZIP。两者均未签名，请先[核对 SHA-256](./docs/guide.md#get-started)。免安装版需完整解压，再打开文件夹里的程序。用应用专用密码或授权码[加邮箱](./docs/guide.md#add-your-mailbox)。邮箱需支持通过 TLS 使用密码认证的 IMAP 和 SMTP，暂不支持仅允许 OAuth 的邮箱，例如 Outlook。
 
 ## 数据与隐私
 

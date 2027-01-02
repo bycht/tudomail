@@ -2,11 +2,11 @@
 
 [Overview](../README.md) · [Mailboxes](#add-your-mailbox) · [Today](#today) · [Inbox](#inbox-views) · [Subscriptions](#subscriptions) · [Import](#import-mail) · [Shortcuts](#keyboard-shortcuts) · [AI actions](./ai-actions.md)
 
-This guide describes the new interface. The 0.14.4 preview still has the previous one, under the previous name Tudo Mail, and comes with [its own guide](https://github.com/bycht/tudomail/blob/v0.14.4/docs/guide.md).
+This guide describes the new interface. The 0.14.4 preview still has the previous one, under the previous name Tudo Mail, and comes with [its own guide](https://github.com/bycht/tako-mail/blob/v0.14.4/docs/guide.md).
 
 ## Get started
 
-1. Choose the installer or ZIP from the [Windows preview](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both builds are unsigned. Compare the SHA-256 hash of your download with the matching entry in the `.sha256` file.
+1. Choose the installer or ZIP from the [Windows preview](https://github.com/bycht/tako-mail/releases/tag/v0.14.4). Both builds are unsigned. Compare the SHA-256 hash of your download with the matching entry in the `.sha256` file.
 2. Run the installer and open the app from Start. For the portable version, extract the entire ZIP and run the program inside the extracted folder. Keep the files together.
 3. On the first page, choose **Add a mailbox** to connect your own mail, or **See the sample first**. The sample simulates sending, applying and unsubscribing. Open it again at any time in **Settings → Mailboxes → See the sample**, and go back with **Leave the sample**. Your own mail is not touched.
 

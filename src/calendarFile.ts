@@ -30,7 +30,7 @@ function eventOf(raw:unknown,now:number){
     end!==undefined&&(!valid(end)||end<=start))return
   const next=new Date(start)
   next.setDate(next.getDate()+1)
-  return ['BEGIN:VEVENT','UID:'+crypto.randomUUID()+'@tudomail.local','DTSTAMP:'+iso(now),
+  return ['BEGIN:VEVENT','UID:'+crypto.randomUUID()+'@tako-mail.local','DTSTAMP:'+iso(now),
     ...(allDay?['DTSTART;VALUE=DATE:'+date(start),'DTEND;VALUE=DATE:'+date(+next)]:
       ['DTSTART:'+iso(start),...(end===undefined?[]:['DTEND:'+iso(end)])]),
     'SUMMARY:'+calendarText(title.trim()),'END:VEVENT']
