@@ -17,7 +17,7 @@ import {putBack,tick,canTick} from '../done.ts'
 import {lineMenu} from '../menus.ts'
 import {byId,deckOf,isAuto,isDone,isPaper,isTalk,isTopicId,talkById,talkFor} from '../lists.ts'
 import {tasksOn,type Task} from '../board.ts'
-import {useLine} from '../views/Row.tsx'
+import {Under,useLine} from '../views/Row.tsx'
 import {placeLooks} from '../shell/Side.tsx'
 import {LetterPage} from './Letter.tsx'
 import {TalkPage} from './Talk.tsx'
@@ -68,7 +68,7 @@ function SideRow({id,task}:{id:string,task?:Task}){
   return <div className={clsx('tk-row',task||over?'is-task':fresh&&'is-new')} aria-current={cur||undefined} data-row={id} data-f={'side-'+id} onContextMenu={e=>lineMenu(e,id)}>
     <button className="tk-hitbox" type="button" aria-label={tr('Open: {0}',line.title)} onClick={()=>open(id)}/>
     <span className="tk-who" data-f={'who-'+id} data-fit=""><Face who={line.who} size={40}/>{kind&&<Badge kind={kind} cast={task?.cast??line.cast}/>}</span>
-    <span className="tk-row-t"><span className="tk-row-a"><b>{top}</b>{fresh&&<i className="tk-dot" role="img" aria-label={tr('New')}/>}<time className={task?.soon?'tk-soon':undefined}>{at}</time></span><span className="tk-row-b">{under}{line.how&&<span className="tk-how">{tr(', {0}',line.how.text)}</span>}</span></span>
+    <span className="tk-row-t"><span className="tk-row-a"><b>{top}</b>{fresh&&line.news===undefined&&<i className="tk-dot" role="img" aria-label={tr('New')}/>}<time className={task?.soon?'tk-soon':undefined}>{at}</time></span><Under news={line.news}>{under}{line.how&&<span className="tk-how">{tr(', {0}',line.how.text)}</span>}</Under></span>
     {ok&&(l?canTick(l):true)&&<Ib icon="Check" className="is-tick tk-row-ok" label={tr('Finished')} hot="E" onClick={()=>tick(id)}/>}
     {over&&l&&isDone(l)&&!isAuto(l)&&<Ib icon="InboxArrowDown" className="is-back tk-row-ok" label={tr('Put back')} hot="E" onClick={()=>putBack(id)}/>}
   </div>

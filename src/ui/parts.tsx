@@ -1,7 +1,8 @@
 import {useLayoutEffect,useRef,type ComponentProps,type CSSProperties,type ReactNode,type Ref} from 'react'
 import clsx from 'clsx'
+import {tr} from '../i18n.ts'
 import {Icon,Solid,type IconName} from '../design/icons.tsx'
-import {glide,roll} from '../design/motion.ts'
+import {beat,glide,play,roll} from '../design/motion.ts'
 import {kindIcon,kindName} from '../cards/kinds.ts'
 import {hueOf,type CardKind} from '../cards/spec.ts'
 
@@ -25,6 +26,20 @@ export function Count({n,className='tk-pill',as:Tag='em'}:{n:number|string|undef
   const ref=useRef<HTMLElement>(null)
   useLayoutEffect(()=>{if(ref.current?.parentElement)roll(ref.current.parentElement)},[n])
   return n?<Tag ref={ref as Ref<never>} className={className||undefined} data-roll=""><span>{n}</span></Tag>:null
+}
+export const capped=(n:number,top=999)=>n>top?top+'+':n
+/** How many emails behind a line are unread. The number rolls, and shrinks away with the last one. */
+export function News({n}:{n:number}){
+  const ref=useRef<HTMLElement>(null),last=useRef(n),was=useRef(n)
+  if(n)last.current=n
+  useLayoutEffect(()=>{
+    const el=ref.current
+    if(el?.parentElement&&n)roll(el.parentElement)
+    if(el&&n&&!was.current)play(el,[{transform:'scale(.3)',opacity:0},{transform:'none',opacity:1}],beat.pop)
+    was.current=n
+  },[n])
+  const text=capped(last.current,99)
+  return text?<em ref={ref} className={clsx('tk-new',!n&&'is-off')} data-roll="" role="img" aria-label={tr('{0} unread',text)} aria-hidden={!n||undefined}><span>{text}</span></em>:null
 }
 /** Keeps the selected background sliding inside one group. */
 export function useGlide<T extends HTMLElement>(...watch:unknown[]){

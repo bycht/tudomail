@@ -80,7 +80,7 @@
 
 </details>
 
-截图和离线演示用的是 `main` 里的新界面。0.14.4 预览包还是旧界面和旧名字 Tudo Mail，换上新界面的安装包会随下一个预览版发布。
+截图和离线演示用的是 `main` 里的新界面。0.14.4 预览包还是旧界面和旧名字 Tudo Mail，用法看[它自己的说明](https://github.com/bycht/tudomail/blob/v0.14.4/docs/guide.md)。换上新界面的安装包会随下一个预览版发布。
 
 **接入自己的邮箱。** 从[预览版发布页](https://github.com/bycht/tudomail/releases/tag/v0.14.4)下载 Windows x64 安装包或免安装 ZIP。两者均未签名，请先[核对 SHA-256](./docs/guide.md#get-started)。免安装版需完整解压，再打开文件夹里的程序。用应用专用密码或授权码[加邮箱](./docs/guide.md#add-your-mailbox)。邮箱需支持通过 TLS 使用密码认证的 IMAP 和 SMTP，暂不支持仅允许 OAuth 的邮箱，例如 Outlook。
 

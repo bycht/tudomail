@@ -1,7 +1,7 @@
 import {tr,type Message} from '../i18n.ts'
 import type {IconName} from '../design/icons.tsx'
 import {Icon} from '../design/icons.tsx'
-import {Count,useGlide} from '../ui/parts.tsx'
+import {Count,capped,useGlide} from '../ui/parts.tsx'
 import {Face} from '../ui/Face.tsx'
 import {Lockup} from '../brand/Octopus.tsx'
 import {go} from '../nav.ts'
@@ -16,7 +16,6 @@ export const placeLooks:Record<Place,{name:Message,icon:IconName}>={
   later:{name:'Later',icon:'Clock'},star:{name:'Starred',icon:'Star'},done:{name:'Done',icon:'ClipboardDocumentCheck'},
   sent:{name:'Sent',icon:'PaperAirplane'},drafts:{name:'Drafts',icon:'DocumentText'},trash:{name:'Trash',icon:'Trash'},
 }
-export const capped=(n:number,top=999)=>n>top?top+'+':n
 export const mac=/Mac|iP(?:hone|ad)/.test(typeof navigator==='undefined'?'':navigator.platform)
 export const modifier=mac?'⌘':'Ctrl'
 export function Side(){

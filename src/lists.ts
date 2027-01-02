@@ -30,6 +30,8 @@ export const isDone=(l:Letter)=>l.folder==='archive'&&(l.finished!==undefined||l
 export const isAuto=(l:Letter)=>l.folder==='archive'&&l.finished===undefined
 const inboxed=(l:Letter,box:Inbox,now:number)=>l.folder==='inbox'&&!snoozed(l,now)&&(!isPaper(l)||!!l.added||!!l.plan?.spec&&l.kind!=='newsletter'||routeOf(l,box)==='inbox')
 const recent=(a:Letter,b:Letter)=>b.time-a.time
+/** What the number on a line counts: unread mail that waits in the inbox. */
+export const unreadOf=(letters:Letter[],box:Inbox,now:number)=>letters.filter(l=>!l.read&&inboxed(l,box,now)).length
 
 export function byId(box:Inbox){
   let map=maps.get(box.letters)
@@ -112,6 +114,8 @@ export function talksOf(box:Inbox):Conversation[]{
 export const talkById=(box:Inbox,id:string)=>chatIndex(box.letters,box.contacts).people.find(p=>'@'+p.key===id)
 export const talkFor=(box:Inbox,l:Letter)=>contactOf(l,box)
 export const isSelf=(talk:Conversation)=>talk.letters.every(toSelf)
+/** The latest of a conversation. Mail that was put off stays out of sight until it returns. */
+export const lastOf=(talk:Conversation,now:number)=>talk.letters.findLast(l=>!snoozed(l,now))??talk.letters.at(-1)!
 
 /** Letters behind a line: one letter, or what is still in the inbox of a person or topic. */
 export function within(box:Inbox,id:string,now:number):Letter[]{
@@ -132,7 +136,7 @@ function inboxGroups({box,now,view}:Scope):Group[]{
   }
   if(mode==='people'){
     const list=talksOf(box).filter(p=>p.letters.some(l=>inboxed(l,box,now))||isSelf(p)||'@'+p.key===open)
-      .sort((a,b)=>newest(b,box,now)-newest(a,box,now))
+      .sort((a,b)=>lastOf(b,now).time-lastOf(a,now).time)
     // Someone who wrote once is shown by that email, with its card next to it.
     const single=(p:Conversation)=>p.letters.length===1&&p.letters[0].folder==='inbox'&&!isSelf(p)&&'@'+p.key!==open
     return pinnedFirst(list.length?[{key:'all',name:'',ids:list.map(p=>single(p)?p.letters[0].id:'@'+p.key)}]:[],id=>pinOf(isTalk(id)?talkById(box,id)?.letters:box.letters.filter(l=>l.id===id)))
@@ -144,7 +148,6 @@ const pinOf=(letters:Letter[]|undefined)=>{
   const pins=letters?.map(l=>l.pinned).filter(t=>t!==undefined)
   return pins?.length?Math.max(...pins):undefined
 }
-const newest=(talk:Conversation,box:Inbox,now:number)=>Math.max(...talk.letters.filter(l=>inboxed(l,box,now)).map(l=>l.time),isSelf(talk)?talk.letters.at(-1)!.time:0)
 const urgency=(m:Matter,now:number)=>{
   const orders=m.letters.filter(l=>l.folder==='inbox').map(l=>taskOf(l,now)).filter(t=>!!t).map(t=>t.order)
   return Math.min(Infinity,...orders)

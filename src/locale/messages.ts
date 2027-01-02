@@ -1361,7 +1361,6 @@ export const messages={
   "Image": ["图片","画像"],
   "Quoted text": ["引用的邮件","引用されたメール"],
   "Open drafts": ["打开草稿箱","下書きを開く"],
-  "Select": ["选择","選択"],
   "Mail reminder": ["邮件提醒","メールのリマインダー"],
   "Open the message in Tako Mail.": ["在 Tako Mail 中查看这封邮件。","Tako Mail でこのメールを開いてください。"],
   "Replied": ["已回复","返信済み"],

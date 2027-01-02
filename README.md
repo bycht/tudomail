@@ -80,7 +80,7 @@ Will next month’s invoice use the new name? The line on top already says so: f
 
 </details>
 
-The screenshots and the offline demo show the new interface on `main`. The 0.14.4 preview still has the previous interface and the previous name, Tudo Mail. The new interface ships with the next preview.
+The screenshots and the offline demo show the new interface on `main`. The 0.14.4 preview still has the previous interface and the previous name, Tudo Mail, and comes with [its own guide](https://github.com/bycht/tudomail/blob/v0.14.4/docs/guide.md). The new interface ships with the next preview.
 
 **Connect your own mail.** Download the Windows x64 installer or portable ZIP from the [preview release](https://github.com/bycht/tudomail/releases/tag/v0.14.4). Both are unsigned. [Verify the SHA-256 checksum](./docs/guide.md#get-started). For the ZIP, extract the whole folder and open the program inside. [Add a mailbox](./docs/guide.md#add-your-mailbox) with your provider’s app password or authorization code. Your provider must support password-based IMAP and SMTP over TLS. Mailboxes that only allow OAuth, such as Outlook, are unsupported.
 

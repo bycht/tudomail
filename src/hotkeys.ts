@@ -10,6 +10,7 @@ import {isWait,tasksOn} from './board.ts'
 import {now} from './clock.ts'
 import {stage} from './stage.ts'
 import {shutTop} from './panels/shut.ts'
+import {pick,selectAll} from './select.ts'
 
 // One key for everything that is done often. Keys act on the open letter, or on what the
 // pointer or the keyboard focus is on.
@@ -33,9 +34,10 @@ export function useHotkeys(root:RefObject<HTMLElement|null>){
         stop()
         return
       }
-      if(typing||mod||s.menu||s.popup||s.panel||s.settings||s.join||s.alias||s.drop||s.ask||s.find||s.ai||s.halt)return
-      const host=stage(),pick=(q:string)=>s.open?null:host?.querySelector<HTMLElement>(`${q}:is(:hover, :focus-within)`)??null
-      const spot=pick('.tk-spot'),row=pick('.tk-wide .tk-row'),id=s.open??row?.dataset.row??spot?.dataset.id
+      if(typing||s.menu||s.popup||s.panel||s.settings||s.join||s.alias||s.drop||s.ask||s.find||s.ai||s.halt)return
+      if(mod){if(k.toLowerCase()==='a'&&!e.shiftKey&&selectAll())stop();return}
+      const host=stage(),under=(q:string)=>s.open?null:host?.querySelector<HTMLElement>(`${q}:is(:hover, :focus-within)`)??null
+      const spot=under('.tk-spot'),row=under('.tk-wide .tk-row'),id=s.open??row?.dataset.row??spot?.dataset.id
       const l=id?shownInbox().letters.find(x=>x.id===id):undefined,many=!s.open&&s.picked.length?s.picked:undefined
       const press=(label:string)=>(spot??row)?.querySelector<HTMLElement>(label)
       const run:Record<string,()=>unknown>={
@@ -47,7 +49,7 @@ export function useHotkeys(root:RefObject<HTMLElement|null>){
         h:()=>{const at=s.open?host?.querySelector('[aria-expanded][data-more]'):press('.tk-tools [aria-expanded], .tk-row-do .tk-ib:nth-last-child(2)');if(id&&at)laterMenu(at,many??[id],spot?id:undefined)},
         s:()=>l&&star(l.id),p:()=>id&&canPin(id)&&pin(id),u:()=>many?toggleRead(many):id&&toggleRead(id),r:()=>l&&replyTo(l),
         '#':()=>many?trash(many):l&&l.folder!=='trash'&&trash(l.id),
-        x:()=>row&&l&&view({picked:s.picked.includes(l.id)?s.picked.filter(i=>i!==l.id):[...s.picked,l.id]}),
+        x:()=>row&&l&&pick(l.id),
         Enter:()=>!target.matches('button, a')&&id&&!s.open&&open(id),
       }
       const action=run[k]

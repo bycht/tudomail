@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Mailboxes](#add-your-mailbox) · [Today](#today) · [Inbox](#inbox-views) · [Subscriptions](#subscriptions) · [Import](#import-mail) · [Shortcuts](#keyboard-shortcuts) · [AI actions](./ai-actions.md)
 
-This guide describes the interface on `main`. The 0.14.4 preview still has the previous one, under the previous name Tudo Mail.
+This guide describes the new interface. The 0.14.4 preview still has the previous one, under the previous name Tudo Mail, and comes with [its own guide](https://github.com/bycht/tudomail/blob/v0.14.4/docs/guide.md).
 
 ## Get started
 
@@ -91,7 +91,11 @@ Without AI, codes and pickup numbers become cards. Everything else needs [a conn
 - **[Topics](../release/previews/topics.png)** puts mail about one matter into a single row, with the latest outcome. With AI, one matter can span several senders and subjects. Without it, a topic is a thread of replies.
 - **[Conversations](../release/previews/conversations.png)** shows everything with a person or organization in time order. Choose a subject at the top to follow one of them. Point at a message to answer that one.
 
+In both, the number on a row is how many of its emails are unread. Mail that you finished or put off is not counted.
+
 Inbox remembers which view you chose. In an email, **emails with them** leads to the conversation. Point at a row to finish it, put it off or open the menu. **Pin** keeps a row on top until you finish it.
+
+To work on several emails at once, point at a picture and check the box that takes its place. **Shift** and a click select everything in between, **Select all** or **Ctrl+A** the whole list. What you can do with them appears at the bottom.
 
 ### How conversations are grouped
 
@@ -118,7 +122,7 @@ Press **Ctrl+K** to search people, subjects, text and file names, or to do somet
 
 **[Subscriptions](../release/previews/subscriptions.png)** collects newsletters, one card for the newest issue of each. The bars show how many of the last eight you opened. The ones that matter to your to-do list, such as an offer with a deadline, also appear on Today.
 
-- **Manage** lists them with how often they come. Select several and choose **Unsubscribe**. This sends real requests. Tako Mail checks the original message and verifies the [RFC 8058](https://datatracker.ietf.org/doc/html/rfc8058) headers with DKIM before contacting each publisher. Others have to be finished on the publisher’s page, which **Do it there** opens. The publisher controls when mail stops.
+- **Manage** lists them with how often they come. Select several, or all with the box at the top, and choose **Unsubscribe**. This sends real requests. Tako Mail checks the original message and verifies the [RFC 8058](https://datatracker.ietf.org/doc/html/rfc8058) headers with DKIM before contacting each publisher. Others have to be finished on the publisher’s page, which **Do it there** opens. The publisher controls when mail stops.
 - **Where it goes** sends new issues of one newsletter straight to Done. This affects local mail only.
 - For imported files that offer one-click unsubscribe, the original message bytes, including any attachments, stay in local storage until the request is sent or the email is removed for good. Verification uses DNS only when you click.
 
@@ -159,6 +163,7 @@ Nothing is uploaded.
 | U | Mark as unread |
 | # | Delete |
 | X | Select |
+| Ctrl+A | Select everything in the list |
 | Ctrl+Enter | Send |
 | F | The first thing to do |
 | 1, 2, 3 | Today, Inbox, Subscriptions |

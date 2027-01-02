@@ -119,6 +119,8 @@
 .tk-box::after { content: ""; position: absolute; left: 4.6px; top: 1.2px; width: 5px; height: 9px; border: solid var(--tk-thumb); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0.3); opacity: 0; transition: transform var(--tk-pop), opacity var(--tk-fast); }
 .tk-box:checked { border-color: var(--tk-main) !important; background: var(--tk-main) !important; }
 .tk-box:checked::after { transform: rotate(45deg); opacity: 1; }
+.tk-box:is([type="checkbox"]:indeterminate, .is-some) { border-color: var(--tk-main) !important; background: var(--tk-main) !important; }
+.tk-box:is([type="checkbox"]:indeterminate, .is-some)::after { left: 3.5px; top: 6.5px; width: 8px; height: 2px; border: 0; border-radius: 1px; background: var(--tk-thumb); transform: none; opacity: 1; }
 .tk-box[type="radio"] { border-radius: 99px !important; }
 .tk-box[type="radio"]::after { left: 4px; top: 4px; width: 7px; height: 7px; border: 0; border-radius: 99px; background: var(--tk-thumb); transform: scale(0.3); }
 .tk-box[type="radio"]:checked::after { transform: none; }

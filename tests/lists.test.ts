@@ -3,7 +3,7 @@ import test from 'node:test'
 import {archiveRule,type Inbox,type Letter} from '../src/model.ts'
 import {inboxMode} from '../src/inboxMode.ts'
 import {contactOf} from '../src/topics.ts'
-import {counts,doneToday,flowOf,groupsOf,isSelf,issues,mattersOf,subscriptions,talkById,talksOf,within,type Scope} from '../src/lists.ts'
+import {counts,doneToday,flowOf,groupsOf,isSelf,issues,lastOf,mattersOf,subscriptions,talkById,talksOf,unreadOf,within,type Scope} from '../src/lists.ts'
 
 const now=new Date(2027,0,8,16,0).getTime(),hour=3600_000,day=24*hour
 const lin='lin@studio.example',me='me@home.example'
@@ -123,4 +123,24 @@ test('A renamed contact keeps its name on mail in the trash',()=>{
   const box={letters,drafts:[],contacts}
   assert.equal(talkById(box,'@'+key)?.letters.length,1)
   for(const l of letters)assert.equal(contactOf(l,box)?.name,'林师傅')
+})
+
+test('The number on a conversation counts unread mail that waits in the inbox, and adds up to the total',()=>{
+  const ning={address:'ning@studio.example',from:'Ning'}
+  const letters=[mail('a',now-9*hour),mail('b',now-8*hour),mail('seen',now-7*hour,{read:true}),mail('asleep',now-6*hour,{later:now+hour}),
+    mail('filed',now-5*hour,{folder:'archive',finished:now}),mail('gone',now-4*hour,{folder:'trash'}),mail('mine',now-3*hour,sent),
+    mail('issue',now-2*hour,{kind:'newsletter'}),mail('c',now-hour,ning)]
+  const box={letters,drafts:[]},numbers=talksOf(box).map(t=>[t.name,unreadOf(t.letters,box,now)])
+  assert.deepEqual(numbers,[['Ning',1],['Lin',2]])
+  assert.equal(numbers.reduce((n,[,m])=>n+Number(m),0),counts(box,now).inbox)
+})
+
+test('Conversations are in the order of the time they show, which is not that of mail put off',()=>{
+  const ning={address:'ning@studio.example',from:'Ning'}
+  const letters=[mail('old',now-5*hour),mail('asleep',now-hour,{later:now+hour}),mail('ning',now-3*hour,ning)]
+  const order=(list:Letter[])=>groupsOf(scope(list,{mode:'people'})).flatMap(g=>g.ids)
+  assert.deepEqual(order(letters),['ning','@mail:'+lin])
+  assert.equal(lastOf(talksOf({letters,drafts:[]}).find(t=>t.name==='Lin')!,now).id,'old')
+  // What I answered counts as well, because that is the time on the line.
+  assert.deepEqual(order([...letters,mail('mine',now-2*hour,sent)]),['@mail:'+lin,'ning'])
 })

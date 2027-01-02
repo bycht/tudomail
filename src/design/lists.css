@@ -19,6 +19,11 @@
 .tk-row.is-new .tk-row-a > b { font-weight: 700; } .tk-row.is-new .tk-row-b { color: var(--tk-ink); }
 .tk-row.is-task .tk-row-a > b { font-weight: 500; }
 .tk-row[aria-current="true"] .tk-row-a > b { color: var(--tk-link); }
+/* 往来和主题里，一行不止一封：几封没看写成数字，靠右，和时间排成一列。看完缩走，让出的地方还给那行字 */
+.tk-row-c { display: flex; align-items: center; min-width: 0; } .tk-row-c > .tk-row-b { flex: 1; }
+.tk-new { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; max-width: 40px; height: 18px; padding: 0 5px; border-radius: var(--tk-r-full); background: var(--tk-pri); color: var(--tk-on-pri); font-size: 12px; line-height: 18px; font-weight: 700; font-style: normal; white-space: nowrap; flex-shrink: 0; pointer-events: none; transition: transform var(--tk-move), opacity var(--tk-fast), min-width var(--tk-move), max-width var(--tk-move), padding var(--tk-move), margin var(--tk-move); }
+.tk-row-c > .tk-new { margin-left: 8px; }
+.tk-new.is-off { min-width: 0; max-width: 0; padding: 0; opacity: 0; transform: scale(0.3); } .tk-row-c > .tk-new.is-off { margin-left: 0; } .tk-row-end > .tk-new.is-off { margin-left: -10px; }
 /* 鼠标放到头像上，头像让位给勾选框 */
 .tk-row-who { position: relative; display: inline-flex; }
 .tk-row-who > .tk-box { position: absolute; left: 50%; top: 50%; margin: -9px 0 0 -9px; opacity: 0; transition: opacity var(--tk-fast), transform var(--tk-pop); transform: scale(0.6); }
@@ -26,29 +31,31 @@
 @media (hover: hover) { .tk-row-who:hover > .tk-box, .tk-row-who > .tk-box:focus-visible { opacity: 1; transform: none; } .tk-row-who:hover > .tk-who { opacity: 0; transform: scale(0.8); } }
 .is-picking .tk-row-who > .tk-box { opacity: 1; transform: none; } .is-picking .tk-row-who > .tk-who { opacity: 0; transform: scale(0.8); }
 .tk-row.is-picked { background: var(--tk-tint); }
+/* 连着选中的几行接成一整块 */
+.tk-row.is-picked + .tk-row.is-picked { border-top-left-radius: 0; border-top-right-radius: 0; } .tk-row.is-picked:has(+ .tk-row.is-picked) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 /* 划过一行，时间让位给图标。勾总在最右边，绿的，点一下这一行就办完 */
 .tk-ib.is-tick, .tk-ib.is-tick:hover:not(:disabled) { color: var(--tk-use); } .tk-ib.is-tick .tk-i > * { stroke-width: 2; }
 .tk-row .tk-ib { width: 36px; height: 36px; border-radius: var(--tk-r-12); } .tk-row .tk-ib > .tk-i, .tk-row-end > .tk-i { width: 20px; height: 20px; stroke-width: 1.5; }
 .tk-row-ok { position: absolute; right: 6px; top: 50%; margin-top: -18px; opacity: 0; pointer-events: none; }
-@media (hover: hover) { .tk-row:hover > .tk-row-ok, .tk-row-ok:focus-visible { opacity: 1; pointer-events: auto; } .tk-row:hover:has(> .tk-row-ok) .tk-row-a > time, .tk-row:has(> .tk-row-ok:focus-visible) .tk-row-a > time { visibility: hidden; } .tk-row:hover:has(> .tk-row-ok) .tk-row-b, .tk-row:has(> .tk-row-ok:focus-visible) .tk-row-b { margin-right: 34px; } }
-.tk-row.is-at { background: var(--tk-chip); } .tk-row.is-at > .tk-row-ok { opacity: 1; pointer-events: auto; } .tk-row.is-at:has(> .tk-row-ok) .tk-row-a > time { visibility: hidden; } .tk-row.is-at:has(> .tk-row-ok) .tk-row-b { margin-right: 34px; }
+@media (hover: hover) { .tk-row:hover > .tk-row-ok, .tk-row-ok:focus-visible { opacity: 1; pointer-events: auto; } .tk-row:hover:has(> .tk-row-ok) .tk-row-a > time, .tk-row:has(> .tk-row-ok:focus-visible) .tk-row-a > time { visibility: hidden; } .tk-row:hover:has(> .tk-row-ok) .tk-row-b, .tk-row:has(> .tk-row-ok:focus-visible) .tk-row-b { margin-right: 34px; } .tk-row:is(:hover:has(> .tk-row-ok), :has(> .tk-row-ok:focus-visible)) .tk-new { display: none; } }
+.tk-row.is-at { background: var(--tk-chip); } .tk-row.is-at > .tk-row-ok { opacity: 1; pointer-events: auto; } .tk-row.is-at:has(> .tk-row-ok) .tk-row-a > time { visibility: hidden; } .tk-row.is-at:has(> .tk-row-ok) .tk-row-b { margin-right: 34px; } .tk-row.is-at:has(> .tk-row-ok) .tk-new { display: none; }
 .tk-row-do { position: relative; display: none; margin-right: -6px; } .tk-row.is-at :is(.is-tick, .is-back) { background: var(--tk-chip); } .tk-row.is-at .is-back { color: var(--tk-ink); } .tk-row.is-at .tk-row-do { display: flex; }
 @media (hover: hover) { .tk-wide .tk-row:hover .tk-row-do, .tk-wide .tk-row:focus-within .tk-row-do { display: flex; } }
 /* 图标出来，时间、邮箱名和亮着的那颗星都让开：星只有一颗，勾在最右边 */
 .tk-row-star { display: inline-flex; color: var(--tk-amber); pointer-events: none; }
-.tk-row.is-at :is(.tk-row-do ~ :is(time, small), .tk-row-star:has(~ .tk-row-do)) { display: none; }
-@media (hover: hover) { .tk-wide .tk-row:is(:hover, :focus-within) :is(.tk-row-do ~ :is(time, small), .tk-row-star:has(~ .tk-row-do)) { display: none; } }
+.tk-row.is-at :is(.tk-row-do ~ :is(time, small, .tk-new), .tk-row-star:has(~ .tk-row-do)) { display: none; }
+@media (hover: hover) { .tk-wide .tk-row:is(:hover, :focus-within) :is(.tk-row-do ~ :is(time, small, .tk-new), .tk-row-star:has(~ .tk-row-do)) { display: none; } }
 /* 一览：一封一行，铺满整张面板 */
 .tk-wide { display: flex; flex-direction: column; padding: 0 16px 24px; }
 .tk-wide .tk-row { display: grid; grid-template-columns: 40px 184px minmax(0, 1fr) auto; gap: 16px; }
 .tk-wide .tk-row > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; pointer-events: none; }
 .tk-wide .tk-row.is-new > b { font-weight: 700; }
 .tk-wide .tk-row > p { display: flex; gap: 10px; min-width: 0; pointer-events: none; }
-.tk-wide .tk-row > p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tk-wide .tk-row > p > span:first-child { flex-shrink: 0; max-width: 70%; } .tk-wide .tk-row > p > span + span { color: var(--tk-dim); }
+.tk-wide .tk-row > p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tk-wide .tk-row > p > span:first-child { flex-shrink: 0; max-width: 70%; } .tk-wide .tk-row > p > span:first-child:has(+ span:empty) { flex-shrink: 1; max-width: 100%; } .tk-wide .tk-row > p > span + span { color: var(--tk-dim); }
 .tk-wide .tk-row.is-new > p > span:first-child { font-weight: 500; }
 .tk-row-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 96px; }
 .tk-row-end > time, .tk-row-end > small { color: var(--tk-dim); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; white-space: nowrap; pointer-events: none; }
-.tk-row-end > .tk-i { color: var(--tk-dim); pointer-events: none; }
+.tk-row-end > .tk-i { color: var(--tk-dim); pointer-events: none; } .tk-wide .tk-row-end > time { min-width: 38px; text-align: right; }
 .tk-wide .tk-group { height: 40px; padding: 0 12px; font-size: 16px; line-height: 23px; font-weight: 500; }
 /* 怎么办完的：平时不写，划过这一行（或者键盘走到）才出来。前面一个小图标，回了信的是纸飞机，别的是勾 */
 .tk-how > .tk-i { display: inline-block; margin-right: 6px; vertical-align: -2px; opacity: 0.8; }

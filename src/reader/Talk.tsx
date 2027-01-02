@@ -11,7 +11,7 @@ import {useData,useInbox} from '../store.ts'
 import {useMail} from '../sync.ts'
 import {useView,view} from '../view.ts'
 import {useStage} from '../stage.ts'
-import {home,open} from '../nav.ts'
+import {home,markRead,open} from '../nav.ts'
 import {canTick,putBack,tick} from '../done.ts'
 import {choiceMenu,moreMenu} from '../menus.ts'
 import {isDone,isSelf,mattersOf,within} from '../lists.ts'
@@ -51,6 +51,21 @@ export function TalkPage({talk,old}:{talk:Conversation,old?:boolean}){
   const end=(smooth=false)=>list.current?.scrollTo({top:list.current.scrollHeight,behavior:smooth?'smooth':'auto'})
   // Starts at the newest line, and stays there unless the reader went up.
   const last=turns.at(-1)?.id,atEnd=useRef(true),seen=useRef(last)
+  // What arrives while the conversation is open and in view has been seen. An email marked as unread by hand stays so.
+  const since=useRef(talk.letters.at(-1)?.time??0),seeing=useRef(()=>{})
+  seeing.current=()=>{
+    if(old||!atEnd.current||!document.hasFocus())return
+    const come=turns.filter(l=>l.time>since.current)
+    if(!come.length)return
+    since.current=come.at(-1)!.time
+    markRead(come)
+  }
+  useEffect(()=>{
+    const see=()=>seeing.current()
+    see()
+    addEventListener('focus',see)
+    return ()=>removeEventListener('focus',see)
+  },[last])
   useLayoutEffect(()=>{end()},[talk.key,topic])
   useLayoutEffect(()=>{
     if(seen.current===last)return
@@ -72,7 +87,7 @@ export function TalkPage({talk,old}:{talk:Conversation,old?:boolean}){
       {filed&&<Ib icon="InboxArrowDown" label={tr('Put back')} hot="E" onClick={()=>putBack(talk.letters.filter(isDone).slice(-1).map(l=>l.id))}/>}
       {!self&&<Ib icon="EllipsisHorizontal" label={tr('More')} aria-expanded={more&&!old} data-more="" onClick={e=>moreMenu(e.currentTarget,id)}/>}
     </header>
-    <div className="tk-scroll" ref={list} onScroll={e=>{const el=e.currentTarget;atEnd.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;if(atEnd.current&&fresh)setFresh(0)}}>
+    <div className="tk-scroll" ref={list} onScroll={e=>{const el=e.currentTarget;atEnd.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;if(atEnd.current){if(fresh)setFresh(0);seeing.current()}}}>
       <div className="tk-letter-in" style={{gap:16}}>
         {latest&&<div className="tk-gist"><Octopus/><p>{latest}</p></div>}
         {topics.length>1&&<Seg style={{alignSelf:'flex-start',maxWidth:'100%'}} label={tr('Only one topic')} value={topic} onPick={t=>{setTopic(t);setLimit(batch)}} options={[{key:'',label:tr('Everything')},...topics.map(t=>({key:t,label:t}))]}/>}

@@ -17,6 +17,7 @@ import {habitOf,isIdle,type Habit} from '../papers.ts'
 import {askQuit,confirmQuit,hasQuit,openQuitPage,quitMany,stopQuitting,useQuit} from '../quit.ts'
 import {rowTime} from '../when.ts'
 import {toast} from '../toast.ts'
+import {openSubs,pickable} from '../select.ts'
 import {SideButton} from '../shell/phone.tsx'
 import {Banner} from '../shell/Banner.tsx'
 import {prepareAgain} from '../assistant.ts'
@@ -68,6 +69,7 @@ export function quitChosen(keys:string[]){
 function Manage({subs}:{subs:Subscription[]}){
   const box=useInbox(),{chosen}=useView(),round=useQuit(s=>s.round),phone=useStage(s=>s.width==='phone')
   const idle=round?[]:subs.filter(s=>!hasQuit(s.letters)&&isIdle(habitOf(box,s.key))),left=round?round.keys.length-Object.keys(round.got).length:0
+  const all=openSubs(subs),some=all.some(k=>chosen.includes(k)),every=some&&all.every(k=>chosen.includes(k))
   const n=(k:string)=>round?Object.values(round.got).filter(x=>x===k).length:0
   const sum=round&&!left?[n('ok')&&(n('ok')===1?tr('1 request sent'):tr('{0} requests sent',n('ok'))),n('web')&&tr('{0} to finish on their page',n('web')),n('bad')&&tr('{0} did not go out',n('bad')),n('unsure')&&tr('{0} not sure',n('unsure'))].filter(Boolean).join(tr(', ')):''
   if(!subs.length)return <div style={{display:'flex',height:'82%'}}><Idle title={tr('No subscriptions yet')} text={tr('Newsletters that arrive are collected here by themselves.')}/></div>
@@ -75,7 +77,7 @@ function Manage({subs}:{subs:Subscription[]}){
     {round&&<div className="tk-note is-plain">{left?<Spin/>:<Icon name="CheckCircle"/>}<span>{left?left===1?tr('Sending the requests one by one, 1 to go'):tr('Sending the requests one by one, {0} to go',left):sum}</span>
       <Btn size="s" onClick={()=>{stopQuitting();if(left)toast(tr('The rest was not sent'),{icon:'XMark'})}}>{left?tr('Stop'):tr('OK')}</Btn></div>}
     {idle.length>0&&<div className="tk-note"><Icon name="BookOpen"/><span>{idle.length===1?tr('You hardly opened {0} in the last 8 issues',idle[0].letter.from):tr('You hardly opened {0} of these in the last 8 issues',idle.length)}</span><Btn size="s" onClick={()=>view({chosen:idle.map(s=>s.key)})}>{idle.length===1?tr('Select it'):tr('Select them')}</Btn></div>}
-    {phone?subs.map(s=><PhoneRow key={s.key} s={s}/>):<table className="tk-table"><thead><tr><th scope="col" style={{width:'5%'}}><span className="tk-only">{tr('Select')}</span></th><th scope="col" style={{width:'27%'}}>{tr('Sender')}</th><th scope="col" style={{width:'10%'}}>{tr('How often')}</th><th scope="col" style={{width:'13%'}}>{tr('Last 8 issues')}</th><th scope="col" className="is-num" style={{width:'10%'}}>{tr('Opened')}</th><th scope="col" style={{width:'23%'}}>{tr('Where it goes')}</th><th scope="col" className="is-num" style={{width:'12%'}}><span className="tk-only">{tr('Unsubscribe')}</span></th></tr></thead>
+    {phone?subs.map(s=><PhoneRow key={s.key} s={s}/>):<table className="tk-table"><thead><tr><th scope="col" style={{width:'5%'}}><input className="tk-box" type="checkbox" checked={every} disabled={!all.length} ref={el=>{if(el)el.indeterminate=some&&!every}} onChange={()=>view({chosen:every?[]:all})} aria-label={tr('Select all')} data-tip={every?tr('Clear selection'):tr('Select all')}/></th><th scope="col" style={{width:'27%'}}>{tr('Sender')}</th><th scope="col" style={{width:'10%'}}>{tr('How often')}</th><th scope="col" style={{width:'13%'}}>{tr('Last 8 issues')}</th><th scope="col" className="is-num" style={{width:'10%'}}>{tr('Opened')}</th><th scope="col" style={{width:'23%'}}>{tr('Where it goes')}</th><th scope="col" className="is-num" style={{width:'12%'}}><span className="tk-only">{tr('Unsubscribe')}</span></th></tr></thead>
       <tbody>{subs.map(s=><Line key={s.key} s={s} picked={chosen.includes(s.key)}/>)}</tbody></table>}
   </div>
 }
@@ -84,10 +86,10 @@ function Rules({s,full}:{s:Subscription,full?:boolean}){
   return <Seg small={!full} full={full} style={full?{marginTop:12}:undefined} label={tr('Where {0} goes',s.letter.from)} value={s.route} onPick={r=>setRoute(s,r)} options={routes.map(key=>({key,label:routeName(key)}))}/>
 }
 function Line({s,picked}:{s:Subscription,picked:boolean}){
-  const box=useInbox(),{chosen}=useView(),round=useQuit(x=>x.round),habit=habitOf(box,s.key),who=whoOf(s.letter,talkFor(box,s.letter)),quit=hasQuit(s.letters)
+  const box=useInbox(),round=useQuit(x=>x.round),habit=habitOf(box,s.key),who=whoOf(s.letter,talkFor(box,s.letter)),quit=hasQuit(s.letters)
   const got=round?.got[s.key],busy=!!round&&round.keys.includes(s.key)&&!got,first=round?.keys.find(k=>!round.got[k])===s.key,drop=()=>askQuit([s.key],[s.letter.from],()=>void quitMany([s.key]))
   const web=()=>{openQuitPage(s.key);toast(tr('Opened in the browser. Come back when it is done'),{icon:'ArrowTopRightOnSquare',action:{label:tr('I unsubscribed'),onClick:()=>confirmQuit(s.key)}})}
-  return <tr className={quit?'is-quit':picked?'is-picked':undefined}><td><input className="tk-box" type="checkbox" checked={picked} onChange={()=>view({chosen:picked?chosen.filter(k=>k!==s.key):[...chosen,s.key]})} aria-label={tr('Select {0}',s.letter.from)}/></td>
+  return <tr className={quit?'is-quit':picked?'is-picked':undefined}><td><input className="tk-box" type="checkbox" checked={picked} disabled={quit} {...pickable(s.key)} aria-label={tr('Select {0}',s.letter.from)}/></td>
     <th scope="row"><span className="tk-sender"><Face who={who} size={40}/><span><b>{who.name}</b><small>{s.letter.address}</small></span></span></th><td>{habit.rate}</td><td><Bars habit={habit}/></td><td className="is-num">{openedWords(habit)}</td><td><Rules s={s}/></td>
     <td className="is-num">{busy?<span className="tk-state"><Spin/>{first?tr('Sending'):tr('In line')}</span>:got==='unsure'?<span className="tk-state" data-tip={tr('The request went out without an answer. If more arrives next week, try once more')}>{tr('Not sure')}</span>:
       got==='web'?<Btn size="s" onClick={web}>{tr('Do it there')}</Btn>:got==='bad'?<Btn size="s" onClick={()=>void quitMany([s.key])}>{tr('Retry')}</Btn>:<Btn tone={['quiet','bad']} size="s" disabled={quit} onClick={drop}>{quit?tr('Request sent'):tr('Unsubscribe')}</Btn>}</td></tr>

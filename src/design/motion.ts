@@ -104,7 +104,7 @@ export function roll(root:ParentNode){
     el.dataset.was=old
     play(el.firstElementChild,[{transform:`translateY(${70*up}%)`,opacity:0},{transform:'none',opacity:1}])
     play(el,[{transform:'none',opacity:1},{transform:`translateY(${-70*up}%)`,opacity:0}],beat.move,{pseudoElement:'::after',fill:'both'})
-    if(el.classList.contains('tk-pill'))play(el,[{transform:'scale(1)'},{transform:'scale(1.16)',offset:.3},{transform:'scale(1)'}],beat.pop)
+    if(el.matches('.tk-pill, .tk-new'))play(el,[{transform:'scale(1)'},{transform:'scale(1.16)',offset:.3},{transform:'scale(1)'}],beat.pop)
   }
 }
 const growing=new WeakMap<Element,Animation>()

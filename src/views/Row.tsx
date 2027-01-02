@@ -1,15 +1,16 @@
 import {shownSubject} from '../translation.ts'
+import type {ReactNode} from 'react'
 import clsx from 'clsx'
 import {tr} from '../i18n.ts'
 import type {Draft,Inbox,Letter} from '../model.ts'
 import type {Conversation} from '../contacts.ts'
 import {Icon,type IconName} from '../design/icons.tsx'
-import {Badge,Btn,Ib} from '../ui/parts.tsx'
+import {Badge,Btn,Ib,News} from '../ui/parts.tsx'
 import {Face,talkWho,whoOf,type Who} from '../ui/Face.tsx'
 import {canTick,putBack,recover,star,tick,wakeNow} from '../done.ts'
 import {open} from '../nav.ts'
 import {lineMenu,laterMenu} from '../menus.ts'
-import {isAuto,isDone,isSelf,snoozed,talkById,talkFor,type Matter} from '../lists.ts'
+import {isAuto,isDone,isSelf,lastOf,snoozed,talkById,talkFor,unreadOf,type Matter} from '../lists.ts'
 import {firstLine,taskOf} from '../board.ts'
 import {ownGist} from '../gist.ts'
 import {plainPreview} from '../plainLinks.ts'
@@ -17,7 +18,8 @@ import type {CardKind} from '../cards/spec.ts'
 import {ageOf,clockOf,dateOf,daysSince,inText,rowTime} from '../when.ts'
 import {spaced,spacedEnd} from '../cards/words.ts'
 import {dropDraft,saveDraft,useInbox} from '../store.ts'
-import {openPen,useView,view,type Origin} from '../view.ts'
+import {openPen,useView,type Origin} from '../view.ts'
+import {pickable} from '../select.ts'
 import {change,slip,useStage} from '../stage.ts'
 import {toast} from '../toast.ts'
 import {impostorOf} from '../impostor.ts'
@@ -34,6 +36,8 @@ type Line={
   kind?:CardKind
   cast?:CardKind
   fresh?:boolean
+  /** How many are unread, on lines that can stand for more than one email. */
+  news?:number
   faces?:Who[]
   clip?:boolean
   starred?:boolean
@@ -77,16 +81,16 @@ function sentState(l:Letter,box:Inbox,now:number){
   if(l.followUp&&!l.followUp.closed){const n=daysSince(l.time,now);return n?tr('{0} days, no reply',n):tr('reminder set')}
   return now-l.time<3600_000?tr('just sent'):rowTime(l.time,now)
 }
-function talkLine(talk:Conversation,now:number):Line{
-  const self=isSelf(talk),last=talk.letters.at(-1)!,fresh=talk.letters.some(l=>!l.read&&l.folder==='inbox')
-  const incoming=talk.letters.findLast(l=>l.folder!=='sent'&&l.previous!=='sent')||last
+function talkLine(talk:Conversation,box:Inbox,now:number):Line{
+  const self=isSelf(talk),last=lastOf(talk,now),news=unreadOf(talk.letters,box,now)
+  const incoming=talk.letters.findLast(l=>l.folder!=='sent'&&l.previous!=='sent'&&!snoozed(l,now))||last
   return {id:'@'+talk.key,who:talkWho(talk,self),from:self?tr('Notes to self'):talk.name,title:self?firstLine(last):incoming.summary||firstLine(incoming),
-    gist:self?tr('{0} notes',talk.letters.length):tr('{0} emails',talk.letters.length),at:rowTime(last.time,now),fresh}
+    gist:self?tr('{0} notes',talk.letters.length):tr('{0} emails',talk.letters.length),at:rowTime(last.time,now),fresh:news>0,news}
 }
 function matterLine(m:Matter,box:Inbox,now:number):Line{
   const people=[...new Map(m.letters.filter(l=>l.folder!=='sent'&&l.previous!=='sent').map(l=>{const w=whoOf(l,talkFor(box,l));return [w.name,w]})).values()]
-  const first=m.letters.find(l=>l.folder==='inbox')||m.letters[0]
-  return {id:m.id,who:people[0]||whoOf(first,talkFor(box,first)),from:m.name,title:m.line,at:rowTime(first.time,now),fresh:m.letters.some(l=>!l.read&&l.folder==='inbox'),faces:people.length>1?people.slice(0,4):undefined}
+  const first=m.letters.find(l=>l.folder==='inbox')||m.letters[0],news=unreadOf(m.letters,box,now)
+  return {id:m.id,who:people[0]||whoOf(first,talkFor(box,first)),from:m.name,title:m.line,at:rowTime(first.time,now),fresh:news>0,news,faces:people.length>1?people.slice(0,4):undefined}
 }
 export function draftLine(d:Draft,now:number):Line{
   const to=d.to.split(/[,;]/)[0].trim()
@@ -95,11 +99,18 @@ export function draftLine(d:Draft,now:number):Line{
 }
 const rowMoment=(t:number,now:number)=>{const day=rowTime(t,now),clock=clockOf(t);return day===clockOf(t,true)?clock:day+' '+clock}
 export function useLine(id:string,done?:boolean):Line|undefined{
-  const box=useInbox(),now=useView(s=>s.now),mailbox=useView(s=>s.mailbox),boxes=useMailboxes()
+  const box=useInbox(),now=useView(s=>s.now),mailbox=useView(s=>s.mailbox),people=useView(s=>s.place==='inbox'&&s.mode==='people'),boxes=useMailboxes()
   if(id.startsWith('draft:')){const d=box.drafts.find(x=>'draft:'+x.id===id);return d&&draftLine(d,now)}
-  if(id.startsWith('@')){const talk=talkById(box,id);return talk&&talkLine(talk,now)}
+  if(id.startsWith('@')){const talk=talkById(box,id);return talk&&talkLine(talk,box,now)}
   const l=box.letters.find(x=>x.id===id)
-  return l&&letterLine(l,box,now,{done,mailbox:mailbox?undefined:mailboxName(boxes,l.mailboxId||l.accountId)})
+  const line=l&&letterLine(l,box,now,{done,mailbox:mailbox?undefined:mailboxName(boxes,l.mailboxId||l.accountId)})
+  // Someone who wrote once is a conversation of one.
+  return line&&people?{...line,news:line.fresh?1:0}:line
+}
+/** The second line of a row, with the number of unread emails at its end. */
+export function Under({news,children}:{news?:number,children:ReactNode}){
+  const text=<span className="tk-row-b">{children}</span>
+  return news===undefined?text:<span className="tk-row-c">{text}<News n={news}/></span>
 }
 export function MatterRow({matter}:{matter:Matter}){
   const box=useInbox(),now=useView(s=>s.now)
@@ -114,7 +125,7 @@ function Shown({line,group}:{line:Line,group?:boolean}){
   const l=group?undefined:box.letters.find(x=>x.id===id),draft=id.startsWith('draft:')
   const over=!!line.how,here:Origin=place==='today'?tab:place
   const can=(place==='inbox'||place==='star')&&!over||group&&place==='inbox'
-  const pickable=!group&&!draft&&(place==='inbox'||place==='star'||place==='done'),chosen=picked.includes(id)
+  const canPick=!group&&!draft&&(place==='inbox'||place==='star'||place==='done'),chosen=picked.includes(id)
   const openIt=()=>{
     if(!draft){open(id,here);return}
     const d=box.drafts.find(x=>'draft:'+x.id===id)
@@ -131,9 +142,9 @@ function Shown({line,group}:{line:Line,group?:boolean}){
   return <div className={clsx('tk-row',over?'is-done':line.fresh&&'is-new',chosen&&'is-picked')} data-f={'row-'+id} data-row={id} onContextMenu={e=>lineMenu(e,id)}>
     <button className="tk-hitbox" type="button" aria-label={tr('Open: {0}',line.title)} onClick={openIt}/>
     <span className="tk-row-who"><span className="tk-who" data-f={'who-'+id} data-fit=""><Face who={line.who} size={40}/>{line.kind&&<Badge kind={line.kind} cast={line.cast}/>}</span>
-      {pickable&&<input className="tk-box" type="checkbox" checked={chosen} onChange={()=>view({picked:chosen?picked.filter(x=>x!==id):[...picked,id]})} aria-label={tr('Select {0}',line.title)}/>}</span>
-    {phone?<span className="tk-row-t"><span className="tk-row-a"><b>{line.from}</b>{line.fresh&&<i className="tk-dot" role="img" aria-label={tr('New')}/>}<time>{line.at}</time></span>
-      <span className="tk-row-b">{line.title}{line.how&&<span>{tr(', {0}',line.how.text)}</span>}</span></span>:<>
+      {canPick&&<input className="tk-box" type="checkbox" checked={chosen} {...pickable(id)} aria-label={tr('Select {0}',line.title)}/>}</span>
+    {phone?<span className="tk-row-t"><span className="tk-row-a"><b>{line.from}</b>{line.fresh&&line.news===undefined&&<i className="tk-dot" role="img" aria-label={tr('New')}/>}<time>{line.at}</time></span>
+      <Under news={line.news}>{line.title}{line.how&&<span>{tr(', {0}',line.how.text)}</span>}</Under></span>:<>
       <b>{line.from}</b><p><span>{line.title}</span>{line.how?<span className="tk-how"><Icon name={line.how.icon}/>{line.how.text}</span>:<span>{line.gist}</span>}</p>
       <span className="tk-row-end">{line.faces&&<span className="tk-avs">{line.faces.map(w=><Face key={w.name} who={w} size={28}/>)}</span>}
         {line.clip&&<Icon name="PaperClip" size={20}/>}{line.starred&&place!=='star'&&<span className="tk-row-star"><Icon name="Star" size={20} solid/></span>}
@@ -142,6 +153,6 @@ function Shown({line,group}:{line:Line,group?:boolean}){
           {(!l||canTick(l))&&<Ib icon="Check" className="is-tick" label={tr('Finished')} hot="E" onClick={()=>tick(id)}/>}</span>}
         {back&&<span className="tk-row-do"><Ib icon="InboxArrowDown" className="is-back" label={tr('Put back')} hot="E" onClick={()=>putBack(id)}/></span>}
         {act&&<Btn size="s" style={{position:'relative'}} onClick={act[1]}>{act[0]}</Btn>}
-        {line.mailbox&&place==='inbox'&&<small>{line.mailbox}</small>}{line.late&&<span className="tk-tag is-bad">{line.late}</span>}<time>{line.at}</time></span></>}
+        {line.mailbox&&place==='inbox'&&<small>{line.mailbox}</small>}{line.late&&<span className="tk-tag is-bad">{line.late}</span>}{line.news!==undefined&&<News n={line.news}/>}<time>{line.at}</time></span></>}
   </div>
 }

@@ -183,7 +183,7 @@ function Bells(){
 }
 
 // ---- keys ----
-const keyRows:[Message,string][]=[['Write','C'],['Search','/'],['Next email','J'],['Previous email','K'],['Open','Enter'],['Back or close','Esc'],['Finished','E'],['Later','H'],['Star','S'],['Pin','P'],['Reply','R'],['Mark as unread','U'],['Delete','#'],['Select this one','X'],['Send','Ctrl Enter'],['First thing to do','F'],['Today, inbox, subscriptions','1 2 3'],['Settings','Ctrl ,'],['This table','?']]
+const keyRows:[Message,string][]=[['Write','C'],['Search','/'],['Next email','J'],['Previous email','K'],['Open','Enter'],['Back or close','Esc'],['Finished','E'],['Later','H'],['Star','S'],['Pin','P'],['Reply','R'],['Mark as unread','U'],['Delete','#'],['Select this one','X'],['Select all','Ctrl A'],['Send','Ctrl Enter'],['First thing to do','F'],['Today, inbox, subscriptions','1 2 3'],['Settings','Ctrl ,'],['This table','?']]
 const Keys=()=><ul className="tk-keys">{keyRows.map(([say,keys])=><li key={say}><span>{tr(say)}</span><span><Kbd keys={keys.replace('Ctrl',modifier)}/></span></li>)}</ul>
 
 // ---- about ----

@@ -47,7 +47,7 @@ As a newsletter reader, I want to understand what is new and decide which issues
 - Under Manage, multiple messages from one list appear as a single choice. Different lists using the same sender remain separate when list identifiers are available.
 - I can review the selected lists and leave individual publications unchecked before confirming.
 - The demo reports each outcome. A subscription that requires another confirmation stays open until resolved.
-- On Windows I can send a one-click request for an eligible list from an open issue. Under Manage I can select several lists and send one verified request per list and receiving address. My original messages stay available.
+- On Windows I can send a one-click request for an eligible list from an open issue. Under Manage I can select several lists and send one verified request per list and receiving address. My original messages stay available. One box at the top selects every list I have not left yet.
 - Each accepted request is labeled as submitted. Failed, unverified and uncertain requests stay open. I can use a publisher link if available. Sending new issues straight to Done remains a separate local choice.
 
 ## 04 · Copy a sign-in code
@@ -142,6 +142,7 @@ As someone who keeps in touch by email, I want to follow the conversation with a
 
 - Inbox defaults to Mail, where every received email opens individually. I can select Topics or Conversations, and the app remembers my choice. Looking up a conversation from a message keeps my preferred view, filters and place in the list.
 - Conversations place incoming and finished messages on the left and my sent replies on the right. Dates, subjects, addresses and attachments provide context. I can search, read the original and answer an earlier message.
+- The list tells me how many emails from each contact or topic are unread. The numbers leave out what I finished or put off, and mail that arrives in the conversation I am looking at counts as read.
 - A known service can have several addresses under one name and logo. A matching display name alone cannot merge contacts. I can rename, merge and separate contacts locally without changing the original messages.
 - My visible recipients determine where a sent copy appears. Bcc never becomes a chat contact. The reply editor shows its actual destination. A different Reply-To or a group of recipients requires review.
 - On Windows, a provider’s readable Sent folder supplies earlier replies in pages. On file import I can identify my sending addresses for that batch. Drafts remain available after restart.
