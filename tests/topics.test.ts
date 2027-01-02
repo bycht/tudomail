@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {chatIndex,subjectOf} from '../src/topics.ts'
-import {chatTarget,conversations,importDirection} from '../src/contacts.ts'
-import {makeInbox} from '../src/inboxView.ts'
-import {receivedFromSelf,selfSender} from '../src/selfMail.ts'
-import type {MailAccount} from '../src/mailAccounts.ts'
+import {conversations,importDirection} from '../src/contacts.ts'
+import {deliveredTo} from '../src/identities.ts'
+import {toSelf} from '../src/selfMail.ts'
 import {parseRaw} from '../src/parse.ts'
 import {maxReferences,referencesFor,threadReferences} from '../src/threadHeaders.ts'
 import {makeDraft,type Letter} from '../src/model.ts'
@@ -34,17 +33,14 @@ test('A self-addressed report synced through both folders has one readable turn 
     {exists:1,uidNext:2,uidValidity:1n},undefined,false,new AbortController().signal,undefined,sent)).letters[0]
   const incoming=await load(false),outgoing=await load(true)
   for(const letters of [[incoming,outgoing],[outgoing,incoming]]){
-    const box=makeInbox(letters)
-    const {people,topics,contacts}=box.index
+    const {people,topics,contacts,byLetter}=chatIndex(letters)
     assert.equal(people.length,1)
     assert.deepEqual(ids(people[0]),[incoming.id])
     assert.equal(people[0].letters[0],incoming)
     assert.equal(people[0].unread,1)
     assert.equal(contacts.get(outgoing.id)?.[0],people[0])
     assert.deepEqual(topics,[])
-    assert.equal(box.rows[0].discussion,undefined)
-    assert.equal(box.byId.get(outgoing.id),outgoing)
-    assert.equal(box.byId.get(incoming.id),incoming)
+    assert.equal(byLetter.size,0)
     assert.equal(incoming.read,false)
   }
 })
@@ -82,7 +78,7 @@ test('Self mail never hides other recipients, unrelated mailboxes, ambiguous cop
   const shared={...inbox,copies:[{...source('two'),accountId:'two'}]}
   const other={...report,id:'another',accountId:'two'}
   assert.equal(chatIndex([shared,report,other]).people[0].letters.length,3)
-  assert.deepEqual(ids(makeInbox([shared,report,other],undefined,'two').index.people[0]),['in'])
+  assert.deepEqual(ids(chatIndex([shared,report,other].filter(l=>deliveredTo(l,'two'))).people[0]),['in'])
   assert.equal(chatIndex([inbox,{...report,folder:'trash',previous:'sent'}]).people[0].letters[0],inbox)
   assert.equal(chatIndex([report,{...inbox,folder:'trash'}]).people[0].letters[0],report)
 })
@@ -105,14 +101,14 @@ test('Partially synced self mail never makes recurring subjects into replies',()
   assert.deepEqual(chatIndex([a,{...b,reference:a.id},incoming]).topics.map(ids),[['first','in']])
 })
 
-test('An inbox-only self card requires a matching connected identity and a single recipient',()=>{
-  const accounts=[{id:'work',email:lin,aliases:[{id:'alias',email:me}]}] as MailAccount[]
+test('A note to myself is one address writing to itself and to nobody else',()=>{
   const inbox=item('in',1,{address:me.toUpperCase(),remote:{...source('self'),recipients:[me]}})
-  assert.equal(selfSender(inbox,accounts)?.id,'alias')
-  assert.equal(receivedFromSelf(inbox,accounts),true)
-  assert.equal(receivedFromSelf(inbox,[]),false)
-  assert.equal(receivedFromSelf({...inbox,accountId:'other'},accounts),false)
-  assert.equal(receivedFromSelf({...inbox,remote:{...source('self'),recipients:[me,song]}},accounts),false)
+  assert.equal(toSelf(inbox),true)
+  assert.equal(toSelf({...inbox,remote:undefined,to:me}),true)
+  assert.equal(toSelf(sent('out',1,{to:me})),true)
+  assert.equal(toSelf({...inbox,remote:{...source('self'),recipients:[me,song]}}),false)
+  assert.equal(toSelf({...inbox,address:lin}),false)
+  assert.equal(toSelf(sent('out',1,{to:me,cc:song})),false)
 })
 
 test('One contact has interleaved subjects. One discussion can include several contacts and each turn appears once',()=>{
@@ -133,10 +129,6 @@ test('One contact has interleaved subjects. One discussion can include several c
   assert.deepEqual(discussion.addresses,[lin,song])
   assert.deepEqual(discussion.people.map(g=>g.name),['Lin','Song'])
   assert.equal(byLetter.size,6)
-  assert.equal(chatTarget(e,discussion),song)
-  assert.equal(chatTarget(b,discussion),undefined)
-  assert.equal(chatTarget({...f,replyTo:song},discussion),undefined)
-  assert.equal(chatTarget(f,discussion,{...makeDraft(f),to:song}),undefined)
   assert.equal(chatIndex(letters).topics,topics)
   const renamed=chatIndex(letters,{links:{},names:{[people[0].key]:'Studio'}})
   assert.equal(renamed.byLetter.get('f')?.people[0].name,'Studio')

@@ -1,10 +1,12 @@
 import type { Language } from './i18n.ts'
 import type { Letter, Inbox } from './model.ts'
 import { latestText } from './brief.ts'
-import {actionsSchema,linkPattern,selectActions,textValue,type MailAction} from './mailActions.ts'
+import {linkPattern,selectActions,textValue,type MailAction} from './mailActions.ts'
 import {hasSensitiveContent} from './localCodes.ts'
 import {viewSource,type LiveView} from './live/program.ts'
 import {canDesign} from './actionPolicy.ts'
+import {doKinds,modelKinds,readDoubt,readSpec,replyKinds,useKinds,type CardKind,type CardSpec,type Doubt} from './cards/spec.ts'
+import type {Tone} from './prefs.ts'
 
 // A native card can combine multiple native pieces. Only the explicit
 // designer response can carry a program.
@@ -20,18 +22,24 @@ export type PreparedCard = {
   draft:string
   blocks:Piece[]
   provisional?:true
+  /** What to draw on the card. Absent on cards made before kinds existed. */
+  spec?:CardSpec
+  /** Shown instead of a card that could not be trusted. */
+  doubt?:Doubt
 }
 type Earlier = {subject:string,text:string,sentAt:number,arrived?:number}
-export type MailExcerpt = {subject:string,text:string,arrived?:number,sentAt?:number,lang?:Language,goal?:string,retryView?:true|'click'|'input',earlier?:Earlier[],subscription?:true}
-export type Preparation = {card:PreparedCard|null,summary?:string,tools?:MailAction[],live?:LiveView,replaces?:number,highlight?:string} | {error:'invalid'|'offline'|'limit'|'login'|'disabled'|'cancelled'|'unavailable'}
+export type MailExcerpt = {subject:string,text:string,arrived?:number,sentAt?:number,lang?:Language,goal?:string,retryView?:true|'click'|'input',earlier?:Earlier[],subscription?:true,
+  /** Names of matters that other mail belongs to, so the same matter keeps its name. */
+  topics?:string[]
+  /** What the reader says mail like this is about, and how drafts should sound. */
+  as?:CardKind,tone?:Tone}
+export type Insight={marks?:string[],topic?:string,topicLine?:string,points?:string[]}
+export type Preparation = {card:PreparedCard|null,summary?:string,tools?:MailAction[],live?:LiveView,replaces?:number,highlight?:string}&Insight | {error:'invalid'|'offline'|'limit'|'login'|'disabled'|'cancelled'|'unavailable'|'slow'}
 // One inference target. Older provider names are kept so existing connections
 // can be displayed and explicitly replaced or disconnected without using them.
 export const ASTRA_MODEL='gpt-6.3-astra'
 export type APIProvider = 'openai'|'claude'|'compatible'
 export type Provider = 'chatgpt'|APIProvider
-export const providerNames:Record<Provider,string>={
-  chatgpt:'ChatGPT',openai:'OpenAI',claude:'Anthropic',compatible:'OpenAI-compatible',
-}
 export type APIInput={provider:APIProvider,key:string,base?:string,replace?:boolean,reuse?:boolean}
 export type APISelection={models:string[],base:string,id:string}
 export type APIResult=APISelection|{error:'focus'|'key'|'offline'|'endpoint'|'models'|'limit'|'cancelled'|'expired'}
@@ -114,14 +122,17 @@ export function viewGoal(raw:unknown){
   return goal&&goal===raw.trim()?goal:undefined
 }
 
-const string={type:'string'}
+// The model names a kind and its facts. The app owns the picture, the controls and every effect.
+const string={type:'string'},number={type:'number'}
 const list={type:'array',items:string}
-export const todayFields={title:string,lead:string,primary:{type:'integer'}}
-const fields={
-  action:{type:'string',enum:['reply','complete','review','none']},summary:string,replaces:{type:'integer'},highlight:string,facts:list,choices:list,
-  checklist:list,change:list,reference:string,draft:string,replyFields:list,comparison:list,timeline:list,deadline:string,tools:actionsSchema,...todayFields,
-}
-export const cardSchema={type:'object',properties:fields,required:Object.keys(fields),additionalProperties:false}
+const oneOf=(...values:string[])=>({type:'string',enum:values})
+const object=(properties:Record<string,object>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
+const rowSchema=object({label:string,value:string,note:string,at:string,amount:number,state:oneOf('','done','now','next'),options:list})
+const specSchema=object({kind:oneOf('none',...modelKinds),due:string,mode:oneOf('','by','at','from'),part:string,start:string,end:string,place:string,before:string,
+  amount:number,was:number,unit:string,every:oneOf('','month','year'),note:string,ref:string,rows:{type:'array',items:rowSchema},
+  answers:{type:'array',items:object({label:string,text:string,original:string})},template:string,wire:string,link:{type:'integer'}})
+export const cardSchema=object({summary:string,title:string,card:specSchema,doubt:object({why:oneOf('none','unsure','missing','mismatch','sum'),say:string,quotes:list}),
+  marks:list,topic:string,topicLine:string,replaces:{type:'integer'},highlight:string,points:list})
 export const viewSchema={type:'object',properties:{ui:string},required:['ui'],additionalProperties:false}
 const invalid={error:'invalid'} as const
 const clean=(v:unknown)=>textValue(v)
@@ -129,17 +140,29 @@ function listOf(value:unknown):string[]{
   return Array.isArray(value)?[...new Set(value.map(clean).filter(Boolean))]:[]
 }
 
-export function fieldReply(labels:string[],values:string[]){
-  if(labels.length<2||values.length!==labels.length||new Set(labels).size!==labels.length)return
-  if(!values.every(v=>v.trim()&&v.length<=140&&!/[\x00-\x1f\x7f<>]/.test(v))||
-    !labels.every(v=>v.trim()&&!/[\x00-\x1f\x7f<>]/.test(v)))return
-  return labels.map((label,i)=>label+(/[\u3040-\u30ff\u3400-\u9fff]/u.test(label)?'：':': ')+values[i].trim()).join('\n')
+const brief=(value:unknown,limit:number)=>{const text=clean(value);return text.length<=limit?text:''}
+/** A name for a matter. Never a number, an address or a whole sentence. */
+export const topicName=(value:unknown)=>{const text=brief(value,24);return /\d{5,}|@|:\/\/|[{}<>]/.test(text)?'':text}
+function readingOf(data:Record<string,unknown>,mail:MailExcerpt):Insight{
+  const flat=mail.text.replace(/\s+/g,' ')
+  const marks=listOf(data.marks).filter(m=>m.length>1&&m.length<=60&&flat.includes(m)&&!/\[(?:link|address|number|hidden)/.test(m)).slice(0,6)
+  const topic=mail.subscription?'':topicName(data.topic),line=topic&&brief(data.topicLine,80),points=mail.subscription?listOf(data.points).filter(p=>p.length<=120).slice(0,3):[]
+  return {...(marks.length?{marks}:{}),...(topic?{topic}:{}),...(line?{topicLine:line}:{}),...(points.length?{points}:{})}
 }
-
-export function replyChoices(l:Letter){
-  if(l.plan?.action!=='reply')return
-  const items=l.plan.blocks.find(b=>b.type==='choices')?.items
-  return items&&items.length>=2?items:undefined
+const among=(kinds:readonly string[],kind:string)=>kinds.includes(kind)
+/** The card the model asks for. Without the facts its picture needs, the email's own words are shown instead. */
+function drawn(data:Record<string,unknown>,mail:MailExcerpt):Preparation{
+  const raw=data.card as Record<string,unknown>,kind=raw.kind,summary=clean(data.summary),{replaces}=data
+  if(kind!=='none'&&!modelKinds.includes(kind as CardKind))return invalid
+  const context={...(summary?{summary}:{}),...readingOf(data,mail),
+    ...(typeof replaces==='number'&&Number.isInteger(replaces)&&replaces>=1&&replaces<=(mail.earlier?.length||0)?{replaces}:{}),
+    ...(mail.subscription&&typeof data.highlight==='string'?{highlight:clean(data.highlight)}:{})}
+  const title=brief(data.title,80)||summary||clean(mail.subject)
+  if(kind==='none'||!title)return {card:null,...context}
+  const spec=readSpec(raw,mail.text.match(/\[link\]/g)?.length??0),cut=mail.text.length>=6000
+  const doubt=readDoubt(data.doubt,mail.subject+'\n'+mail.text)??(spec?undefined:{why:cut?'long' as const:'unsure' as const})
+  const action=among(replyKinds,kind as string)?'reply' as const:among([...doKinds,...useKinds],kind as string)?'complete' as const:'review' as const
+  return {card:{action,title,detail:'',draft:'',blocks:[],...(spec?{spec}:{}),...(doubt?{doubt}:{})},...context}
 }
 
 // The automatic UI consumes plain data. Only a deliberate reader request
@@ -152,6 +175,8 @@ export function checkCard(raw:unknown,mail:MailExcerpt):Preparation {
       {card:null,live:{source,goal:mail.goal}}:invalid
   }
   const data=raw as Record<string,unknown>
+  if(data.card&&typeof data.card==='object'&&!Array.isArray(data.card))return drawn(data,mail)
+  // Cards from before kinds existed.
   const {action}=data
   if(action!=='reply'&&action!=='complete'&&action!=='review'&&action!=='none')return invalid
   const summary=clean(data.summary)

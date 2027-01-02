@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
 import sharp from 'sharp'
-import {contactKey,conversations,chatTarget,mergeContacts,splitContact} from '../src/contacts.ts'
+import {answerRoute,conversations,mergeMany,splitContact} from '../src/contacts.ts'
 import {senderIdentity} from '../src/senders.ts'
 import {lookupDomain} from '../src/senderDomain.ts'
 import data from '../src/assets/sender-logos.json' with {type:'json'}
 import type {Letter} from '../src/model.ts'
 import {createLogoLookup} from '../desktop/logos.ts'
+import {keyOf} from './helpers.ts'
 
 function incoming(address:string,from:string,time=1):Letter{
   return {id:'m'+time,address,from,subject:'Update '+time,kind:'read',text:'Hello',folder:'inbox',time}
@@ -18,20 +19,20 @@ test('Public suffixes, role addresses and domain aliases identify organizations 
   assert.equal(a.organization?.key,'org:freshgarden.co.uk')
   assert.equal(a.lookup,'freshgarden.co.uk')
   assert.equal(a.lookup,senderIdentity('news@freshgarden.co.uk').lookup)
-  assert.equal(contactKey('news@freshgarden.co.uk'),contactKey('no-reply-29z3@accounts.freshgarden.co.uk'))
-  assert.notEqual(contactKey('news@freshgarden.co.uk'),contactKey('billing@other.co.uk'))
-  assert.equal(contactKey('updates@shop.amazon.co.jp'),contactKey('orders@amazon.com'))
-  assert.equal(contactKey('alerts@discordapp.com'),contactKey('billing@discord.com'))
-  assert.equal(contactKey('health@aws.com',undefined,'Amazon Web Services'),contactKey('no-reply@verify.signin.aws'))
+  assert.equal(keyOf('news@freshgarden.co.uk'),keyOf('no-reply-29z3@accounts.freshgarden.co.uk'))
+  assert.notEqual(keyOf('news@freshgarden.co.uk'),keyOf('billing@other.co.uk'))
+  assert.equal(keyOf('updates@shop.amazon.co.jp'),keyOf('orders@amazon.com'))
+  assert.equal(keyOf('alerts@discordapp.com'),keyOf('billing@discord.com'))
+  assert.equal(keyOf('health@aws.com',undefined,'Amazon Web Services'),keyOf('no-reply@verify.signin.aws'))
   assert.equal(senderIdentity('news@microsoft.com').organization?.name,'Microsoft')
-  assert.equal(contactKey('hello@claude.ai'),contactKey('help@anthropic.com'))
+  assert.equal(keyOf('hello@claude.ai'),keyOf('help@anthropic.com'))
   assert.equal(senderIdentity('info@cursor.com').organization?.name,'Cursor')
   assert.equal(senderIdentity('info@deepseek.com').organization?.name,'DeepSeek')
   assert.equal(senderIdentity('notifications@cursor.com').lookup,undefined)
   assert.ok(Number.isInteger(senderIdentity('notifications@cursor.com').icon))
-  assert.notEqual(contactKey('jobs@alice.github.io'),contactKey('jobs@bob.github.io'))
+  assert.notEqual(keyOf('jobs@alice.github.io'),keyOf('jobs@bob.github.io'))
   assert.equal(senderIdentity('help@alice.github.io').lookup,undefined)
-  assert.notEqual(contactKey('team@shop-one.vercel.app'),contactKey('team@shop-two.vercel.app'))
+  assert.notEqual(keyOf('team@shop-one.vercel.app'),keyOf('team@shop-two.vercel.app'))
 })
 
 test('A friendly display name cannot acquire a brand or group personal mailboxes',()=>{
@@ -39,7 +40,7 @@ test('A friendly display name cannot acquire a brand or group personal mailboxes
     'substack.com','medium.com','stripe.com','mailchimp.com','groups.google.com','sendgrid.net',
     'privaterelay.appleid.com','amazonses.com','news.italent.cn','mail.mokahr.com']){
     const a='support@'+host,b='billing@'+host
-    assert.notEqual(contactKey(a),contactKey(b),host)
+    assert.notEqual(keyOf(a),keyOf(b),host)
     assert.equal(senderIdentity(a,'Claude').lookup,undefined,host)
     assert.equal(senderIdentity(a,'Claude').organization,undefined,host)
   }
@@ -54,7 +55,7 @@ test('A friendly display name cannot acquire a brand or group personal mailboxes
   assert.equal(senderIdentity('noreply@notify.proton.me').organization,undefined)
   assert.ok(Number.isInteger(senderIdentity('noreply@notify.proton.me').icon))
   assert.equal(senderIdentity('hello@openai.com.bad.example','ChatGPT').organization,undefined)
-  assert.notEqual(contactKey('hello@cedar-cove.de',undefined,'同名科技'),contactKey('hello@cedar-cove.io',undefined,'同名科技'))
+  assert.notEqual(keyOf('hello@cedar-cove.de',undefined,'同名科技'),keyOf('hello@cedar-cove.io',undefined,'同名科技'))
 })
 
 test('A new organization includes earlier outgoing mail once across aliases without changing reply recipients',()=>{
@@ -68,10 +69,9 @@ test('A new organization includes earlier outgoing mail once across aliases with
   assert.deepEqual(group.letters.map(l=>l.time),[1,2,3])
   assert.equal(group.unread,2)
   assert.deepEqual(group.addresses,[a.address,b.address])
-  assert.equal(chatTarget(a,group),a.address)
-  assert.equal(chatTarget(b,group),b.address)
-  assert.equal(chatTarget(sent,group),undefined)
-  assert.equal(chatTarget({...a,replyTo:b.address},group),undefined)
+  for(const l of [a,b])assert.deepEqual(answerRoute(l,group),{to:undefined,elsewhere:undefined,deaf:false})
+  assert.equal(answerRoute(sent,group).to,a.address)
+  assert.equal(answerRoute({...a,replyTo:b.address},group).elsewhere,b.address)
   assert.deepEqual([b,sent,a],previous)
 })
 
@@ -85,7 +85,7 @@ test('Manual separation, merge and pre-upgrade names survive subsequent delivery
   assert.equal(groups.length,2)
   assert.deepEqual(groups[0].addresses,[b.address,c.address])
   assert.equal(groups[1].key,'mail:'+a.address)
-  const manual=mergeContacts(book,groups[0],groups[1])
+  const manual=mergeMany(book,groups[0],[groups[1]])
   assert.equal(conversations([a,b,c],structuredClone(manual)).length,1)
   const legacy={links:{[c.address]:'mail:'+a.address},names:{['mail:'+a.address]:'My support contact'}}
   const named=conversations([a,b,c],legacy)
@@ -104,9 +104,9 @@ test('Two employers behind the exact same hiring relay stay distinct, can merge,
   assert.equal(groups.length,2)
   assert.deepEqual(groups[0].letters,[one,three])
   assert.equal(groups[1].name,two.from)
-  assert.equal(groups[1].key,contactKey(email,undefined,two.from))
+  assert.equal(groups[1].key,keyOf(email,undefined,two.from))
   assert.notEqual(senderIdentity(email,one.from).symbol,senderIdentity(email,two.from).symbol)
-  const merged=mergeContacts(undefined,groups[0],groups[1])
+  const merged=mergeMany(undefined,groups[0],[groups[1]])
   const [combined]=conversations(letters,merged)
   assert.equal(combined.letters.length,3)
   assert.equal(combined.members.length,2)

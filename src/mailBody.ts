@@ -117,10 +117,13 @@ function pictures(mail:Pick<Email,'attachments'>){
   }
   return {images,image}
 }
+/** roomy lifts the limits on request. heavy comes back true when they were the reason for no layout. */
+export type Reading={roomy?:boolean,heavy?:boolean}
 const pixel=/^(?:0|1)(?:\.0+)?(?:px)?$/i
-export function extractBody(mail:Pick<Email,'html'|'attachments'>):MailBody|undefined{
-  const html=mail.html
-  if(!html||html.length>1024*1024)return
+export function extractBody(mail:Pick<Email,'html'|'attachments'>,how:Reading={}):MailBody|undefined{
+  const html=mail.html,most=how.roomy?{size:6*1024*1024,tags:60_000}:{size:1024*1024,tags:12_000}
+  if(!html)return
+  if(html.length>most.size){how.heavy=true;return}
   const responsive=/@media\b/i.test(html)
   const {image,images}=pictures(mail)
   const root:BodyPart[]=[]
@@ -129,7 +132,7 @@ export function extractBody(mail:Pick<Email,'html'|'attachments'>):MailBody|unde
   let skip=0,head=false,style=false,css='',visible=false,count=0
   const reader=new Parser({
     onopentag(tag,attrs){
-      if(++count>12000||stack.length>80)throw new RangeError('Mail layout limit')
+      if(++count>most.tags||stack.length>80)throw new RangeError('Mail layout limit')
       if(skip||ignore.has(tag)||'hidden' in attrs){skip++;return}
       if(tag==='html'){
         if(/^[a-z][a-z\d-]{0,62}$/i.test(attrs.lang||''))documentAttrs.lang=attrs.lang
@@ -188,7 +191,7 @@ export function extractBody(mail:Pick<Email,'html'|'attachments'>):MailBody|unde
       if(!head&&tags.has(tag)&&stack.length>1)stack.pop()
     },
   })
-  try{reader.end(html)}catch{return}
+  try{reader.end(html)}catch{how.heavy=true;return}
   if(!visible)return
   return {version:2,...documentAttrs,tree:JSON.stringify(root),css:css||undefined,images:images.length?images:undefined}
 }

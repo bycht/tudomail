@@ -23,6 +23,7 @@ export function relayId(address:string,from?:string){
   if(shared.has(host)||shared.has(host.slice(host.indexOf('.')+1)))return 'relay:'+address+':'+name
 }
 
+export const isFreeMail=(host:string)=>publicMail.has(host)
 export function publicSite(host:string){
   if(host.length>253||!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host))return
   const result=parse(host,{allowPrivateDomains:true,detectSpecialUse:true,extractHostname:false})
@@ -40,4 +41,10 @@ export function lookupDomain(value:unknown):value is string{
   if(typeof value!=='string')return false
   const site=publicSite(value)
   return !!site?.isIcann&&site.domain===value
+}
+
+/** Two hosts that belong to the same owner, as far as their names tell. */
+export function sameSite(a:string,b:string){
+  const site=(host:string)=>parse(host.toLowerCase(),{allowPrivateDomains:true}).domain??host.toLowerCase()
+  return !!a&&!!b&&site(a)===site(b)
 }

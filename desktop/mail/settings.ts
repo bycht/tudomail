@@ -1,3 +1,4 @@
+import {undoDelays} from '../../src/sendWindow.ts'
 import { isIP } from 'node:net'
 import { recipients } from '../../src/recipients.ts'
 import { maxReferences, validMessageId } from '../../src/threadHeaders.ts'
@@ -137,5 +138,7 @@ export function validateDelivery(input:Delivery):Delivery {
     return {name,bytes:file.bytes}
   })
   requireMail(text.trim()||files?.length)
-  return {id,accountId,to,cc,bcc,subject,text,inReplyTo:inReplyTo||undefined,references,files}
+  const hold=undoDelays.find(ms=>ms===input.hold)
+  const name=input.name===undefined?undefined:string(input.name,80,true).trim()
+  return {id,accountId,to,cc,bcc,subject,text,inReplyTo:inReplyTo||undefined,references,files,...(hold?{hold}:{}),...(name!==undefined?{name}:{})}
 }

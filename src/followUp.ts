@@ -4,7 +4,8 @@ import {reconcileInbox} from './inboxReminder.ts'
 
 export const intervals=[1,3,7] as const
 export type FollowDays=typeof intervals[number]
-export type FollowUp={due:number, notified?:boolean, replyId?:string}
+/** closed means the reader stopped waiting. */
+export type FollowUp={due:number, notified?:boolean, replyId?:string, closed?:boolean}
 
 // Start the timer from provider acceptance, in local calendar days. A saved
 // draft may sit for days and never starts a timer on its own.
@@ -15,7 +16,7 @@ export function scheduleFollowUp(draft:Draft,sentAt:number):FollowUp|undefined {
 }
 
 export function waiting(l:Letter):l is Letter & {followUp:FollowUp} {
-  return l.folder==='sent'&&!!l.followUp&&!l.followUp.replyId
+  return l.folder==='sent'&&!!l.followUp&&!l.followUp.replyId&&!l.followUp.closed
 }
 
 // Keep only message identifiers. Never look for IDs in quoted text, and

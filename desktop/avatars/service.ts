@@ -1,5 +1,5 @@
 // Adapted from stablyai/orca@74da4904af1e04cdeaad44a70a9176225fd363ba
-// src/main/avatar-generation/avatar-generation-ipc.ts and avatar-image-agent-run.ts. Copyright (c) 2026 Lovecast Inc. MIT, see ../../src/orca/LICENSE.txt.
+// src/main/avatar-generation/avatar-generation-ipc.ts and avatar-image-agent-run.ts. Copyright (c) 2026 Lovecast Inc. MIT, see LICENSE.txt.
 import {mkdir,mkdtemp,realpath,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'

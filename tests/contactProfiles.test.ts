@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  chatTarget, contactKey, contactMatches, conversations, memberForLetter,
-  mergeContacts, mergeMany, pictureSources, setContactProfile, splitContact,
-  type ContactBook, type ContactProfile
+  answerRoute, contactMatches, conversations, mergeMany, setContactProfile, splitContact,
+  type ContactBook, type ContactProfile, type Conversation
 } from '../src/contacts.ts'
-import {makeInbox} from '../src/inboxView.ts'
+import {deliveredTo} from '../src/identities.ts'
+import {relayId} from '../src/senderDomain.ts'
 import type {Letter} from '../src/model.ts'
+
+const memberForLetter=(group:Conversation,l:Letter)=>{
+  const address=l.address.toLowerCase(),id=relayId(address,l.from)||address
+  return l.folder==='sent'?undefined:group.members.find(m=>m.id===id)
+}
+const inMailbox=(letters:Letter[],account:string,book?:ContactBook)=>conversations(letters.filter(l=>deliveredTo(l,account)),book)
 
 const ada:ContactProfile={name:'Ada 工作',avatar:{kind:'mascot',id:'A1',color:'#112233',outfit:'tie'}}
 const ben:ContactProfile={name:'Ben 私人',avatar:{kind:'image',src:'data:image/png;base64,AA==',description:'A small owl'}}
@@ -18,24 +24,6 @@ const a={...mail('ada@home.example','Ada Lovelace',1),accountId:'work'}
 const b={...mail('ben@studio.example','Ben Johnson',2),accountId:'personal'}
 const c=mail('cam@study.example','Cameron',3)
 
-test('A group offers every current member picture and the distinct originals, even for one brand',()=>{
-  const letters=['support','notifications','security','billing'].map((id,i)=>mail(id+'@github.com',id,i+1))
-  const [group]=conversations(letters)
-  let book:ContactBook|undefined
-  for(const [index,profile] of [ada,ben,squad].entries())
-    book=setContactProfile(book,group,letters[index].address,profile)
-  const [org]=conversations(letters,book)
-  assert.equal(org.manual,false)
-  const options=pictureSources(org.members)
-  assert.deepEqual(options.map(o=>o.source),[
-    ...letters.slice(0,3).map(l=>({kind:'source',id:l.address,follow:true})),
-    {kind:'source',id:letters[3].address},
-    ...letters.slice(0,3).map(l=>({kind:'source',id:l.address}))
-  ])
-  assert.deepEqual(options.slice(0,3).map(o=>o.member.profile.avatar),[ada.avatar,ben.avatar,squad.avatar])
-  assert.equal(options[1].member,options[5].member)
-})
-
 test('A merged group can follow a member picture across saved edits without copying it or changing other senders',()=>{
   const letters=[a,b,c]
   const [target,...rest]=conversations(letters)
@@ -43,7 +31,7 @@ test('A merged group can follow a member picture across saved edits without copy
   const [merged]=conversations(letters,book)
   book=setContactProfile(book,merged,b.address,ben)
   const [before]=conversations(letters,book)
-  const selected=pictureSources(before.members).find(o=>o.source.follow)!.source
+  const selected={kind:'source' as const,id:b.address,follow:true as const}
   book=setContactProfile(book,before,undefined,{name:'Team',avatar:selected})
   const [saved]=conversations(letters,structuredClone(book))
   assert.deepEqual(saved.avatar,{kind:'source',id:b.address,follow:true})
@@ -52,7 +40,6 @@ test('A merged group can follow a member picture across saved edits without copy
   book=setContactProfile(book,saved,b.address,ada)
   const [updated]=conversations(letters,book)
   assert.deepEqual(updated.avatar,selected)
-  assert.deepEqual(pictureSources(updated.members).find(o=>o.source.follow)?.member.profile,ada)
   const split=splitContact(book,updated,b.address)
   const [remaining,detached]=conversations(letters,split)
   assert.equal(remaining.avatar,undefined)
@@ -103,7 +90,7 @@ test('Batch merge keeps three personal profiles, counts a shared sent letter onc
   book=setContactProfile(book,second,undefined,ben)
   const [target,source,extra]=[first,second,third].map(g=>conversations(letters,book).find(t=>t.key===g.key)!)
   const merged=mergeMany(book,target,[source,extra])
-  assert.deepEqual(merged,mergeContacts(mergeContacts(book,target,source),target,extra))
+  assert.deepEqual(merged,mergeMany(mergeMany(book,target,[source]),target,[extra]))
   const [together]=conversations(letters,merged)
   assert.equal(together.name,ada.name)
   assert.equal(together.avatar,undefined)
@@ -119,12 +106,15 @@ test('Batch merge keeps three personal profiles, counts a shared sent letter onc
   assert.deepEqual(memberForLetter(group,c)?.profile,{})
   assert.equal(memberForLetter(group,sent),undefined)
   for(const q of ['开发组','私人','LOVELACE',c.address])assert.ok(contactMatches(group,q))
-  assert.equal(chatTarget(a,group),a.address)
-  assert.equal(chatTarget(b,group),b.address)
-  assert.equal(chatTarget(sent,group),undefined)
-  assert.equal(chatTarget({...a,replyTo:b.address},group),undefined)
+  for(const l of [a,b])assert.deepEqual(answerRoute(l,group),{to:undefined,elsewhere:undefined,deaf:false})
+  // Mail I sent to two people is answered to one of them, never to both.
+  assert.deepEqual(answerRoute(sent,group),{to:a.address,elsewhere:undefined,deaf:false})
+  assert.equal(answerRoute({...a,replyTo:'else@other.example'},group).elsewhere,'else@other.example')
+  assert.deepEqual(answerRoute({...a,replyTo:'else@other.example'},group,b.address),{to:b.address,elsewhere:undefined,deaf:false})
+  assert.equal(answerRoute({...a,address:'no-reply@home.example'},group).deaf,true)
+  assert.equal(answerRoute(undefined,group).to,group.primary.address)
   assert.deepEqual(letters,original)
-  const scoped=makeInbox(letters,named,'personal').index.people[0]
+  const scoped=inMailbox(letters,'personal',named)[0]
   assert.equal(scoped.manual,true)
   assert.deepEqual(scoped.profile,squad)
   assert.deepEqual(scoped.primary.profile,ben)
@@ -194,7 +184,7 @@ test('Named senders on a shared relay never inherit another name or a bare relay
   const x=mail(address,'A 企业',1),y=mail(address,'B 企业',2),other=mail(address,'C 企业',3)
   const legacy:ContactBook={links:{[address]:'mail:'+address},names:{['mail:'+address]:'旧中继'}}
   const [second,first]=conversations([x,y],legacy)
-  let book=mergeContacts(legacy,first,second)
+  let book=mergeMany(legacy,first,[second])
   const [both]=conversations([x,y],book)
   book=setContactProfile(book,both,first.primary.id,ada)
   book=setContactProfile(book,both,second.primary.id,ben)
@@ -202,20 +192,20 @@ test('Named senders on a shared relay never inherit another name or a bare relay
   assert.equal(third.name,other.from)
   assert.equal(pair.addresses.length,1)
   assert.equal(pair.members.length,2)
-  assert.deepEqual(pictureSources(pair.members).map(o=>o.source.id),[first.primary.id,second.primary.id,first.primary.id,second.primary.id])
+  assert.deepEqual(pair.members.map(m=>m.id),[first.primary.id,second.primary.id])
   assert.deepEqual(memberForLetter(pair,x)?.profile,ada)
   assert.deepEqual(memberForLetter(pair,y)?.profile,ben)
   assert.equal(memberForLetter(pair,other),undefined)
   const separate=splitContact(book,pair,first.primary.id)
   assert.deepEqual(conversations([x,y],separate).map(g=>g.profile),[ben,ada])
-  assert.equal(contactKey(address,separate,x.from),first.key)
+  assert.ok(conversations([x],separate).some(g=>g.key===first.key))
 })
 
 test('Legacy labels survive joining, clearing the group profile and splitting without reviving stale names',()=>{
   const [first,second]=[a,b].map(l=>conversations([l])[0])
   const legacy:ContactBook={links:{},names:{[first.key]:'A 旧备注',[second.key]:'B 旧备注'}}
   const [source,target]=conversations([a,b],legacy)
-  const merged=mergeContacts(legacy,target,source)
+  const merged=mergeMany(legacy,target,[source])
   const [group]=conversations([a,b],merged)
   assert.equal(group.name,'A 旧备注')
   const reset=setContactProfile(merged,group,undefined,{})
@@ -239,7 +229,7 @@ test('Already merged legacy addresses retain their own labels on lookup, filteri
   assert.deepEqual(memberForLetter(group,a)?.profile,{})
   assert.equal(memberForLetter(group,b)?.profile.name,'原成员 B')
   assert.ok(contactMatches(group,'原成员 B'))
-  const scoped=makeInbox(letters,legacy,'personal').index.people[0]
+  const scoped=inMailbox(letters,'personal',legacy)[0]
   assert.equal(scoped.name,'原小组')
   assert.equal(scoped.primary.profile.name,'原成员 B')
   const detached=splitContact(legacy,group,b.address)

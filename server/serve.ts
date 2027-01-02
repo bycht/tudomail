@@ -6,7 +6,7 @@ import { MailError, requestPreview } from './imap.ts'
 const types: Record<string,string> = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8', '.webmanifest':'application/manifest+json',
-  '.txt':'text/plain; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.webp':'image/webp'
+  '.txt':'text/plain; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.ttf':'font/ttf', '.webp':'image/webp'
 }
 
 async function payload(req:IncomingMessage) {
@@ -32,7 +32,7 @@ export async function makeServer(root:string, preview=requestPreview) {
   const assets=await readdir(join(root,'assets'))
   const files=new Map<string,Buffer|string>()
   for (const path of ['index.html','manifest.webmanifest','touch.png','mark.png','sw.js','notices.txt',
-    ...assets.filter(p=>/^[A-Za-z0-9_.-]+\.(?:js|css|woff2|png|webp|svg)$/.test(p)).map(p=>'assets/'+p)]) {
+    ...assets.filter(p=>/^[A-Za-z0-9_.-]+\.(?:js|css|ttf|png|webp|svg)$/.test(p)).map(p=>'assets/'+p)]) {
     const content=await readFile(join(root,path))
     files.set('/'+path,path==='index.html'?content.toString().replace('<html ','<html data-local-mail="enabled" '):content)
   }

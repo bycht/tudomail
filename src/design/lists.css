@@ -1,0 +1,172 @@
+
+/* ---------- 列表 ---------- */
+.tk-rows { display: flex; flex-direction: column; }
+.tk-group { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; font-size: 14px; line-height: 20px; flex-shrink: 0; }
+.tk-rows > .tk-row + .tk-group, .tk-rows > .tk-slip + .tk-group { margin-top: 8px; }
+.tk-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; height: var(--tk-line-h); padding: 0 12px; border-radius: var(--tk-r-16); font-size: 16px; line-height: 23px; text-align: left; transition: background-color var(--tk-fast); flex-shrink: 0; }
+.tk-row:hover { background: var(--tk-chip); }
+/* 划过和打开的那行有底色，灰头像跟着深一档，不会融进去 */
+.tk-row .tk-av { transition: background-color var(--tk-fast); }
+:is(.tk-row, .tk-hit, .tk-mi, .tk-folk-list button, .tk-pasts > button):is(:hover, :focus-visible, [aria-current="true"], [aria-selected="true"]) .tk-av:not(:has(> img), .is-me, .is-ink) { background: color-mix(in srgb, var(--tk-face), var(--tk-ink) 7%); }
+.tk-row[aria-current="true"] { background: transparent; }
+.tk-row[aria-current="true"]::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--tk-tint); }
+.tk-row > .tk-hitbox { position: absolute; inset: 0; border-radius: inherit; }
+.tk-row-t { display: flex; flex-direction: column; flex: 1; min-width: 0; pointer-events: none; }
+.tk-row-a { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tk-row-a > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.tk-row-a > time { margin-left: auto; padding-left: 4px; color: var(--tk-dim); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; white-space: nowrap; flex-shrink: 0; }
+.tk-row-b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tk-dim); font-size: 14px; line-height: 20px; }
+.tk-row.is-new .tk-row-a > b { font-weight: 700; } .tk-row.is-new .tk-row-b { color: var(--tk-ink); }
+.tk-row.is-task .tk-row-a > b { font-weight: 500; }
+.tk-row[aria-current="true"] .tk-row-a > b { color: var(--tk-link); }
+/* 往来和主题里，一行不止一封：几封没看写成数字，靠右，和时间排成一列。看完缩走，让出的地方还给那行字 */
+.tk-row-c { display: flex; align-items: center; min-width: 0; } .tk-row-c > .tk-row-b { flex: 1; }
+.tk-new { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; max-width: 40px; height: 18px; padding: 0 5px; border-radius: var(--tk-r-full); background: var(--tk-pri); color: var(--tk-on-pri); font-size: 12px; line-height: 18px; font-weight: 700; font-style: normal; white-space: nowrap; flex-shrink: 0; pointer-events: none; transition: transform var(--tk-move), opacity var(--tk-fast), min-width var(--tk-move), max-width var(--tk-move), padding var(--tk-move), margin var(--tk-move); }
+.tk-row-c > .tk-new { margin-left: 8px; }
+.tk-new.is-off { min-width: 0; max-width: 0; padding: 0; opacity: 0; transform: scale(0.3); } .tk-row-c > .tk-new.is-off { margin-left: 0; } .tk-row-end > .tk-new.is-off { margin-left: -10px; }
+/* 鼠标放到头像上，头像让位给勾选框 */
+.tk-row-who { position: relative; display: inline-flex; }
+.tk-row-who > .tk-box { position: absolute; left: 50%; top: 50%; margin: -9px 0 0 -9px; opacity: 0; transition: opacity var(--tk-fast), transform var(--tk-pop); transform: scale(0.6); }
+.tk-row-who > .tk-who { transition: opacity var(--tk-fast), transform var(--tk-pop); }
+@media (hover: hover) { .tk-row-who:hover > .tk-box, .tk-row-who > .tk-box:focus-visible { opacity: 1; transform: none; } .tk-row-who:hover > .tk-who { opacity: 0; transform: scale(0.8); } }
+.is-picking .tk-row-who > .tk-box { opacity: 1; transform: none; } .is-picking .tk-row-who > .tk-who { opacity: 0; transform: scale(0.8); }
+.tk-row.is-picked { background: var(--tk-tint); }
+/* 连着选中的几行接成一整块 */
+.tk-row.is-picked + .tk-row.is-picked { border-top-left-radius: 0; border-top-right-radius: 0; } .tk-row.is-picked:has(+ .tk-row.is-picked) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+/* 划过一行，时间让位给图标。勾总在最右边，绿的，点一下这一行就办完 */
+.tk-ib.is-tick, .tk-ib.is-tick:hover:not(:disabled) { color: var(--tk-use); } .tk-ib.is-tick .tk-i > * { stroke-width: 2; }
+.tk-row .tk-ib { width: 36px; height: 36px; border-radius: var(--tk-r-12); } .tk-row .tk-ib > .tk-i, .tk-row-end > .tk-i { width: 20px; height: 20px; stroke-width: 1.5; }
+.tk-row-ok { position: absolute; right: 6px; top: 50%; margin-top: -18px; opacity: 0; pointer-events: none; }
+@media (hover: hover) { .tk-row:hover > .tk-row-ok, .tk-row-ok:focus-visible { opacity: 1; pointer-events: auto; } .tk-row:hover:has(> .tk-row-ok) .tk-row-a > time, .tk-row:has(> .tk-row-ok:focus-visible) .tk-row-a > time { visibility: hidden; } .tk-row:hover:has(> .tk-row-ok) .tk-row-b, .tk-row:has(> .tk-row-ok:focus-visible) .tk-row-b { margin-right: 34px; } .tk-row:is(:hover:has(> .tk-row-ok), :has(> .tk-row-ok:focus-visible)) .tk-new { display: none; } }
+.tk-row.is-at { background: var(--tk-chip); } .tk-row.is-at > .tk-row-ok { opacity: 1; pointer-events: auto; } .tk-row.is-at:has(> .tk-row-ok) .tk-row-a > time { visibility: hidden; } .tk-row.is-at:has(> .tk-row-ok) .tk-row-b { margin-right: 34px; } .tk-row.is-at:has(> .tk-row-ok) .tk-new { display: none; }
+.tk-row-do { position: relative; display: none; margin-right: -6px; } .tk-row.is-at :is(.is-tick, .is-back) { background: var(--tk-chip); } .tk-row.is-at .is-back { color: var(--tk-ink); } .tk-row.is-at .tk-row-do { display: flex; }
+@media (hover: hover) { .tk-wide .tk-row:hover .tk-row-do, .tk-wide .tk-row:focus-within .tk-row-do { display: flex; } }
+/* 图标出来，时间、邮箱名和亮着的那颗星都让开：星只有一颗，勾在最右边 */
+.tk-row-star { display: inline-flex; color: var(--tk-amber); pointer-events: none; }
+.tk-row.is-at :is(.tk-row-do ~ :is(time, small, .tk-new), .tk-row-star:has(~ .tk-row-do)) { display: none; }
+@media (hover: hover) { .tk-wide .tk-row:is(:hover, :focus-within) :is(.tk-row-do ~ :is(time, small, .tk-new), .tk-row-star:has(~ .tk-row-do)) { display: none; } }
+/* 一览：一封一行，铺满整张面板 */
+.tk-wide { display: flex; flex-direction: column; padding: 0 16px 24px; }
+.tk-wide .tk-row { display: grid; grid-template-columns: 40px 184px minmax(0, 1fr) auto; gap: 16px; }
+.tk-wide .tk-row > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; pointer-events: none; }
+.tk-wide .tk-row.is-new > b { font-weight: 700; }
+.tk-wide .tk-row > p { display: flex; gap: 10px; min-width: 0; pointer-events: none; }
+.tk-wide .tk-row > p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tk-wide .tk-row > p > span:first-child { flex-shrink: 0; max-width: 70%; } .tk-wide .tk-row > p > span:first-child:has(+ span:empty) { flex-shrink: 1; max-width: 100%; } .tk-wide .tk-row > p > span + span { color: var(--tk-dim); }
+.tk-wide .tk-row.is-new > p > span:first-child { font-weight: 500; }
+.tk-row-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 96px; }
+.tk-row-end > time, .tk-row-end > small { color: var(--tk-dim); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; white-space: nowrap; pointer-events: none; }
+.tk-row-end > .tk-i { color: var(--tk-dim); pointer-events: none; } .tk-wide .tk-row-end > time { min-width: 38px; text-align: right; }
+.tk-wide .tk-group { height: 40px; padding: 0 12px; font-size: 16px; line-height: 23px; font-weight: 500; }
+/* 怎么办完的：平时不写，划过这一行（或者键盘走到）才出来。前面一个小图标，回了信的是纸飞机，别的是勾 */
+.tk-how > .tk-i { display: inline-block; margin-right: 6px; vertical-align: -2px; opacity: 0.8; }
+@media (hover: hover) {
+  .tk-how { opacity: 0; transform: translateX(-6px); transition: opacity var(--tk-fast), transform var(--tk-move); }
+  .tk-row:is(:hover, .is-at, :has(:focus-visible)) .tk-how { opacity: 1; transform: none; }
+  .tk-wide .tk-row:has(.tk-how):not(:hover, .is-at, :has(:focus-visible)) > p > span:first-child { max-width: 100%; }
+}
+/* 选了几封，底下浮出来的一条 */
+.tk-bulk { display: inline-flex; align-items: center; gap: 2px; height: 48px; padding: 0 8px 0 16px; border-radius: var(--tk-r-16); background: var(--tk-card); box-shadow: var(--tk-s-pop); }
+.tk-bulk > b { margin-right: 8px; }
+.tk-bulk > .tk-btn { background: transparent; box-shadow: none; } .tk-bulk > .tk-btn:hover { background: var(--tk-chip); filter: none; }
+.tk-bulk > i { width: 1px; height: 20px; margin: 0 6px; background: var(--tk-line); }
+
+/* ---------- 看信 ---------- */
+.tk-letter-head { display: flex; align-items: center; height: var(--tk-head); padding: 0 16px 0 28px; flex-shrink: 0; }
+.tk-letter-head > h1 { min-width: 0; margin-right: auto; padding-right: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; line-height: 26px; font-weight: 700; letter-spacing: -0.4px; }
+.tk-letter-in { display: flex; flex-direction: column; gap: 20px; padding: 10px 28px 40px; }
+.tk-from { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 23px; }
+.tk-from > p { flex: 1; min-width: 0; } .tk-from > p > b, .tk-from > p > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tk-from > p > span { color: var(--tk-dim); font-size: 14px; line-height: 20px; }
+.tk-from > time { color: var(--tk-dim); font-size: 14px; line-height: 20px; letter-spacing: 0.2px; }
+/* 「往来 4 封」：一叠信 */
+.tk-pile { box-shadow: var(--tk-s-out), 0 3px 0 -1px var(--tk-paper), 0 3px 0 0 var(--tk-line), 0 6px 0 -2px var(--tk-paper), 0 6px 0 -1px var(--tk-line); margin-bottom: 4px; }
+.tk-trans { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 11px; border-radius: var(--tk-r-full); background: var(--tk-soft); color: var(--tk-dim); white-space: nowrap; }
+.tk-body { display: flex; flex-direction: column; gap: 16px; max-width: 680px; font-size: 16px; line-height: 26px; overflow-wrap: anywhere; }
+.tk-mark { margin: 0 1px; padding: 2px 4px; border-radius: 8px 5px 9px 4px / 5px 9px 5px 8px; background: var(--tk-pen) !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color var(--tk-fast); }
+.tk-clips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tk-clip { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px 0 8px; border-radius: var(--tk-r-12); background: var(--tk-raise); box-shadow: var(--tk-s-out); text-align: left; transition: transform var(--tk-pop), filter var(--tk-fast); }
+.tk-clip:hover { filter: var(--tk-press); } .tk-clip:active { transform: scale(0.97); }
+.tk-clip > .tk-doc { width: 32px; height: 32px; }
+.tk-clip > span { display: flex; flex-direction: column; } .tk-clip :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tk-clip > span:not(.tk-doc) { min-width: 0; } .tk-clip small { color: var(--tk-dim); font-size: 12px; line-height: 16px; } .tk-clip b { font-weight: 400; font-size: 14px; line-height: 18px; }
+.tk-doc { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--tk-r-8); background: var(--tk-block); color: var(--tk-dim); flex-shrink: 0; }
+/* 往来：气泡 */
+.tk-talk { display: flex; flex-direction: column; gap: 10px; }
+.tk-talk > time { align-self: center; margin: 6px 0; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-turn { display: flex; flex-direction: column; gap: 3px; max-width: 76%; align-self: flex-start; }
+.tk-turn > small { padding: 0 14px; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-turn > p { padding: 10px 14px 9px; border-radius: 18px 18px 18px 6px; background: var(--tk-block); font-size: 16px; line-height: 24px; }
+.tk-turn.is-mine { align-self: flex-end; align-items: flex-end; }
+.tk-turn.is-mine > p { border-radius: 18px 18px 6px 18px; background: var(--tk-pri); color: var(--tk-on-pri); }
+.tk-gist { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px 12px 12px; border-radius: var(--tk-r-12); background: var(--tk-tint); font-size: 16px; line-height: 24px; }
+.tk-gist > :is(img, svg) { width: 22px; height: 22px; margin-top: 1px; }
+/* 一行回信 */
+.tk-quick { display: flex; align-items: flex-end; gap: 8px; margin: 0 16px 16px; padding: 6px 6px 6px 14px; border-radius: var(--tk-r-16); background: var(--tk-raise); box-shadow: var(--tk-s-out); flex-shrink: 0; transition: box-shadow var(--tk-fast); }
+.tk-quick:focus-within { box-shadow: var(--tk-s-focus); }
+.tk-quick > textarea { flex: 1; min-width: 0; height: 32px; padding: 5px 0 3px; font-size: 16px; line-height: 24px; }
+
+/* ---------- 写信 ---------- */
+.tk-reply { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--tk-r-12); background: var(--tk-card); box-shadow: var(--tk-s-focus); }
+.tk-reply > textarea { width: 100%; min-height: 44px; line-height: 21px; }
+.tk-reply > footer { display: flex; align-items: center; }
+.tk-reply > footer > .tk-ai { margin-right: 2px; }
+.tk-heard { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--tk-r-8); background: var(--tk-soft); }
+.tk-heard > small { color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-compose { display: flex; flex-direction: column; border-radius: var(--tk-r-20); background: var(--tk-card); box-shadow: var(--tk-s-pop); overflow: hidden; }
+.tk-compose > header { display: flex; align-items: center; height: 56px; padding: 0 12px 0 20px; font-size: 16px; line-height: 20px; font-weight: 700; flex-shrink: 0; }
+.tk-compose > header > span { flex: 1; }
+.tk-compose-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 20px; border-bottom: 1px solid var(--tk-line); flex-shrink: 0; }
+.tk-compose-row > span:first-child { width: 48px; color: var(--tk-dim); flex-shrink: 0; }
+.tk-compose-row > :is(input, .tk-to) { flex: 1; min-width: 0; }
+.tk-to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; } .tk-to > input { flex: 1; min-width: 80px; height: 26px; }
+.tk-compose > textarea { flex: 1; min-height: 0; padding: 16px 20px; font-size: 16px; line-height: 26px; }
+.tk-compose > footer { display: flex; align-items: center; gap: 2px; padding: 12px 12px 12px 14px; flex-shrink: 0; }
+
+/* ---------- 横在上面的提醒 ---------- */
+.tk-note { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 6px 6px 14px; border-radius: var(--tk-r-12); background: var(--tk-amber-tint); }
+.tk-note > .tk-i { color: var(--tk-amber-ink); }
+.tk-note > span { flex: 1; min-width: 0; }
+.tk-note.is-plain { background: var(--tk-chip); } .tk-note.is-plain > .tk-i { color: var(--tk-dim); }
+.tk-note.is-bad { background: var(--tk-red-tint); } .tk-note.is-bad > .tk-i { color: var(--tk-red-ink); }
+
+/* ---------- 空、正在载入 ---------- */
+.tk-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.tk-empty > div { display: flex; flex-direction: column; gap: 4px; }
+.tk-empty b { font-size: 16px; line-height: 22px; font-weight: 700; } .tk-empty p { color: var(--tk-dim); }
+.tk-float { animation: tk-float 3.6s ease-in-out infinite; }
+@keyframes tk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+/* 接上了。先接通：左边是接上的那个，右边是 Tako，线从两头画到中间，打上小勾；再合起来：两边收到勾底下，勾长大，泡泡散开。
+   还在等的时候停在第一步，线是断的，几个点往那边走。空态用章鱼，成功用这个，两个不混 */
+.tk-linked { --join: 1.05s; position: relative; display: inline-block; width: 232px; height: 112px; }
+.tk-linked > span { position: absolute; top: 24px; width: 64px; height: 64px; }
+.tk-linked > span:first-of-type { left: 0; --from: -14px; --to: 84px; } .tk-linked > span:last-of-type { right: 0; --from: 14px; --to: -84px; }
+.tk-linked > span > span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: var(--tk-r-20); background: var(--tk-face); color: var(--tk-face-ink); font-size: 26px; line-height: 1; font-weight: 700; animation: tk-linked-in var(--tk-move) backwards; }
+.tk-linked > span:last-of-type > span { background: var(--tk-tint); } .tk-linked .tk-i { width: 28px; height: 28px; } .tk-linked .tk-octo { width: 42px; height: 42px; }
+.tk-linked > i { position: absolute; left: 71px; top: 54px; width: 90px; height: 4px; }
+.tk-linked > i > u { position: absolute; inset: 0; background: radial-gradient(circle, var(--tk-off) 1.6px, transparent 2px) 0 50% / 10px 4px repeat-x; -webkit-mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); animation: tk-linked-go 0.8s linear infinite; transition: opacity var(--tk-fast); }
+.tk-linked > i::before, .tk-linked > i::after { content: ""; position: absolute; top: 0.75px; width: 26px; height: 2.5px; border-radius: 9px; background: color-mix(in srgb, var(--tk-use) 42%, transparent); opacity: 0; }
+.tk-linked > i::before { left: 0; transform-origin: left; } .tk-linked > i::after { right: 0; transform-origin: right; }
+.tk-linked > b { position: absolute; left: 86px; top: 26px; width: 60px; height: 60px; opacity: 0; }
+.tk-linked > b::before { content: ""; position: absolute; inset: -14px; border-radius: 99px; background: var(--tk-use-tint); }
+.tk-linked > b > svg { position: relative; display: block; width: 60px; height: 60px; fill: var(--tk-use); } .tk-linked path { transition: none; }
+.tk-linked > b path { fill: none; stroke: var(--tk-on-pri); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 17; }
+.tk-linked > svg { position: absolute; inset: 0; width: 232px; height: 112px; overflow: visible; opacity: 0; fill: var(--tk-use-tint); stroke: color-mix(in srgb, var(--tk-use) 50%, transparent); stroke-width: 1.4; }
+.tk-linked > svg > circle { transform-box: fill-box; transform-origin: center; } .tk-linked circle:nth-child(1) { --x: 60px; --y: 30px; } .tk-linked circle:nth-child(2) { --x: 70px; --y: -6px; } .tk-linked circle:nth-child(3) { --x: 50px; --y: -36px; } .tk-linked circle:nth-child(4) { --x: -60px; --y: 34px; } .tk-linked circle:nth-child(5) { --x: -70px; --y: 4px; } .tk-linked circle:nth-child(6) { --x: -56px; --y: -32px; }
+.tk-linked.is-on > i > u { opacity: 0; animation-play-state: paused; } .tk-linked.is-on > :is(b, svg) { opacity: 1; } .tk-linked.is-on > span { opacity: 0; transform: translateX(var(--to)) scale(0.4); }
+.tk-linked.is-on > i::before, .tk-linked.is-on > i::after { animation: tk-linked-line var(--tk-page) 0.14s backwards, tk-linked-off 0.1s var(--join) backwards; }
+.tk-linked.is-on > b > svg { animation: tk-linked-tick var(--tk-pop) 0.34s backwards; } .tk-linked.is-on > b path { animation: tk-linked-check 0.22s 0.44s ease-out backwards; }
+.tk-linked.is-on > span { animation: tk-linked-join var(--tk-page) var(--join) backwards; } .tk-linked.is-on > b { animation: tk-linked-grow var(--tk-pop) var(--join) backwards; }
+.tk-linked.is-on > b::before { animation: tk-linked-halo var(--tk-pop) calc(var(--join) + 0.04s) backwards; }
+.tk-linked.is-on > svg > circle { animation: tk-linked-burst var(--tk-pop) calc(var(--join) + 0.08s) backwards; } .tk-linked.is-on circle:nth-child(2n) { animation-delay: calc(var(--join) + 0.12s); } .tk-linked.is-on circle:nth-child(3n) { animation-delay: calc(var(--join) + 0.16s); }
+@keyframes tk-linked-in { from { opacity: 0; transform: translateX(var(--from)); } }
+@keyframes tk-linked-go { to { background-position-x: -10px; } }
+@keyframes tk-linked-line { from { transform: scaleX(0); } }
+@keyframes tk-linked-off { from { opacity: 1; } }
+@keyframes tk-linked-tick { from { opacity: 0; transform: scale(0.3); } }
+@keyframes tk-linked-check { from { stroke-dashoffset: 17; } }
+@keyframes tk-linked-join { from { opacity: 1; transform: none; } 30% { opacity: 1; } }
+@keyframes tk-linked-grow { from { transform: scale(0.4667); } }
+@keyframes tk-linked-halo { from { opacity: 0; transform: scale(0.5); } }
+@keyframes tk-linked-burst { from { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.2); } }
+.tk-bone { display: block; height: 12px; border-radius: 99px; background-color: var(--tk-chip); background-image: linear-gradient(100deg, transparent 35%, var(--tk-soft) 50%, transparent 65%); background-size: 220% 100%; animation: tk-shine 1.6s ease-in-out infinite; }
+@keyframes tk-shine { from { background-position: 140% 0; } to { background-position: -60% 0; } }
+.tk-prog { height: 6px; border-radius: 99px; background: var(--tk-chip); overflow: hidden; }
+.tk-prog > i { display: block; height: 100%; border-radius: 99px; background: var(--tk-main); transition: width var(--tk-page); }

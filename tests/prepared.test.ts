@@ -5,7 +5,8 @@ import { analyze } from '../src/parse.ts'
 import { eligible, excerpt, checkCard } from '../src/prepared.ts'
 import type { PreparedCard, Preparation } from '../src/prepared.ts'
 import { createPreparationQueue } from '../src/prepareQueue.ts'
-import { tasksFor, matchMail, makeDraft } from '../src/model.ts'
+import { matchMail, makeDraft } from '../src/model.ts'
+import { onToday } from './helpers.ts'
 import type { Inbox, Letter } from '../src/model.ts'
 
 const letter=analyze({from:'Studio',address:'studio@example.com',subject:'An appointment',
@@ -145,9 +146,9 @@ test('Existing and new mail prepare without opening Today. Cached decisions surv
   assert.ok(prepared.star)
   assert.deepEqual(prepared.plan,plan)
   const now=Date.now()
-  assert.equal(tasksFor(read().letters,now,'pending','smart').length,1)
-  assert.equal(tasksFor([{...prepared,later:now+10000}],now,'later','smart').length,1)
-  assert.equal(tasksFor([{...prepared,result:'Done'}],now,'done','smart').length,1)
+  assert.deepEqual(onToday(read().letters,now),[prepared.id])
+  assert.deepEqual(onToday([{...prepared,later:now+10000}],now),[])
+  assert.deepEqual(onToday([{...prepared,result:'Done'}],now),[])
   assert.ok(matchMail(prepared,'which time'))
   assert.deepEqual(ids(),[])
   const restart=runner(read())

@@ -1,12 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {makeDraft,type Draft,type Letter} from '../src/model.ts'
-import {demoReply,directReply,replyDestination,replyIssue,replyOutput,replySource} from '../src/replyTranslation.ts'
-import {demoInbox} from '../src/seed.ts'
-import {localizedInbox} from '../src/samples.ts'
+import {directReply,replyDestination,replyOutput,replySource} from '../src/replyTranslation.ts'
 import {recordDelivery,type Delivery} from '../src/mailAccounts.ts'
 import {queueDelivery} from '../src/delivery.ts'
-import {dismiss,show,useData,useView} from '../src/store.ts'
+import {useData} from '../src/store.ts'
+import {closePen,openPen,useView} from '../src/view.ts'
 import {useMail} from '../src/sync.ts'
 
 const sender={id:'work',email:'alex@studio.example',name:'Alex'}
@@ -53,18 +52,6 @@ test('Only a direct reply to the original sender may use incoming text as model 
   assert.equal(directReply(draft,undefined),false)
 })
 
-test('Sample replies switch between the three built-in languages only for exact matches',()=>{
-  const demo=demoInbox()
-  const original=demo.letters.find(l=>l.id==='jia')!
-  const chinese=localizedInbox(demo,true,'zh-CN').letters.find(l=>l.id==='jia')!.suggestions![0]
-  const japanese=localizedInbox(demo,true,'ja').letters.find(l=>l.id==='jia')!.suggestions![0]
-  assert.deepEqual(demoReply(original,chinese,'ja'),{source:'zh-CN',text:japanese})
-  assert.deepEqual(demoReply(original,japanese,'en'),{source:'ja',text:original.suggestions![0]})
-  assert.equal(demoReply(original,chinese+'我会迟到。','ja'),undefined)
-  assert.equal(demoReply(original,chinese,'fr'),undefined)
-  assert.equal(demoReply({...incoming,suggestions:[chinese]},chinese,'ja'),undefined)
-})
-
 test('Stale, empty, oversized and failed translations cannot become sendable',()=>{
   const request={text:authored.text,target:'ja'}
   const value={text:draft.text,source:authored.language}
@@ -89,13 +76,6 @@ test('Only AI can identify an unchanged real draft, and it cannot reword a same-
   assert.deepEqual(replyOutput(mixed,{request:mixed,value:translated}),translated)
 })
 
-test('Connection, unsupported text and demo limitations offer different guidance',()=>{
-  assert.match(replyIssue('disabled',false),/connection/)
-  assert.match(replyIssue('invalid',false),/text reliably/)
-  assert.match(replyIssue('sensitive',false),/Sensitive/)
-  assert.match(replyIssue('disabled',true),/demo/)
-})
-
 test('Partial delivery keeps the exact sent body and retries only the rejected addresses with the writer’s draft',()=>{
   const mixed={...draft,cc:'cc@example.org',bcc:'blind@example.org'}
   const result=recordDelivery(empty,mixed,sender,{...receipt,rejected:['cc@example.org','blind@example.org']},sender.id,authored)
@@ -117,17 +97,16 @@ test('Undo restores the text that the writer entered, not the translated deliver
   const data=useData.getState(),view=useView.getState(),mail=useMail.getState()
   t.after(()=>{useData.setState(data,true);useView.setState(view,true);useMail.setState(mail,true)})
   useData.setState({box:'demo',demo:empty})
-  show({type:'compose',draft})
-  const pending=queueDelivery(draft,incoming,dismiss,undefined,undefined,authored)
+  openPen(draft)
+  const pending=queueDelivery(draft,incoming,closePen,undefined,undefined,authored)
   await Promise.resolve()
   assert.equal(useData.getState().demo.drafts[0].text,authored.text)
   useMail.getState().undoSend!()
   await pending
-  const active=useView.getState().overlay
-  assert.ok(active?.type==='compose')
-  assert.equal(active.draft.text,authored.text)
-  assert.equal(active.draft.replyLanguage,'ja')
-  assert.deepEqual(useData.getState().demo.letters,[incoming])
+  const active=useView.getState().pen?.draft
+  assert.equal(active?.text,authored.text)
+  assert.equal(active?.replyLanguage,'ja')
+  assert.deepEqual(JSON.parse(JSON.stringify(useData.getState().demo.letters)),[incoming])
 })
 
 test('Only the outgoing body and original subject reach the transport. Failure leaves the original in drafts.',async t=>{

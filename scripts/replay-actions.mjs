@@ -8,7 +8,7 @@ import {createEngine,renderProgram} from '../src/live/engine.ts'
 import {inspectView} from '../src/live/session.ts'
 
 const file=process.argv[2]
-if(!file)throw Error('Pass a local Tudo Mail capture as the first argument.')
+if(!file)throw Error('Pass a local capture as the first argument.')
 const content=readFileSync(file,'utf8')
 const record=content.match(/<script id="snapshot" type="text\/plain">([a-z0-9+/=\s]+)<\/script>/i)
 if(!record)throw Error('Missing capture data')

@@ -3,20 +3,18 @@ import test from 'node:test'
 import {analyze,parseRaw} from '../src/parse.ts'
 import {earlierContext,checkCard,eligible} from '../src/prepared.ts'
 import {applyPreparation,preparationInput} from '../src/prepareQueue.ts'
-import {pendingActions,tasksFor,searchMail,matchMail,matchingFile,complete,moveLetter,isBriefing,type Letter} from '../src/model.ts'
-import {briefings,newBriefing} from '../src/brief.ts'
+import {matchMail,matchingFile,complete,moveLetter,type Letter} from '../src/model.ts'
+import {tasksOn} from '../src/board.ts'
 import {versions,expiredCode} from '../src/versions.ts'
-import {sameSpeaker,chatTarget,conversations} from '../src/contacts.ts'
 import {scheduleInbox} from '../src/inboxReminder.ts'
 import {missingAttachment} from '../src/attachmentHint.ts'
 import {automaticInput} from '../desktop/ai/generate.ts'
 import {invitation} from '../src/invitation.ts'
+import {onToday,withCard} from './helpers.ts'
 const at=Date.parse('2026-11-03T02:00:00Z')
 const item=(id:string,n=0,props:Partial<Letter>={}):Letter=>({id,address:'interview@mountain.example',from:'山海科技',
   time:at+n,arrived:at+n,folder:'inbox',kind:'reply',subject:'产品经理一面',text:'请确认面试时间。',...props})
-const pending=(letters:Letter[])=>pendingActions(letters,at+100,'smart')
-const brief=(letters:Letter[])=>newBriefing(tasksFor(letters,at+100,'pending','smart').find(isBriefing),letters)
-const issue=(id:string,n:number,text:string,props:Partial<Letter>={})=>item(id,n,{kind:'newsletter',listId:'daily',text,summary:text,...props})
+const pending=(letters:Letter[])=>onToday(letters,at+100).sort()
 test('The same interview gets the newest entrance and one stable slot. Closing and archiving do not revive it',()=>{
   const first=scheduleInbox(item('old',1,{text:'周三面试。https://old.example/meet',messageId:'<old@mountain.example>'}),at+8000,'remind','提前十分钟',at)
   const current=item('new',2,{text:'已改到周五 14:00，请用 https://new.example/session 参加面试。',replyTargets:[first.messageId!]})
@@ -33,9 +31,9 @@ test('The same interview gets the newest entrance and one stable slot. Closing a
   const letters=[latest,separate,first]
   assert.equal(latest.replaces,first.id)
   assert.equal(latest.tools?.[0]?.link,1)
-  assert.equal(pending(letters).length,2)
-  assert.equal(pending(letters).find(t=>t.id==='old')?.item.id,'new')
-  assert.deepEqual(tasksFor(letters,at+30,'later','smart'),[])
+  assert.deepEqual(pending(letters),['new','other'])
+  // The reminder on the old one has nothing left to say.
+  assert.deepEqual(onToday(letters,at+9000).sort(),['new','other'])
   assert.equal(versions(letters).newer.get(first.id),latest)
   assert.equal(pending([first,moveLetter(latest,'archive')]).length,0)
   assert.equal(pending([first,{...latest,...complete('Done')}]).length,0)
@@ -91,9 +89,12 @@ test('Real MIME calendar changes respect event UID, occurrence and SEQUENCE even
   assert.equal(old.invitation?.uid,'interview99')
   assert.equal(old.kind,'reply')
   assert.equal(next.invitation?.sequence,2)
-  assert.deepEqual(pending([old,next]).map(t=>t.item.id),[next.id])
-  assert.equal(pending([old,next,cancel,different])[0].item,different)
-  assert.equal(pending([old,next,cancel]).length,0)
+  assert.deepEqual(pending([old,next]),[next.id])
+  const called=(letters:Letter[])=>tasksOn(letters.map(withCard),at+100).map(t=>[t.id,!!t.dead])
+  // Called off: at most one card stays, to be acknowledged. Another date of the same series goes on.
+  assert.deepEqual(called([old,next,cancel]),[])
+  assert.deepEqual(called([old,next,{...cancel,kind:'action'}]),[[cancel.id,true]])
+  assert.deepEqual(called([old,next,cancel,different]),[[different.id,false]])
   assert.equal((await invite(9,'REPLY')).invitation,undefined)
 })
 test('Duplicate calendar parts count once. A plain cancellation can retire an invitation without connecting another event',()=>{
@@ -106,10 +107,10 @@ test('Duplicate calendar parts count once. A plain cancellation can retire an in
   const cancel=item('cancel',2,{kind:'read',text:'取消这次面试。',replaces:'first'})
   const first=item('first',1,{invitation:event})
   assert.equal(pending([first,two]).length,2)
-  assert.deepEqual(pending([first,two,cancel]).map(t=>t.item),[two])
+  assert.deepEqual(pending([first,two,cancel]),['second'])
   assert.equal(versions([first,two,cancel]).newer.get('first'),cancel)
   const update=item('update',4,{invitation:{...event,sequence:2}})
-  assert.deepEqual(pending([update,cancel,first]).map(t=>t.item),[update])
+  assert.deepEqual(pending([update,cancel,first]),['update'])
   const later=item('text',5,{replaces:'update',kind:'read',reviewed:'manual'})
   assert.deepEqual(pending([first,update,later]),[])
 })
@@ -121,17 +122,18 @@ test('A resend cooldown is not an expiry and does not displace the stated durati
   assert.equal(code('Valid for 3 minutes. You can resend after 15 seconds.'),at+180_000)
   assert.equal(code('Request another code within 2 minutes.'),undefined)
 })
-test('An expired OTP vanishes from pending and snoozed, never guesses a lifetime and keeps the original searchable',()=>{
+test('An expired code leaves Today after a while, never guesses a lifetime and stays searchable',()=>{
   const first=analyze({address:'news@example.org',text:'验证码 123456，60 秒内有效。',time:at})
   assert.equal(first.expires,at+60_000)
   const second=analyze({address:'news@example.org',text:'验证码 654321。',time:at})
   assert.equal(expiredCode(first,at+59_999),false)
   assert.equal(expiredCode(first,at+60_000),true)
   assert.equal(expiredCode(second,at+86_400_000),false)
-  assert.equal(tasksFor([{...first,later:at+70_000}],at+60_000,'later','smart').length,0)
-  assert.equal(pendingActions([first,second],at+60_000,'recent')[0].item,second)
+  const shown=(minutes:number)=>onToday([first,second],at+minutes*60_000)
+  assert.deepEqual(shown(2).sort(),[first.id,second.id].sort())
+  assert.deepEqual(shown(32),[second.id])
   assert.equal(matchMail(first,'123456'),true)
-  assert.equal(tasksFor([{...first,...complete('Copied')}],at+60_000,'done','recent').length,1)
+  assert.deepEqual(onToday([{...first,...complete('Copied')}],at+1),[])
 })
 test('File search chooses the real attachment ordinal, preserves multiple versions, and ignores inline signature images',async()=>{
   const file='样片-4.PDF'
@@ -139,7 +141,7 @@ test('File search chooses the real attachment ordinal, preserves multiple versio
   const second=item('two',2,{files:[file]})
   const body=item('other',5,{text:'我见过样片-4.PDF'})
   const letters=[body,first,second,moveLetter({...second,id:'bin'},'trash')]
-  assert.deepEqual(searchMail(letters,'样片-4.pdf').map(r=>[r.letter.id,r.file?.index]),[['two',0],['one',1],['other',undefined]])
+  assert.deepEqual(letters.filter(l=>matchMail(l,'样片-4.pdf')).map(l=>[l.id,matchingFile(l,'样片-4.pdf')?.index]),[['other',undefined],['one',1],['two',0],['bin',0]])
   assert.ok(matchMail(first,'山海 样片-４'))
   assert.equal(matchingFile(first,'pdf')?.index,1)
   assert.equal(matchMail(first,'image.png'),false)
@@ -151,34 +153,9 @@ test('File search chooses the real attachment ordinal, preserves multiple versio
   assert.equal(matchMail(m,'signature.png'),false)
   assert.equal(matchingFile(m,'real-file.pdf')?.index,1)
 })
-test('Show the sender once per run and reveal address changes, new days and sent turns',()=>{
-  const first=item('1'),next=item('2',1000),other=item('3',2000,{address:'help@mountain.example'})
-  const out=item('4',3000,{folder:'sent',to:next.address})
-  assert.equal(sameSpeaker(next,first),true)
-  assert.equal(sameSpeaker({...next,replyTo:'inquiries@example.org'},first),false)
-  for(const l of [other,out,{...next,accountId:'other'},{...next,time:at+86_400_000}])assert.equal(sameSpeaker(l,first),false)
-  assert.equal(sameSpeaker({...out,cc:'other@example.org'},out),false)
-  assert.equal(sameSpeaker({...out,id:'5'},out),true)
-  const [group]=conversations([first,next,out])
-  assert.equal(chatTarget(next,group),first.address)
-})
-test('A daily briefing contains only unread changes. A promotion can be silent while payment failure is a separate task',()=>{
-  const old=issue('old',0,'旧功能上线')
-  const read=issue('read',1,'消息支持离线',{read:true})
-  const repeat=issue('repeat',2,'消息支持离线')
-  const fresh=issue('new',3,'消息支持离线，本周新增翻译。',{highlight:'本周新增翻译。'})
-  const resend=issue('resend',4,'本周新增翻译。')
-  const promo=issue('ad',5,'限时促销',{highlight:''})
-  const payment=item('pay',6,{inBriefing:true,kind:'action'})
-  const all=[old,read,repeat,fresh,resend,promo,payment]
-  assert.deepEqual(brief(all)?.sources.map(l=>l.id),['resend'])
-  assert.deepEqual(pending(all).map(t=>t.id),['pay'])
-  assert.equal(briefings(all).flatMap(g=>g.messages).length,all.length)
-  assert.equal(brief(all.map(l=>l===resend?{...l,read:true}:l)),undefined)
-  assert.equal(brief([read,{...old,accountId:'other'}])?.item.id,'old')
-  assert.equal(brief([read,{...old,listId:'different'}])?.item.id,'old')
-  const freshOnly=brief([old,read,fresh,repeat,promo])
-  assert.equal(freshOnly?.item.highlight,'本周新增翻译。')
+test('Newsletters and promotions stay off Today, a failed payment from the same sender does not',()=>{
+  const issue=(id:string,n:number,text:string,props:Partial<Letter>={})=>item(id,n,{kind:'newsletter',listId:'daily',text,summary:text,...props})
+  assert.deepEqual(pending([issue('old',0,'旧功能上线'),issue('new',3,'本周新增翻译。',{highlight:'本周新增翻译。'}),issue('ad',5,'限时促销',{highlight:''}),item('pay',6,{inBriefing:true,kind:'action'})]),['pay'])
 })
 test('Missing attachment hints check only the current author, disappear after upload and do not block submission',()=>{
   for(const text of ['简历见附件。','您好，请查收附件。','报告已附上','合同在附件中','Please see the attached PDF.',

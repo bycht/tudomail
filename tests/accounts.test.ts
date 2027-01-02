@@ -62,7 +62,7 @@ async function provider(){
       assert.ok(p.get('state')&&p.get('nonce'))
       assert.ok(p.get('ext_agent_host_id')?.startsWith('urn:uuid:'))
       assert.equal(p.get('client_id'),mock.issued?client:'dynamic_agent_client')
-      assert.equal(p.get('agent_name_hint'),mock.issued?null:'Tudo Mail')
+      assert.equal(p.get('agent_name_hint'),mock.issued?null:'Tako Mail')
       assert.equal(link.href.includes(access),false)
     })
     callback.searchParams.set('state','irrelevant')

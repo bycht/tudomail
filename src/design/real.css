@@ -1,0 +1,17 @@
+/* Only needed with real mail: the design files show sample text that never breaks. */
+.tk-body > p, .tk-turn > p, .tk-quoted p { white-space: pre-line; overflow-wrap: anywhere; }
+.tk-rich { max-width: 100%; color: #202124; }
+[data-theme="dark"] .tk-rich { padding: 14px; border-radius: 12px; background: #fff; }
+.tk-turn-all { display: block; margin-top: 6px; }
+.tk-turn.is-mine .tk-go { color: inherit; text-decoration-color: currentColor; }
+::highlight(tako-mark) { background-color: #fdebae; }
+/* A picture that only exists as a name, and a ticket whose code is text. */
+.tk-pic-none { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 3 / 4; border-radius: 12px; background: var(--tk-soft); box-shadow: inset 0 0 0 1px var(--tk-rim); color: var(--tk-dim); } .tk-scan > .tk-pic-none { width: 168px; aspect-ratio: 1; }
+.tk-ref { font-weight: 500; letter-spacing: 0.4px; overflow-wrap: anywhere; }
+/* The desktop window has no title bar of its own. Its top edge moves the window. */
+.tk-grab { position: absolute; inset: 0 0 auto; height: env(titlebar-area-height, 34px); app-region: drag; } .tk-app[data-win] .tk-brand ~ * { app-region: no-drag; } .tk-app[data-win] :is(button, a, input, textarea, select, .tk-over, .tk-float-menu) { app-region: no-drag; }
+.tk-rescue ~ .tk-toasts { z-index: 61; }
+.tk-app:has(.tk-quick) .tk-toasts { bottom: 84px; }
+/* Nothing but pictures, and they are not loaded: the layout stays measurable without taking up room. */
+.tk-rich[hidden], [data-theme="dark"] .tk-rich[hidden] { height: 0; margin-top: -20px; padding-block: 0; overflow: hidden; }
+.tk-note + .tk-pic-hole { margin-top: 20px; }

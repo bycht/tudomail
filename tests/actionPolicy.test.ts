@@ -1,25 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setImmediate} from 'node:timers/promises'
-import {checkCard,fieldReply,ASTRA_MODEL,type MailExcerpt} from '../src/prepared.ts'
+import {checkCard,ASTRA_MODEL,type MailExcerpt} from '../src/prepared.ts'
 import {analyze} from '../src/parse.ts'
 import {canDesign,noticeFor,visibleView} from '../src/actionPolicy.ts'
 import {createAssistant} from '../desktop/ai/service.ts'
 import {createPreparationQueue} from '../src/prepareQueue.ts'
 import type {Inbox} from '../src/model.ts'
-import {nativeInbox} from '../src/nativeExamples.ts'
-
-test('The offline walkthrough uses all eight native pieces, retains three quiet messages and starts no program',()=>{
-  const {letters,drafts}=nativeInbox()
-  assert.equal(letters.length,10)
-  assert.deepEqual(drafts,[])
-  assert.equal(letters.filter(l=>l.kind==='read').length,3)
-  assert.ok(letters.every(l=>!l.live))
-  assert.deepEqual(new Set(letters.flatMap(l=>l.plan?.blocks.map(part=>part.type)||[])),
-    new Set(['fields','choices','timeline','deadline','checklist','copy','change','comparison']))
-  assert.equal(letters.find(l=>l.id==='native-bill')?.plan?.action,'review')
-  assert.equal(letters.find(l=>l.id==='native-access')?.plan,undefined)
-})
 
 const simple={action:'reply',title:'回复参会信息',summary:'主办方在收集出席信息。'}
 const base:MailExcerpt={subject:'工作坊',text:'请在周五前回复参会人数、到场时间和是否需要停车。',lang:'zh-CN'}
@@ -40,11 +27,6 @@ test('Quoted response fields plus a deadline create one editable outline, never 
   assert.deepEqual(c.blocks.map(b=>b.type),['deadline','fields'])
   assert.equal(c.detail,'')
   assert.equal(c.draft,'')
-  assert.equal(fieldReply(labels,['2 人','10:00','不用']),'参会人数：2 人\n到场时间：10:00\n是否需要停车：不用')
-  assert.equal(fieldReply(['Arrival time','Team'],[' 5 PM ','Studio']),'Arrival time: 5 PM\nTeam: Studio')
-  assert.equal(fieldReply(['Name','Email'],['Max','max@example.org']),'Name: Max\nEmail: max@example.org')
-  for(const fields of [['2','','yes'],['2','10:00'],['2','10:00',' '],['2','10:00','<img>']])
-    assert.equal(fieldReply(labels,fields),undefined)
 })
 test('Form and deadline controls are checked independently even across languages',()=>{
   const c=card('Please send arrival time and head count by Friday.',{replyFields:[...labels.slice(0,2),false,labels[1]],deadline:'周五前'})

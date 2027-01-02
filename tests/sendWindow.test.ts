@@ -7,7 +7,8 @@ import type {Delivery,MailSetup} from '../src/mailAccounts.ts'
 import {recordDelivery} from '../src/mailAccounts.ts'
 import type {Draft,Inbox} from '../src/model.ts'
 import {queueDelivery} from '../src/delivery.ts'
-import {dismiss,saveDraft,show,useData,useView} from '../src/store.ts'
+import {saveDraft,useData} from '../src/store.ts'
+import {closePen,openPen,useView} from '../src/view.ts'
 import {useMail} from '../src/sync.ts'
 
 const account:MailSetup={email:'me@studio.example',name:'Me',imapHost:'imap.studio.example',imapPort:993,
@@ -38,26 +39,23 @@ test('Undo while writing the next email restores the first draft and then return
   const first:Draft={id:'first',time:12,to:'one@example.org',subject:'第一封',text:'简历见附件。',
     files:[{name:'cv.pdf',bytes:new Uint8Array([1,2,3])}]}
   const second:Draft={id:'second',time:22,to:'two@example.org',subject:'',text:''}
-  show({type:'compose',draft:first})
-  const sending=queueDelivery(first,undefined,dismiss)
+  const pen=()=>useView.getState().pen?.draft
+  openPen(first)
+  const sending=queueDelivery(first,undefined,closePen)
   await Promise.resolve()
-  assert.equal(useView.getState().overlay,undefined)
-  show({type:'compose',draft:second})
+  assert.equal(pen(),undefined)
+  openPen(second)
   saveDraft({...second,subject:'第二封',text:'写了一半'})
   useMail.getState().undoSend!()
   await sending
-  const active=useView.getState().overlay
-  assert.ok(active?.type==='compose')
-  assert.equal(active.draft.id,first.id)
-  assert.deepEqual(active.draft.files,first.files)
-  dismiss()
-  const back=useView.getState().overlay
-  assert.ok(back?.type==='compose')
-  assert.equal(back.draft.text,'写了一半')
+  assert.equal(pen()?.id,first.id)
+  assert.deepEqual(pen()?.files,first.files)
+  closePen()
+  assert.equal(pen()?.text,'写了一半')
   t.mock.timers.tick(10_000)
   assert.equal(useData.getState().demo.letters.length,0)
   assert.equal(useData.getState().demo.drafts.length,2)
-  assert.equal(useMail.getState().sending,undefined)
+  assert.deepEqual(useMail.getState().outbox,[])
 })
 test('Cancel at 4,999 ms returns the entire saved draft and never invokes the transport',async t=>{
   t.mock.timers.enable({apis:['setTimeout']})

@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {assignLabels,colors,deliveredTo,identityFor,mailboxIdentities,ownerOf} from '../src/identities.ts'
+import {assignLabels,deliveredTo,ownerOf} from '../src/identities.ts'
 import {mergePage,recordDelivery,withoutAccount,type MailAccount} from '../src/mailAccounts.ts'
 import {reconcileFollowUps,replyTargets,scheduleFollowUp,waiting} from '../src/followUp.ts'
-import {day,folderItems,makeDraft,moveLetter,tasksFor,type Draft,type Inbox,type Letter} from '../src/model.ts'
+import {day,makeDraft,moveLetter,type Draft,type Inbox,type Letter} from '../src/model.ts'
+import {isWait,tasksOn} from '../src/board.ts'
 import {parseRaw} from '../src/parse.ts'
 import {loopback,setupFor,message,userA,userB} from './mailFixture.ts'
 import {createMailbox} from '../desktop/mail/service.ts'
@@ -28,20 +29,18 @@ test('mailbox identity survives default changes, aliases, copies and removal wit
   labels.a={tone:2,label:'工作'}
   assert.equal(assignLabels([b,a],labels),labels)
   assert.equal(ownerOf([a,b],alias.id),a)
-  assert.deepEqual(mailboxIdentities([a,b],labels,sent),[{color:colors[2][1],name:'工作',email:userA,id:a.id}])
   assert.equal(sent.from,alias.name)
   assert.equal(sent.address,alias.email)
   const copy={...answer,copies:[{...answer.remote!,accountId:b.id}]}
   assert.equal(deliveredTo(copy,b.id),true)
   assert.equal(deliveredTo(sent,a.id),true)
-  assert.deepEqual(mailboxIdentities([b,a],labels,copy).map(i=>i.name),['工作',userB])
   const left=withoutAccount({...empty,letters:[sent,copy]},a.id)
   assert.equal(left.letters[1].accountId,b.id)
   assert.equal(left.letters[0].followUp,undefined)
   assert.deepEqual(assignLabels([b],labels),{b:labels.b})
   const many=Array.from({length:12},(_,i)=>({...a,id:String(i)}))
   const extended=assignLabels(many,{})
-  assert.equal(new Set(many.map(m=>identityFor(m,extended).color)).size,many.length)
+  assert.equal(new Set(many.map(m=>extended[m.id].tone)).size,many.length)
 })
 
 test('opt-in timers start on delivery, advance by calendar days and stay in Sent',()=>{
@@ -51,11 +50,13 @@ test('opt-in timers start on delivery, advance by calendar days and stay in Sent
   const saved=recordDelivery({...empty,drafts:[draft]},draft,alias,receipt,a.id)
   assert.equal(recordDelivery(saved,draft,alias,receipt,a.id),saved)
   assert.equal(saved.drafts.length,0)
-  assert.equal(tasksFor([sent],scheduled-1,'later','smart').length,1)
-  assert.equal(tasksFor([sent],scheduled-1,'pending','smart').length,0)
-  assert.equal(tasksFor([sent],scheduled,'pending','smart')[0].item,sent)
-  assert.equal(folderItems([sent],'all').length,0)
-  assert.equal(folderItems([sent],'sent')[0],sent)
+  // On hold from the moment it leaves, before and after the reminder.
+  for(const time of [now,scheduled]){
+    const [task]=tasksOn([sent],time)
+    assert.equal(task.letter,sent)
+    assert.ok(isWait(task))
+  }
+  assert.equal(sent.folder,'sent')
   assert.equal(moveLetter(sent,'trash').followUp,undefined)
   const next=makeDraft({...sent,cc:'cc@river.example',bcc:'private@river.example'})
   assert.equal(next.to,userB)
@@ -80,7 +81,7 @@ test('only a threaded reply from an accepted recipient in the sending mailbox en
   assert.equal(reconcileFollowUps([...partial.letters,{...answer,address:'OTHER@river.example'}])[0].followUp?.replyId,answer.id)
   const early=recordDelivery({...empty,letters:[answer]},draft,alias,receipt,a.id)
   assert.equal(early.letters[0].followUp?.replyId,answer.id)
-  assert.equal(tasksFor(early.letters,now+5*day,'pending','smart').length,0)
+  assert.ok(!tasksOn(early.letters,now+5*day).some(isWait))
   const elsewhere={...answer,id:'copy',accountId:b.id}
   const merged=mergePage({...empty,letters:[sent,elsewhere]},a.id,{letters:[answer],cursor:{high:1,validity:'1'}},now)
   assert.equal(merged.letters.length,2)

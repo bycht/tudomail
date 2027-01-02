@@ -1,7 +1,5 @@
 import type {Draft,Letter} from './model.ts'
 import {isAddress} from './recipients.ts'
-import {languages,type Language} from './i18n.ts'
-import {localizedInbox} from './samples.ts'
 
 const normalize=(address?:string)=>address?.trim().toLowerCase()
 const sent=(letter:Letter)=>letter.folder==='sent'||letter.previous==='sent'
@@ -39,20 +37,6 @@ export function replyDestination(draft:Draft,source:Letter|undefined,language:st
   return {mode,follow,target,direct}
 }
 
-// Only the demo has a known translation for a built-in reply. Never infer a
-// user's language or replace their writing based on matching a suggestion.
-export function demoReply(original:Letter,text:string,target:string){
-  const output=languages.find(l=>l.id===target)
-  if(!output||original.id!=='jia'||!original.suggestions?.length)return
-  const choices=(lang:Language)=>localizedInbox({letters:[original],drafts:[]},true,lang).letters[0].suggestions
-  for(const {id} of languages){
-    const index=choices(id)?.indexOf(text)??-1
-    if(index<0)continue
-    const value=choices(output.id)?.[index]
-    if(value)return {text:value,source:id}
-  }
-}
-
 // A result belongs to exactly one request. This synchronous check is shared
 // by the preview and every way to send, including the keyboard shortcut.
 export type ReplyRequest={text:string,target:string}
@@ -64,14 +48,4 @@ export function replyOutput(request:ReplyRequest,result:ReplyResult|undefined){
   if(value.source===request.target)return {text:request.text,source:value.source}
   if(value.text.trim()===request.text.trim())return 'error'
   return value
-}
-
-export function replyIssue(error:string|undefined,demo:boolean){
-  if(error==='sensitive')return 'Sensitive content detected. Edit your reply or choose Use my exact wording.'
-  if(demo)return 'This demo translates Mia’s built-in reply suggestions only.'
-  if(error&&['disabled','offline','login','limit','unavailable','connection'].includes(error))
-    return 'AI translation is unavailable. Check your connection and AI settings.'
-  if(error==='invalid'||error==='unsupported'||error==='und')
-    return 'AI couldn’t translate this text reliably. Edit it or choose Use my exact wording.'
-  return 'Couldn’t translate this reply. Your draft is unchanged.'
 }

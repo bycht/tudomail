@@ -1,8 +1,10 @@
-import {app,BrowserWindow,clipboard,dialog,ipcMain,Menu,net,Notification,powerMonitor,protocol,screen,session,shell} from 'electron'
+import {app,BrowserWindow,clipboard,dialog,ipcMain,Menu,nativeTheme,net,Notification,powerMonitor,protocol,screen,session,shell} from 'electron'
 import type {IpcMainEvent,IpcMainInvokeEvent,MenuItemConstructorOptions} from 'electron'
-import {join} from 'node:path'
+import {join,parse} from 'node:path'
+import {execFile} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
 import { createAssistant } from './ai/service.ts'
 import { createAvatarService } from './avatars/service.ts'
 import { writeFile } from 'node:fs/promises'
@@ -23,12 +25,13 @@ import {createNotices} from './notices.ts'
 import {mailWebUrl} from '../src/mailActions.ts'
 import {calendarFile} from '../src/calendarFile.ts'
 
-app.setName('Tudo Mail')
-// Reuse the same profile for encrypted accounts and IndexedDB on upgrade.
-const previousProfile=join(app.getPath('appData'),'Breeze Mail')
-if(!app.commandLine.hasSwitch('user-data-dir') && existsSync(previousProfile)){
-  app.setPath('userData',previousProfile)
-  app.setPath('sessionData',previousProfile)
+app.setName('Tako Mail')
+// The app was renamed twice. Encrypted accounts and mail stay in the folder they were made in.
+if(!app.commandLine.hasSwitch('user-data-dir')){
+  const folders=['Breeze Mail','Tudo Mail','Tako Mail'].map(name=>join(app.getPath('appData'),name))
+  const profile=folders.find(existsSync)??folders[2]
+  app.setPath('userData',profile)
+  app.setPath('sessionData',profile)
 }
 // Use the last selected language for native Chromium controls on startup.
 const windowState=join(app.getPath('userData'),'window.json')
@@ -44,6 +47,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'breeze',privileges:{
 }}])
 
 let main:BrowserWindow|undefined
+let leaving=false
 const avatars=createAvatarService()
 const grace=createSendWindow(id=>{
   if(main&&!main.isDestroyed()&&main.webContents.getURL()===origin)main.webContents.send('breeze:mail:committing',id)
@@ -52,12 +56,12 @@ let reading:AbortController|undefined
 let mail:Awaited<ReturnType<typeof createMailbox>>
 let ai:Awaited<ReturnType<typeof createAssistant>>
 const notices=createNotices({
-  display({title,body,button},activate,failed){
+  display({title,body,button,more},activate,failed){
     if(!Notification.isSupported())throw new Error('No notifications')
     const notice=new Notification({title,body,silent:true,
-      actions:button?[{type:'button',text:button}]:[]})
-    notice.on('click',activate)
-    notice.on('action',(event,index)=>{if((event.actionIndex??index)===0)activate()})
+      actions:[button,more].filter((text):text is string=>!!text).map(text=>({type:'button',text}))})
+    notice.on('click',()=>activate())
+    notice.on('action',(event,index)=>activate(event.actionIndex??index))
     notice.on('failed',failed)
     notice.show()
     return ()=>{notice.removeAllListeners();notice.close()}
@@ -80,8 +84,38 @@ function trusted(e:IpcMainEvent|IpcMainInvokeEvent) {
   return !!main && !main.isDestroyed() && e.sender===main.webContents &&
     e.senderFrame===main.webContents.mainFrame && e.senderFrame?.url===origin
 }
+const paper=(dark:boolean)=>dark?'#03080A':'#F3F4F7'
 function controls(dark:boolean){
-  return {height:34,color:'#00000000',symbolColor:dark?'#E6E6EA':'#19334E'}
+  return {height:34,color:'#00000000',symbolColor:dark?'#FCFCFE':'#03080A'}
+}
+// What was saved in this session, by the key its tile has.
+const downloads=new Map<string,string>()
+/** Into Downloads without asking, never over another file. Windows is told it came from outside. */
+async function intoDownloads(name:string,bytes:Uint8Array,key?:string){
+  const {name:stem,ext}=parse(name),folder=app.getPath('downloads')
+  for(let n=0;n<200;n++){
+    const path=join(folder,n?stem+' ('+n+')'+ext:name)
+    try{await writeFile(path,bytes,{flag:'wx'})}
+    catch(error){
+      if((error as NodeJS.ErrnoException).code==='EEXIST')continue
+      throw error
+    }
+    if(process.platform==='win32')await writeFile(path+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n').catch(()=>{})
+    if(key)downloads.set(key,path)
+    return true
+  }
+  return false
+}
+// Windows keeps the switch for an app, and one for all of them, in the registry.
+const notificationKeys=['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\app.breezemail.desktop','HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications']
+function switchedOff(key:string,name:string){
+  return new Promise<boolean>(resolve=>execFile('reg',['query',key,'/v',name],{timeout:3000,windowsHide:true},(error,out)=>resolve(!error&&/REG_DWORD\s+0x0\b/.test(out))))
+}
+async function notificationsMuted(){
+  if(!Notification.isSupported())return true
+  if(process.platform!=='win32')return false
+  const [own,every]=await Promise.all([switchedOff(notificationKeys[0],'Enabled'),switchedOff(notificationKeys[1],'ToastEnabled')])
+  return own||every
 }
 
 async function handoff(e:IpcMainInvokeEvent,uri?:string){
@@ -127,28 +161,36 @@ async function setupBridge(){
     const file=calendarFile(item)
     if(!file)return false
     try{
-      const saved=await dialog.showSaveDialog(main,{defaultPath:'Tudo Mail.ics',filters:[{name:'iCalendar',extensions:['ics']}]})
+      const saved=await dialog.showSaveDialog(main,{defaultPath:'Tako Mail.ics',filters:[{name:'iCalendar',extensions:['ics']}]})
       if(saved.canceled||!saved.filePath?.toLowerCase().endsWith('.ics'))return false
       await writeFile(saved.filePath,file,'utf8')
       return true
     }catch{return false}
   })
+  ipcMain.handle('breeze:openCalendar',async(e,items:unknown)=>{
+    const file=focused(e)&&calendarFile(items)
+    if(!file)return false
+    try{
+      const path=join(app.getPath('temp'),'tako-'+randomUUID().slice(0,8)+'.ics')
+      await writeFile(path,file,{encoding:'utf8',mode:0o600})
+      return !await shell.openPath(path)
+    }catch{return false}
+  })
+  ipcMain.on('breeze:system',(e,page:unknown)=>{
+    if(!trusted(e)||page!=='clock')return
+    const url=process.platform==='win32'?'ms-settings:dateandtime':process.platform==='darwin'?'x-apple.systempreferences:com.apple.preference.datetime':''
+    if(url)void shell.openExternal(url).catch(()=>{})
+  })
   ipcMain.handle('breeze:saveText',async(e,text:unknown)=>{
     if(!focused(e)||!main||typeof text!=='string'||!text.trim()||text.length>6000)return false
     try{
-      const saved=await dialog.showSaveDialog(main,{defaultPath:'Tudo Mail.txt',filters:[{name:'Text',extensions:['txt']}]})
+      const saved=await dialog.showSaveDialog(main,{defaultPath:'Tako Mail.txt',filters:[{name:'Text',extensions:['txt']}]})
       if(saved.canceled||!saved.filePath||!saved.filePath.toLowerCase().endsWith('.txt'))return false
       await writeFile(saved.filePath,text,'utf8')
       return true
     }catch{return false}
   })
-  mail=await createMailbox(protectedStore('mailboxes.bin',readAccounts),mailTransport(async(name,bytes)=>{
-    if(!main||main.isDestroyed())return false
-    const saved=await dialog.showSaveDialog(main,{defaultPath:join(app.getPath('downloads'),name)})
-    if(saved.canceled||!saved.filePath)return false
-    await writeFile(saved.filePath,bytes)
-    return true
-  },undefined,event=>{
+  mail=await createMailbox(protectedStore('mailboxes.bin',readAccounts),mailTransport(intoDownloads,undefined,event=>{
     if(main&&!main.isDestroyed()&&main.webContents.getURL()===origin)main.webContents.send('breeze:mail:changed',event)
   },resolveProxy),grace)
   const denied={error:'unavailable'}
@@ -160,6 +202,7 @@ async function setupBridge(){
   ipcMain.on('breeze:mail:cancel',e=>{if(trusted(e))mail.api.cancel()})
   ipcMain.handle('breeze:mail:threadInfo',(e,query)=>trusted(e)?mail.api.threadInfo!(query):denied)
   ipcMain.handle('breeze:mail:readBody',(e,input)=>trusted(e)?mail.api.readBody!(input):denied)
+  ipcMain.handle('breeze:mail:readAgain',(e,input)=>trusted(e)?mail.api.readAgain!(input):denied)
   ipcMain.handle('breeze:mail:sync',async(e,id,cursor,older,sent)=>{
     if(!trusted(e))return denied
     const result=await mail.api.sync(id,cursor,older,sent===true)
@@ -169,10 +212,25 @@ async function setupBridge(){
   ipcMain.on('breeze:notice:show',(e,input)=>{if(trusted(e))notices.show(input)})
   ipcMain.on('breeze:notice:dismiss',(e,id)=>{if(trusted(e)&&typeof id==='string')notices.dismiss(id)})
   powerMonitor.on('lock-screen',notices.clear)
-  ipcMain.handle('breeze:mail:send',(e,input)=>focused(e)?mail.api.send(input):denied)
+  // Mail with a time, or from a window that is behind others, leaves as well. Every send was confirmed in the app.
+  ipcMain.handle('breeze:mail:send',(e,input)=>trusted(e)?mail.api.send(input):denied)
   ipcMain.handle('breeze:mail:undo',(e,id)=>trusted(e)&&typeof id==='string'&&grace.cancel(id))
   ipcMain.handle('breeze:mail:unsubscribe',(e,input)=>focused(e)?mail.api.unsubscribe(input):denied)
   ipcMain.handle('breeze:mail:download',(e,input)=>focused(e)?mail.api.download(input):denied)
+  ipcMain.handle('breeze:mail:reveal',(e,key:unknown)=>{
+    const path=focused(e)&&typeof key==='string'?downloads.get(key):undefined
+    if(!path||!existsSync(path))return false
+    shell.showItemInFolder(path)
+    return true
+  })
+  ipcMain.handle('breeze:notice:muted',e=>trusted(e)?notificationsMuted():false)
+  ipcMain.on('breeze:notice:settings',e=>{if(trusted(e)&&process.platform==='win32')void shell.openExternal('ms-settings:notifications').catch(()=>{})})
+  ipcMain.on('breeze:leave',(e,later:unknown)=>{
+    if(!trusted(e)||!main)return
+    if(later===true){main.hide();return}
+    leaving=true
+    main.close()
+  })
   ipcMain.handle('breeze:ai:status',e=>trusted(e)?ai.status():{})
   ipcMain.handle('breeze:ai:key',(e,input)=>focused(e)?ai.checkKey(input):{error:'focus'})
   ipcMain.on('breeze:ai:clear',e=>{if(trusted(e))ai.clearKey()})
@@ -185,6 +243,7 @@ async function setupBridge(){
   })
   ipcMain.handle('breeze:ai:disconnect',e=>focused(e)?ai.disconnect():trusted(e)?{...ai.status(),error:'connection'}:{})
   ipcMain.handle('breeze:ai:resume',e=>focused(e)?ai.resume():trusted(e)?{...ai.status(),error:'connection'}:{})
+  ipcMain.handle('breeze:ai:earlier',e=>focused(e)?ai.allowEarlier():ai.status())
   ipcMain.on('breeze:ai:cancel',e=>{if(trusted(e))ai.cancelCurrent()})
   ipcMain.handle('breeze:ai:translate',(e,input)=>trusted(e)?ai.translate(input):{error:'disabled'})
   ipcMain.on('breeze:ai:cancel-translation',e=>{if(trusted(e))ai.cancelTranslation()})
@@ -203,7 +262,7 @@ async function setupBridge(){
         rememberWindow(main!)
       }
       main!.setTitleBarOverlay(controls(theme==='dark'))
-      main!.setBackgroundColor(theme==='dark'?'#151517':'#FFFFFF')
+      main!.setBackgroundColor(paper(theme==='dark'))
     }
   })
   ipcMain.handle('breeze:visit',(e,url:unknown)=>handoff(e,externalUrl(url)))
@@ -247,8 +306,8 @@ function createWindow(){
   let state:ReturnType<typeof restoreWindow>
   try {state=restoreWindow(JSON.parse(readFileSync(windowState,'utf8')),screen.getAllDisplays().map(d=>d.workArea))} catch {}
   const win=main=new BrowserWindow({
-    title:app.getName(),show:false,backgroundColor:'#F7F9FC',
-    x:state?.x,y:state?.y,width:state?.width??Math.min(1340,Math.max(960,area.width-92)),
+    title:app.getName(),show:false,backgroundColor:paper(nativeTheme.shouldUseDarkColors),
+    x:state?.x,y:state?.y,width:state?.width??Math.min(1440,Math.max(960,area.width-64)),
     height:state?.height??Math.min(960,Math.max(652,area.height-64)),
     minWidth:Math.min(860,area.width),minHeight:Math.min(600,area.height),
     autoHideMenuBar:true,titleBarStyle:'hidden',titleBarOverlay:controls(false),
@@ -286,15 +345,18 @@ function createWindow(){
   win.on('moved',rememberBounds)
   win.on('maximize',rememberBounds)
   win.on('unmaximize',rememberBounds)
+  // Mail on its way holds the window until the reader decides or it has left.
   win.on('close',event=>{
-    if(mail.isSending()){
+    if(mail.isSending()||!leaving&&mail.pending()>0&&!contents.isCrashed()){
       event.preventDefault()
-      void dialog.showMessageBox(win,{message:tr('Sending mail. Try closing again in a moment.')})
+      leaving=false
+      win.show()
+      contents.send('breeze:close')
       return
     }
     notices.clear();reading?.abort();mail.close();ai.cancel();rememberBounds()
   })
-  win.on('closed',()=>{main=undefined})
+  win.on('closed',()=>{main=undefined;leaving=false})
   return win.loadURL(origin)
 }
 
@@ -308,7 +370,7 @@ else {
     await setupBridge()
     return createWindow()
   }).catch(()=>{
-    dialog.showErrorBox(app.getName(),tr('Unable to open the app. Please reinstall Tudo Mail and try again.'))
+    dialog.showErrorBox(app.getName(),tr('Unable to open the app. Please reinstall Tako Mail and try again.'))
     app.quit()
   })
 }

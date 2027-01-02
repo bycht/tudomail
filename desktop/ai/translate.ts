@@ -1,4 +1,4 @@
-import {translationLiteral as literal,translationSensitive,type TranslationRequest,type TranslationResult} from '../../src/translationApi.ts'
+import {translationLiteral as literal,translationSensitive,type RewriteStyle,type TranslationRequest,type TranslationResult} from '../../src/translationApi.ts'
 import {structuredOutput} from './generate.ts'
 import type {Transport} from './http.ts'
 
@@ -24,6 +24,14 @@ const translate='Translate each text field independently into the requested targ
   'Preserve tone, point of view, uncertainty, negatives, proper names, currencies, times, paragraph structure and identifiers. Do not convert units or dates. '+
   'Copy every ⟦n⟧ placeholder literally, exactly once, in order, in its original array item. It represents a protected detail or line break. Never introduce a number, link or placeholder. '+
   'Return one row per input, in the same order with exactly the same index. Translate the entire text as plain text. Only return an empty string for an empty input. Keep content already in the target language unchanged.'
+// Only the wording may change. The facts are checked again on this side.
+const rewriting='This is the user’s own email draft, not a message to answer. Rewrite it in exactly the language it is written in and keep the point of view, names, facts, requests, promises and every ⟦n⟧ placeholder. '+
+  'Use each placeholder exactly once and never introduce a number, link, date or placeholder. Never add a commitment, a reason or an apology that is not there. Keep the greeting and the sign-off if there are any. '+
+  'Return one row with index 0. Set source to the language of the draft. '
+const styles:Record<RewriteStyle,string>={
+  short:'Make it clearly shorter: one point per sentence, no filler, no repeated thanks.',
+  kind:'Make it a little warmer and more considerate, without becoming long or flattering.',
+}
 const instructions={
   read:boundary+incoming+translate,
   reply:boundary+outgoing+translate,
@@ -40,10 +48,10 @@ const reserved=/[⟦⟧\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u
 export function translationInput(raw:unknown):TranslationRequest|{error:'invalid'|'sensitive'}{
   const invalid={error:'invalid'} as const
   if(!raw||typeof raw!=='object')return invalid
-  const {target,texts,purpose,context}=raw as TranslationRequest
-  if(purpose!==undefined&&purpose!=='read'&&purpose!=='reply'&&purpose!=='detect')return invalid
+  const {target,texts,purpose,context,style}=raw as TranslationRequest
+  if(purpose!==undefined&&purpose!=='read'&&purpose!=='reply'&&purpose!=='detect'&&purpose!=='rewrite')return invalid
   if(!Array.isArray(texts)||!texts.length||texts.length>80)return invalid
-  if(purpose==='detect'?target!=='auto'||texts.length>2:!language(target))return invalid
+  if(purpose==='rewrite'?texts.length!==1||style!=='short'&&style!=='kind':purpose==='detect'?target!=='auto'||texts.length>2:!language(target))return invalid
   let total=0
   for(const text of texts){
     if(typeof text!=='string'||(total+=text.length)>12_000||reserved.test(text))return invalid
@@ -51,7 +59,7 @@ export function translationInput(raw:unknown):TranslationRequest|{error:'invalid
   const joined=texts.join('\n')
   if(!joined.trim())return invalid
   if(translationSensitive(joined)||translationSensitive(texts.join(' ')))return {error:'sensitive'}
-  const input:TranslationRequest={target,texts:[...texts],...(purpose?{purpose}:{})}
+  const input:TranslationRequest={target,texts:[...texts],...(purpose?{purpose}:{}),...(purpose==='rewrite'?{style}:{})}
   if(purpose==='reply'&&context!==undefined){
     if(typeof context!=='string'||context.length>6000)return invalid
     if(context.trim()&&!reserved.test(context)&&!translationSensitive(context))input.context=context
@@ -77,7 +85,24 @@ function restore(output:unknown,original:string,masked:string,literals:string[])
   return restored
 }
 
+// Line breaks may move in a rewrite. Everything else that is protected has to come back once.
+async function rewriteMail(http:Transport,signal:AbortSignal,credential:string,input:TranslationRequest):Promise<TranslationResult>{
+  const literals:string[]=[],invalid={error:'invalid'}
+  const text=input.texts[0].trim().replace(literal,value=>/^[\r\n\t]+$/.test(value)?value:'⟦'+(literals.push(value)-1)+'⟧')
+  const response=await structuredOutput(http,signal,credential,{instructions:boundary+rewriting+styles[input.style!],content:JSON.stringify({texts:[{index:0,text}]}),name:'mail_translation',schema:translationSchema})
+  if(!response||response.length>120_000)return invalid
+  let result
+  try{result=JSON.parse(response)}catch{return invalid}
+  const row=result?.texts?.[0],output=row?.text
+  if(result.texts?.length!==1||row?.index!==0||typeof output!=='string'||!output.trim()||output.length>text.length*3+400)return invalid
+  const plain=output.replace(marker,''),found=output.match(marker)||[]
+  if(reserved.test(plain)||/[\u202a-\u202e\u2066-\u2069]/u.test(plain)||(plain.match(literal)||[]).some(s=>!/^[\r\n\t]+$/.test(s)))return invalid
+  if(found.length!==literals.length||new Set(found).size!==found.length||found.some(m=>literals[Number(m.slice(1,-1))]===undefined))return invalid
+  return {texts:[output.trim().replace(marker,(_,index)=>literals[Number(index)])],source:language(result.source)?result.source:'und'}
+}
+
 export async function translateMail(http:Transport,signal:AbortSignal,credential:string,input:TranslationRequest):Promise<TranslationResult>{
+  if(input.purpose==='rewrite')return rewriteMail(http,signal,credential,input)
   const purpose=input.purpose??'read'
   const detect=purpose==='detect'
   // Keep addresses, tracking links, numbers and original line separators on-device.

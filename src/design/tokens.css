@@ -1,0 +1,207 @@
+/* Tako Mail design tokens. Values come from the design system, light first. */
+:root, [data-theme="light"] {
+  --tk-bg: #F3F4F7;
+  --tk-sheet: #FCFCFE;
+  --tk-paper: #FFFFFF;
+  --tk-card: #FFFFFF;
+  --tk-raise: #FFFFFF;
+  --tk-knob: #FFFFFF;
+  --tk-thumb: #FFFFFF;
+  --tk-grip: #FFFFFF;
+  --tk-under-1: #FAFAFC;
+  --tk-under-2: #F6F7F9;
+  --tk-scrim: rgba(3, 8, 10, 0.28);
+  --tk-ink: #03080A;
+  --tk-dim: #505456;
+  --tk-faint: #6B6F72;
+  --tk-off: rgba(3, 8, 10, 0.3);
+  --tk-line: rgba(3, 8, 10, 0.08);
+  --tk-rim: rgba(3, 8, 10, 0.07);
+  --tk-soft: rgba(3, 8, 10, 0.03);
+  --tk-block: rgba(3, 8, 10, 0.05);
+  --tk-chip: rgba(3, 8, 10, 0.06);
+  --tk-hatch: rgba(3, 8, 10, 0.07);
+  --tk-logo: #0A73FB;
+  --tk-beam: rgba(10, 115, 251, 0.16);
+  --tk-main: #0A73FB;
+  --tk-pri: #086DF0;
+  --tk-on-pri: #FFFFFF;
+  --tk-link: #0661D9;
+  --tk-tint: rgba(10, 115, 251, 0.08);
+  --tk-ring: rgba(10, 115, 251, 0.18);
+  --tk-slot: #F3F8FF;
+  --tk-reply: #0A73FB;
+  --tk-use: #0A8F6A;
+  --tk-do: #DE5206;
+  --tk-wait: #7C3AED;
+  --tk-use-tint: rgba(10, 143, 106, 0.1);
+  --tk-use-ink: #076B4F;
+  --tk-do-tint: rgba(222, 82, 6, 0.1);
+  --tk-do-ink: #B33E00;
+  --tk-wait-tint: rgba(124, 58, 237, 0.08);
+  --tk-wait-ink: #6D28D9;
+  --tk-red: #E5173F;
+  --tk-red-tint: rgba(229, 23, 63, 0.1);
+  --tk-red-ink: #BF0024;
+  --tk-amber: #C27400;
+  --tk-amber-tint: rgba(255, 176, 0, 0.2);
+  --tk-amber-ink: #8A5200;
+  --tk-pen: rgba(255, 196, 0, 0.28);
+  --tk-face: #ECEEF0;
+  --tk-face-ink: #3C4143;
+  --tk-sun: #F2A100;
+  --tk-moon: #5B6B9A;
+  --tk-coin: #F4F5F6;
+  --tk-coin-edge: #8C9093;
+  --tk-lip: rgba(10, 115, 251, 0.13);
+  --tk-lip-off: rgba(3, 8, 10, 0.05);
+  --tk-lip-on: rgba(3, 40, 110, 0.28);
+  --tk-tip: #03080A;
+  --tk-on-tip: #F3F4F7;
+  --tk-tip-key: rgba(252, 252, 254, 0.18);
+  --tk-s-sheet: 0 0 0 1px rgba(3, 8, 10, 0.06), 0 1px 3px rgba(3, 8, 10, 0.05);
+  --tk-s-card: 0 0 0 1px rgba(3, 8, 10, 0.07), 0 1px 2px rgba(3, 8, 10, 0.05), 0 12px 24px -16px rgba(3, 8, 10, 0.16);
+  --tk-s-lift: 0 0 0 1px rgba(3, 8, 10, 0.09), 0 2px 4px rgba(3, 8, 10, 0.05), 0 18px 32px -16px rgba(3, 8, 10, 0.24);
+  --tk-s-pri: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(6, 74, 168, 0.3), 0 6px 12px -8px rgba(6, 74, 168, 0.55);
+  --tk-s-out: 0 0 0 1px rgba(3, 8, 10, 0.09), 0 1px 2px rgba(3, 8, 10, 0.06);
+  --tk-s-thumb: 0 0 0 0.5px rgba(3, 8, 10, 0.06), 0 1px 3px rgba(3, 8, 10, 0.16);
+  --tk-s-cap: inset 0 -1.5px 0 rgba(3, 8, 10, 0.07);
+  --tk-s-pop: 0 0 0 1px rgba(3, 8, 10, 0.08), 0 4px 10px -4px rgba(3, 8, 10, 0.1), 0 18px 32px -14px rgba(3, 8, 10, 0.22);
+  --tk-s-focus: 0 0 0 1px #0A73FB, 0 0 0 4px rgba(10, 115, 251, 0.18);
+}
+[data-theme="dark"] {
+  --tk-bg: #03080A;
+  --tk-sheet: #080D0F;
+  --tk-paper: #0B1113;
+  --tk-card: #0E1416;
+  --tk-raise: #151B1E;
+  --tk-knob: #2A3236;
+  --tk-thumb: #03080A;
+  --tk-grip: #FCFCFE;
+  --tk-under-1: #0B1012;
+  --tk-under-2: #080D0F;
+  --tk-scrim: rgba(0, 0, 0, 0.6);
+  --tk-ink: #FCFCFE;
+  --tk-dim: #9FA1A3;
+  --tk-faint: #85888A;
+  --tk-off: rgba(252, 252, 254, 0.3);
+  --tk-line: rgba(252, 252, 254, 0.1);
+  --tk-rim: rgba(252, 252, 254, 0.1);
+  --tk-soft: rgba(252, 252, 254, 0.04);
+  --tk-block: rgba(252, 252, 254, 0.08);
+  --tk-chip: rgba(252, 252, 254, 0.08);
+  --tk-hatch: rgba(252, 252, 254, 0.08);
+  --tk-logo: #0A73FB;
+  --tk-beam: rgba(90, 174, 255, 0.16);
+  --tk-main: #5AAEFF;
+  --tk-pri: #5AAEFF;
+  --tk-on-pri: #03080A;
+  --tk-link: #5AAEFF;
+  --tk-tint: rgba(90, 174, 255, 0.12);
+  --tk-ring: rgba(90, 174, 255, 0.24);
+  --tk-slot: #121F2C;
+  --tk-reply: #5AAEFF;
+  --tk-use: #3DD6A3;
+  --tk-do: #FF9E5E;
+  --tk-wait: #B39DFF;
+  --tk-use-tint: rgba(61, 214, 163, 0.14);
+  --tk-use-ink: #3DD6A3;
+  --tk-do-tint: rgba(255, 158, 94, 0.14);
+  --tk-do-ink: #FF9E5E;
+  --tk-wait-tint: rgba(179, 157, 255, 0.14);
+  --tk-wait-ink: #B39DFF;
+  --tk-red: #FF5C7A;
+  --tk-red-tint: rgba(255, 92, 122, 0.14);
+  --tk-red-ink: #FF5C7A;
+  --tk-amber: #FFC53D;
+  --tk-amber-tint: rgba(255, 197, 61, 0.14);
+  --tk-amber-ink: #FFC53D;
+  --tk-pen: rgba(255, 197, 61, 0.26);
+  --tk-face: #21282B;
+  --tk-face-ink: #D3D6D8;
+  --tk-sun: #FFC53D;
+  --tk-moon: #9DB0E8;
+  --tk-coin: #20272A;
+  --tk-coin-edge: #7C8184;
+  --tk-lip: rgba(90, 174, 255, 0.16);
+  --tk-lip-off: rgba(252, 252, 254, 0.05);
+  --tk-lip-on: rgba(3, 8, 10, 0.28);
+  --tk-tip: #FCFCFE;
+  --tk-on-tip: #03080A;
+  --tk-tip-key: rgba(3, 8, 10, 0.1);
+  --tk-s-sheet: 0 0 0 1px rgba(252, 252, 254, 0.08);
+  --tk-s-card: 0 0 0 1px rgba(252, 252, 254, 0.08), inset 0 1px 0 rgba(252, 252, 254, 0.04);
+  --tk-s-lift: 0 0 0 1px rgba(252, 252, 254, 0.14), inset 0 1px 0 rgba(252, 252, 254, 0.05), 0 18px 32px -14px rgba(0, 0, 0, 0.7);
+  --tk-s-pri: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  --tk-s-out: 0 0 0 1px rgba(252, 252, 254, 0.11), inset 0 1px 0 rgba(252, 252, 254, 0.05);
+  --tk-s-thumb: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --tk-s-cap: inset 0 -1.5px 0 rgba(0, 0, 0, 0.35);
+  --tk-s-pop: 0 0 0 1px rgba(252, 252, 254, 0.1), 0 18px 32px -12px rgba(0, 0, 0, 0.7);
+  --tk-s-focus: 0 0 0 1px #5AAEFF, 0 0 0 4px rgba(90, 174, 255, 0.24);
+}
+:root {
+  --tk-2: 2px;
+  --tk-4: 4px;
+  --tk-6: 6px;
+  --tk-8: 8px;
+  --tk-10: 10px;
+  --tk-12: 12px;
+  --tk-16: 16px;
+  --tk-20: 20px;
+  --tk-24: 24px;
+  --tk-28: 28px;
+  --tk-32: 32px;
+  --tk-r-6: 6px;
+  --tk-r-8: 8px;
+  --tk-r-10: 10px;
+  --tk-r-12: 12px;
+  --tk-r-16: 16px;
+  --tk-r-20: 20px;
+  --tk-r-full: 99px;
+  --tk-side: 248px;
+  --tk-rail: 68px;
+  --tk-list: 352px;
+  --tk-aside: 400px;
+  --tk-head: 64px;
+  --tk-control: 32px;
+  --tk-control-s: 28px;
+  --tk-control-l: 44px;
+  --tk-item: 34px;
+  --tk-line-h: 64px;
+  --tk-tag-h: 24px;
+  --tk-key-h: 20px;
+  --tk-touch: 44px;
+  --tk-d-fast: 204ms;
+  --tk-d-move: 374ms;
+  --tk-d-pop: 640ms;
+  --tk-d-page: 510ms;
+  --tk-d-toss: 520ms;
+  --tk-d-back: 460ms;
+  --tk-d-leaf: 420ms;
+  --tk-d-sign: 620ms;
+  --tk-ease-smooth: linear(0, .054, .17, .306, .437, .553, .652, .732, .796, .846, .885, .914, .936, .953, .966, .975, .982, .987, .99, .993, .995, .996, .997, .998, 1);
+  --tk-ease-pop: linear(0, .067, .221, .406, .586, .741, .863, .95, 1.007, 1.039, 1.052, 1.054, 1.048, 1.039, 1.029, 1.019, 1.011, 1.006, 1.001, .999, .998, .997, .997, .998, .998, .999, 1);
+  --tk-z-card: 8;
+  --tk-z-head: 12;
+  --tk-z-fly: 40;
+  --tk-z-toast: 42;
+  --tk-z-pop: 45;
+  --tk-z-over: 50;
+  --tk-z-tip: 60;
+  --font-tako: 'HarmonyOS Sans', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.tk-t-page { font-family: var(--font-tako); font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.5px; }
+.tk-t-page-m { font-family: var(--font-tako); font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.4px; }
+.tk-t-title { font-family: var(--font-tako); font-size: 22px; line-height: 26px; font-weight: 700; letter-spacing: -0.4px; }
+.tk-t-h3 { font-family: var(--font-tako); font-size: 16px; line-height: 20px; font-weight: 700; letter-spacing: 0; }
+.tk-t-text { font-family: var(--font-tako); font-size: 14px; line-height: 21px; font-weight: 400; letter-spacing: 0; }
+.tk-t-strong { font-family: var(--font-tako); font-size: 14px; line-height: 21px; font-weight: 500; letter-spacing: 0; }
+.tk-t-line { font-family: var(--font-tako); font-size: 16px; line-height: 23px; font-weight: 400; letter-spacing: 0; }
+.tk-t-read { font-family: var(--font-tako); font-size: 16px; line-height: 26px; font-weight: 400; letter-spacing: 0; }
+.tk-t-label { font-family: var(--font-tako); font-size: 12px; line-height: 18px; font-weight: 400; letter-spacing: 0; }
+.tk-n-read { font-family: var(--font-tako); font-size: 28px; line-height: 34px; font-weight: 500; letter-spacing: -0.2px; }
+.tk-n-amt { font-family: var(--font-tako); font-size: 18px; line-height: 28px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-n-met { font-family: var(--font-tako); font-size: 16px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-n-tab { font-family: var(--font-tako); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-n-small { font-family: var(--font-tako); font-size: 12px; line-height: 18px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-n-axis { font-family: var(--font-tako); font-size: 9px; line-height: 12px; font-weight: 400; letter-spacing: 0.2px; }

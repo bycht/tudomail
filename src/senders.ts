@@ -41,6 +41,18 @@ for(const [domain,name,icon,...other] of directory.rows as [string,string,number
 // Explicit records win. Never guess when two services claim the same alias.
 for(const [alias,service] of aliases)if(service&&!catalog.has(alias))catalog.set(alias,service)
 export const sheetSide=directory.side
+let byName:Map<string,Set<string>>|undefined
+/** Where a known service sends from, by its name. */
+export function domainsOf(name:string):string[]|undefined{
+  if(!byName){
+    byName=new Map()
+    const put=(title:string,domain:string)=>{const key=title.toLowerCase().trim(),list=byName!.get(key);if(list)list.add(domain);else byName!.set(key,new Set([domain]))}
+    for(const b of brands)for(const d of b.domains)put(b.name,d)
+    for(const [domain,title,,...other] of directory.rows as [string,string,number,...string[]][])for(const d of [domain,...other])put(title,d)
+  }
+  const found=byName.get(name.toLowerCase().trim())
+  return found&&[...found]
+}
 
 const roles=new Set([...roleAddresses.filter(value=>value.length>2), 'hr','pr','it','hi',
   'receipt','messages','notice','campus','zhaopin','xiaozhao','kefu','tongzhi','dingyue','exam'])

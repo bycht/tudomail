@@ -13,7 +13,11 @@ const api: DesktopBridge = {
   bodyImages:urls=>ipcRenderer.invoke('breeze:body-images',urls),
   saveText:text=>ipcRenderer.invoke('breeze:saveText',text),
   saveCalendar:item=>ipcRenderer.invoke('breeze:saveCalendar',item),
+  openCalendar:items=>ipcRenderer.invoke('breeze:openCalendar',items),
+  system:page=>ipcRenderer.send('breeze:system',page),
   notices:{
+    muted:()=>ipcRenderer.invoke('breeze:notice:muted'),
+    settings:()=>ipcRenderer.send('breeze:notice:settings'),
     show:input=>ipcRenderer.send('breeze:notice:show',input),
     dismiss:id=>ipcRenderer.send('breeze:notice:dismiss',id),
     onEvent:callback=>{
@@ -37,6 +41,7 @@ const api: DesktopBridge = {
     sync:(id,cursor,older,sent)=>ipcRenderer.invoke('breeze:mail:sync',id,cursor,older,sent),
     threadInfo:query=>ipcRenderer.invoke('breeze:mail:threadInfo',query),
     readBody:input=>ipcRenderer.invoke('breeze:mail:readBody',input),
+    readAgain:input=>ipcRenderer.invoke('breeze:mail:readAgain',input),
     async send(input,committing){
       const commit=(_:Electron.IpcRendererEvent,id:string)=>{if(id===input.id)committing?.()}
       ipcRenderer.on('breeze:mail:committing',commit)
@@ -46,12 +51,14 @@ const api: DesktopBridge = {
     undoSend:id=>ipcRenderer.invoke('breeze:mail:undo',id),
     unsubscribe:input=>ipcRenderer.invoke('breeze:mail:unsubscribe',input),
     download:input=>ipcRenderer.invoke('breeze:mail:download',input),
+    reveal:key=>ipcRenderer.invoke('breeze:mail:reveal',key),
   },
   ai: {
     status: () => ipcRenderer.invoke('breeze:ai:status'),
     checkKey: input => ipcRenderer.invoke('breeze:ai:key',input),
     clearKey: () => ipcRenderer.send('breeze:ai:clear'),
     resume: () => ipcRenderer.invoke('breeze:ai:resume'),
+    allowEarlier: () => ipcRenderer.invoke('breeze:ai:earlier'),
     connect: input => ipcRenderer.invoke('breeze:ai:connect',input),
     disconnect: () => ipcRenderer.invoke('breeze:ai:disconnect'),
     cancel: () => ipcRenderer.send('breeze:ai:cancel'),
@@ -59,6 +66,12 @@ const api: DesktopBridge = {
     translate: input => ipcRenderer.invoke('breeze:ai:translate',input),
     cancelTranslation: () => ipcRenderer.send('breeze:ai:cancel-translation'),
     cancelReplyTranslation: () => ipcRenderer.send('breeze:ai:cancel-reply-translation'),
+  },
+  leave:later=>ipcRenderer.send('breeze:leave',later===true),
+  onClose:callback=>{
+    const handler=()=>callback()
+    ipcRenderer.on('breeze:close',handler)
+    return ()=>{ipcRenderer.removeListener('breeze:close',handler)}
   },
   theme: (value,lang) => ipcRenderer.send('breeze:theme',value,lang),
   preview: (email,code) => ipcRenderer.invoke('breeze:preview',{email,code}),

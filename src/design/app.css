@@ -1,0 +1,44 @@
+
+/* ---------- 整屏才用到的 ---------- */
+.tk-name { width: auto; overflow: visible; }
+.tk-brand > .tk-name { height: 30px; } .tk-app.is-open .tk-brand { overflow: hidden; } .tk-app[data-w="phone"].is-side .tk-brand { overflow: visible; }
+.tk-spot { position: relative; } .tk-aside > .tk-spot { z-index: 3; }
+.tk-turner { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.tk-page { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--tk-paper); } .tk-page.is-old { z-index: 1; pointer-events: none; } .tk-page > .tk-scroll { flex: 1; }
+.tk-over-row > p > span + span { display: inline-flex; align-items: center; }
+.tk-brief.is-seen > h3 { color: var(--tk-dim); font-weight: 500; } .tk-brief.is-seen .tk-top > h2 { font-weight: 500; }
+.tk-table tr.is-quit > :not(:last-child) { opacity: 0.45; }
+.tk-pen { position: absolute; right: 16px; top: 16px; bottom: 16px; z-index: 30; width: 480px; max-width: calc(100% - 32px); }
+.tk-match { position: absolute; left: 48px; right: 0; top: calc(100% + 4px); width: auto; }
+.tk-catch { position: absolute; inset: 0; z-index: 54; cursor: default; }
+.tk-float-menu { position: absolute; z-index: 55; max-height: calc(100% - 16px); overflow: auto; scrollbar-width: none; } .tk-float-menu.is-leaving { opacity: 0; transition: opacity 0.12s ease-in; }
+.tk-flying { position: absolute; z-index: 60; pointer-events: none; transform-origin: center; will-change: transform; }
+.tk-tip-at { position: absolute; left: 0; top: 0; z-index: var(--tk-z-tip); visibility: hidden; pointer-events: none; }
+.tk-toast.is-leaving { opacity: 0; transform: translateY(8px); transition: opacity 0.13s ease-in, transform 0.13s ease-in; } .tk-toast:hover .tk-hold circle + circle { animation-play-state: paused; }
+.tk-points { display: flex; flex-direction: column; gap: 10px; } .tk-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; }
+.tk-octo-s { width: 20px; height: 20px; }
+.tk-app[data-w="phone"] > .tk-view.is-read { z-index: 25; background: var(--tk-paper); }
+.tk-app[data-w="phone"] .tk-pen { left: 0; right: 0; top: 20px; bottom: 0; width: auto; max-width: none; border-radius: 24px 24px 0 0; }
+.tk-app[data-w="phone"] .tk-dock-card { margin: 0; border-radius: 24px 24px 0 0; padding-bottom: 12px; max-height: 62%; overflow: hidden auto; scrollbar-width: none; } .tk-dock-card.is-low { max-height: none; overflow: hidden; } .tk-dock-card.is-low .tk-card > :not(.tk-top, header) { display: none; } .tk-dock-card.is-low > .tk-fin { display: none; }
+.tk-dock-card { max-height: min(62%, 560px); overflow: hidden auto; scrollbar-width: none; } .tk-dock-card > .tk-pull { position: sticky; top: 0; z-index: 3; flex-shrink: 0; } .tk-dock-card .tk-spot > .tk-card { background: transparent; box-shadow: none; } .tk-dock-card > :is(.tk-card, .tk-spot, div) { flex-shrink: 0; }
+.tk-dock-card > .tk-pull ~ .tk-card + :is(.tk-card, div), .tk-dock-card > .tk-spot + :is(.tk-card, div) { border-top: 1px solid var(--tk-line); border-radius: 0; } .tk-dock-card > .tk-fin { padding: 18px 20px 22px; gap: 12px; } .tk-dock-card > .tk-fin > svg { width: 88px; height: auto; }
+.tk-app[data-w="phone"] .tk-over-row { display: flex; gap: 12px; } .tk-app[data-w="phone"] .tk-over-row > b { display: none; } .tk-app[data-w="phone"] .tk-over-row > p { flex: 1; flex-direction: column; gap: 0; } .tk-app[data-w="phone"] .tk-over-row > p > span:first-child { max-width: none; }
+.tk-app[data-w="phone"] .tk-set > nav { border: 0; } .tk-app[data-w="phone"] .tk-set .tk-nav-item { height: 48px; } .tk-app[data-w="phone"] .tk-set > nav > h2 { padding: 8px 6px 14px; font-size: 22px; line-height: 28px; } .tk-app[data-w="phone"] .tk-keys { grid-template-columns: minmax(0, 1fr); } .tk-app[data-w="phone"] .tk-tiles { gap: 8px; } .tk-app[data-w="phone"] .tk-opt { flex-wrap: wrap; }
+.tk-app[data-w="phone"] .tk-hello { padding: 0 24px; } .tk-app[data-w="phone"] .tk-hello > h1 { font-size: 26px; line-height: 32px; }
+.tk-dock-card > .tk-make { margin: 0; background: transparent; box-shadow: none; } .tk-gist > .tk-points { flex: 1; gap: 6px; }
+.tk-note-row { padding: 0 24px 12px; } .tk-manage { display: flex; flex-direction: column; gap: 8px; padding: 0 24px 96px; }
+.tk-app[data-w="phone"] .tk-note-row { padding: 0 12px 8px; } .tk-app[data-w="phone"] .tk-manage { gap: 12px; padding: 0 12px 100px; }
+.tk-app[data-w="phone"] .tk-kbd, .tk-app[data-w="phone"] .tk-set > nav > :last-child, .tk-app[data-w="phone"] .tk-card .tk-tools > .is-see { display: none; } .tk-app[data-w="phone"] .tk-card .tk-tools > .tk-ib { opacity: 1; transform: none; }
+.tk-app[data-w="phone"] .tk-bulk > b { margin-right: 2px; } .tk-bulk > b { white-space: nowrap; } .tk-app[data-w="phone"] .tk-bulk > .tk-btn { height: 40px; padding: 0 8px; } .tk-app[data-w="phone"] .tk-bulk { padding: 0 2px 0 14px; } .tk-app[data-w="phone"] .tk-bulk > i { margin: 0 2px; }
+.tk-app[data-w="phone"] .is-talk > .tk-letter-head > h1 { display: block; font-size: 18px; line-height: 24px; } .tk-app[data-w="phone"] .is-talk > .tk-letter-head > .tk-ib:first-child { margin-right: 4px; }
+.tk-app[data-w="phone"] .tk-opt.is-box { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 12px; } .tk-app[data-w="phone"] .tk-opt.is-box > p { margin: 0; } .tk-app[data-w="phone"] .tk-opt.is-box > .tk-tag { grid-column: 2; grid-row: 2; justify-self: start; } .tk-app[data-w="phone"] .tk-opt.is-box > button { grid-column: 3; grid-row: 1; }
+/* 手机上划一下：往左归档，往右稍后 */
+.tk-swipe { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--tk-chip); color: var(--tk-dim); visibility: hidden; overflow: hidden; transition: background-color var(--tk-fast), color var(--tk-fast); } .tk-swipe > .tk-i { width: 22px; height: 22px; flex-shrink: 0; transition: transform var(--tk-pop); }
+.tk-swipe.is-ready { color: var(--tk-on-pri); } .tk-swipe.is-ready > .tk-i { transform: scale(1.18); } .tk-swipe.is-ready[data-to="arch"] { background: var(--tk-use); } .tk-swipe.is-ready[data-to="later"], .tk-swipe.is-ready[data-to="back"] { background: var(--tk-main); } .tk-swipe.is-ready[data-to="drop"] { background: var(--tk-red); }
+.tk-app[data-w="phone"] .tk-wide .tk-row, .tk-app[data-w="phone"] .tk-letter .tk-scroll { touch-action: pan-y; user-select: none; } .tk-app[data-w="phone"] .tk-letter .tk-body { user-select: text; }
+.tk-app:focus, .tk-app:focus-visible { outline: none; }
+.tk-toasts { transition: bottom var(--tk-move); } .tk-app.has-floor .tk-toasts { bottom: 84px; }
+.tk-app.has-dock .tk-toasts { bottom: auto; top: 72px; } .tk-app.is-drag { user-select: none; } .tk-app.is-drag * { user-select: none !important; }
+/* 真标志铺满圆角方块 */
+.tk-av > .tk-logo { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; box-shadow: inset 0 0 0 1px var(--tk-rim); }
+.tk-av:has(> .tk-logo) { background: #fff; } .tk-av > .tk-logo.is-figma, .tk-av > .tk-logo.is-claude, .tk-av > .tk-logo.is-openai { padding: 20%; }

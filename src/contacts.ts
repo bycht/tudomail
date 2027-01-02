@@ -1,5 +1,5 @@
-import type { Draft, Letter, Stamp } from './model.ts'
-import { addressList, isAddress } from './recipients.ts'
+import type { Letter, Stamp } from './model.ts'
+import { addressList, isAddress, sendsOnly } from './recipients.ts'
 import {relayId} from './senderDomain.ts'
 import {senderIdentity} from './senders.ts'
 import {selfMail} from './selfMail.ts'
@@ -8,11 +8,15 @@ export {brandOf} from './senders.ts'
 const canonical=(email:string)=>email.trim().toLowerCase()
 
 // Sources saved before member pictures were selectable always mean the original logo.
-export type PictureSource={kind:'source',id:string,follow?:true}
+type PictureSource={kind:'source',id:string,follow?:true}
 export type ContactAvatar=
   | {kind:'mascot',id:string,color:string,outfit?:string}
   | {kind:'image',src:string,description?:string}
   | {kind:'icon',id:string,color:string}
+  // Patterns of the app, one letter, or a shape drawn by the reader's own assistant.
+  | {kind:'mark',mark:number,dye:number}
+  | {kind:'word',word:string,dye:number}
+  | {kind:'glyph',src:string,dye:number}
   | PictureSource
   | {kind:'stack'}
 export type ContactProfile={name?:string,avatar?:ContactAvatar}
@@ -39,50 +43,6 @@ export type Conversation={
 }
 export type Member={id:string,address:string,from?:string,stamp?:Stamp,organization?:string,profile:ContactProfile}
 
-// Compare the actual default marks, including aliases in the logo directory.
-// A custom picture always belongs to the member, even if someone else chose it too.
-function memberMark(m:Member){
-  if(m.profile.avatar)return
-  const sender=senderIdentity(m.address,m.from)
-  const stamp=m.stamp||sender.stamp
-  if(stamp)return stamp==='jia'||stamp==='ning'?undefined:'stamp:'+stamp
-  if(sender.icon!==undefined)return 'icon:'+sender.icon
-  if(sender.symbol)return 'symbol:'+sender.symbol
-}
-
-export type PictureTile={member:Member,initial?:string}|{more:number}
-
-// Use the same representatives on every message. Reserve the top right for
-// the remaining count, away from the sender badge on the bottom right.
-export function pictureRows(members:Member[],compact=false):PictureTile[][]{
-  const overflow=members.length>4&&!compact
-  const visible=members.slice(0,overflow?3:4)
-  const marks=visible.map(memberMark)
-  const initial=(s:string)=>s.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()
-  const letters=visible.map(m=>initial(m.profile.name||m.from||m.address))
-  const tiles:PictureTile[]=visible.map((member,i)=>{
-    const mark=marks[i]
-    if(!mark||marks.indexOf(mark)===marks.lastIndexOf(mark))return {member}
-    const repeated=marks.some((other,j)=>i!==j&&mark===other&&letters[i]===letters[j])
-    const fallback=initial(member.address.split('@')[0])
-    return {member,initial:repeated?fallback||letters[i]:letters[i]||fallback}
-  })
-  if(overflow)tiles.splice(1,0,{more:members.length-visible.length})
-  return tiles.length<=2?[tiles]:[tiles.slice(0,-2),tiles.slice(-2)]
-}
-
-export function pictureSources(members:Member[]){
-  const choice=(member:Member,follow:boolean)=>{
-    const source:PictureSource=follow?{kind:'source',id:member.id,follow:true}:{kind:'source',id:member.id}
-    return {member,source}
-  }
-  // Keep the same order as the combined picture. Only add a second choice when it differs.
-  return [
-    ...members.map(m=>choice(m,!!m.profile.avatar)),
-    ...members.filter(m=>m.profile.avatar).map(m=>choice(m,false))
-  ]
-}
-
 function member(address:string,letter?:Letter):Member{
   const id=relayId(address,letter?.from)||address
   return {id,address,from:letter?.from,stamp:letter?.stamp,profile:{}}
@@ -100,18 +60,6 @@ function memberProfile(book:ContactBook|undefined,id:string,key:string):ContactP
   const name=key!==legacy&&book?.names[legacy]
   return book?.members?.[id]||(name?{name}:{})
 }
-export function contactKey(email:string,book?:ContactBook,from?:string){
-  const address=canonical(email)
-  return groupKey(relayId(address,from)||address,book,senderIdentity(address,from))
-}
-
-export function memberForLetter(group:Conversation,letter:Letter){
-  if(letter.folder==='sent'||letter.previous==='sent')return
-  const address=canonical(letter.address)
-  const id=relayId(address,letter.from)||address
-  return group.members.find(m=>m.id===id)
-}
-
 export function contactMatches(group:Conversation,query:string){
   const q=query.trim().toLowerCase()
   const includes=(s?:string)=>!!s&&s.toLowerCase().includes(q)
@@ -270,10 +218,6 @@ export function mergeMany(book:ContactBook|undefined,target:Conversation,sources
   return next
 }
 
-export function mergeContacts(book:ContactBook|undefined,target:Conversation,source:Conversation){
-  return mergeMany(book,target,[source])
-}
-
 export function splitContact(book:ContactBook|undefined,group:Conversation,id:string):ContactBook{
   const next=editBook(book)
   if(group.members.length<2||!group.members.some(m=>m.id===id))return next
@@ -302,21 +246,12 @@ export function splitContact(book:ContactBook|undefined,group:Conversation,id:st
   return next
 }
 
-export const turnAddress=(l:Letter)=>l.folder==='sent'?[l.to,l.cc].filter(Boolean).join(', '):l.address
-export function sameSpeaker(l:Letter,previous?:Letter){
-  if(!previous||l.accountId!==previous.accountId||l.mailboxId!==previous.mailboxId||
-    (l.folder==='sent')!==(previous.folder==='sent')||new Date(l.time).toDateString()!==new Date(previous.time).toDateString())return false
-  const address=canonical(turnAddress(l))
-  return !!address&&address===canonical(turnAddress(previous))&&canonical(l.replyTo||l.address)===canonical(previous.replyTo||previous.address)&&
-    (l.folder==='sent'||relayId(address,l.from)===relayId(address,previous.from))
-}
-// Never make a group reply or reuse a changed recipient in the compact editor.
-export function chatTarget(l:Letter,group:Pick<Conversation,'addresses'>,draft?:Draft){
-  const to=l.folder==='sent'?l.to?.trim():l.replyTo||l.address
-  if(!to||!isAddress(to)||!group.addresses.includes(canonical(to)))return
-  if(l.folder!=='sent'&&l.replyTo&&canonical(l.replyTo)!==canonical(l.address))return
-  if(l.folder==='sent'&&(l.cc||l.bcc))return
-  if(draft&&(canonical(draft.to)!==canonical(to)||draft.cc||draft.bcc))return
-  if(/^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply)(?:[+@._-])/i.test(to))return
-  return to
+// An answer inside a conversation goes to one address in it. Mail I sent to several people never
+// turns into a group answer, and an address that stepped in through Reply-To is named beforehand.
+export function answerRoute(parent:Letter|undefined,group:Pick<Conversation,'addresses'|'primary'>,picked?:string){
+  const mine=!!parent&&(parent.folder==='sent'||parent.previous==='sent')
+  const to=picked??(parent&&!mine?undefined:
+    [...addressList(parent?.to),...addressList(parent?.cc)].map(canonical).find(a=>group.addresses.includes(a))??group.primary.address)
+  const goal=to??(parent!.replyTo||parent!.address)
+  return {to,elsewhere:!to&&canonical(goal)!==canonical(parent!.address)?goal:undefined,deaf:sendsOnly(goal)}
 }

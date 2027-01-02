@@ -1,15 +1,17 @@
 import PostalMime from 'postal-mime'
+import {fileName} from './fileName.ts'
 import {invitation} from './invitation.ts'
-import {getCode,codeText} from './localCodes.ts'
+import {getCode,codeText,durationMs} from './localCodes.ts'
 export {getCode} from './localCodes.ts'
 import {routeMail,acknowledge,localPickup,explicitReply} from './route.ts'
 import { Parser } from 'htmlparser2'
-import { minute, safeUrl, isAddress } from './model.ts'
+import { safeUrl, isAddress } from './model.ts'
 import type { Letter, Kind } from './model.ts'
 import { replyTargets } from './followUp.ts'
 import { threadReferences, validMessageId } from './threadHeaders.ts'
 import { latestText } from './brief.ts'
-import { extractBody } from './mailBody.ts'
+import { extractBody, type Reading } from './mailBody.ts'
+import { betterCharset, garbled, recode, type Charset } from './charset.ts'
 
 export interface Incoming {
   from?: string
@@ -80,19 +82,6 @@ const receipt=/已(?:经)?(?:成功)?(?:提交|受理|获批|通过|批准|拒�
 const noResponse=/返信(?:は|の必要は)?(?:不要|できません|必要ありません|ありません)|送信専用|返信しないで|请勿(?:直接)?回复|无须回复|无需回复|不(?:需要|必|用)回复|请不要(?:直接)?回复|do not reply|no (?:response|reply|action) (?:is )?(?:needed|required)/i
 const amount=/(?:\d[\d,.]*\s*(?:美金|美元|元|[kKmM]?\s*tokens?|积分|额度|次|GB|credits?|USD)|[¥￥$€]\s*[\d,.]+)/i
 const timeOrPlace=/会議室|場所|締切|期限|午[前後]|時半|時\d+分|截止|截至|之前|有效期|前(?:申请|提交|领取|回复)|(?:\d{1,2}月\d{1,2}日)|(?:[今明后]天|周[一二三四五六日天]|星期[一二三四五六日天]|下午|上午|晚上|\d{1,2}:\d{2})|会议室|地点|deadline|until|expires|before|tomorrow|today|\b(?:due|apply|submit|respond|reply) by\b|\b\d{1,2}\s?(?:am|pm)\b|\b(?:room|location)\b|(?:mon|tues|wednes|thurs|fri|satur|sun)day/i
-function durationMs(text:string){
-  const candidates=text.matchAll(/(?<!\d)(\d{1,3})\s*(分[钟鐘]|小[时時]|秒[钟鐘]?|時間|分|mins?\b|minutes?\b|hours?\b|secs?\b|seconds?\b)/gi)
-  for(const m of candidates){
-    // A resend cooldown, course length or delivery estimate is not a lifetime.
-    const before=text.slice(Math.max(0,m.index-48),m.index).trimEnd()
-    const after=text.slice(m.index+m[0].length,m.index+m[0].length+28).trimStart()
-    const prefix=/(?:有效(?:期|时间|時間)?|有効期限)(?:是|为|為|[:：]|は)?$|\b(?:valid(?: only)? for|expires? (?:in|after)|(?:enter|use|verify|submit) (?:this |your |the )?(?:code |otp )?within)(?: the next)?$/i
-    const suffix=/^(?:(?:以?[内內]|間|之[内內])?\s*(?:有效|有効|使用|输入|輸入|(?:完成|[进進]行)?[验驗][证證]|填[写寫])|(?:[后後]|[内內])?(?:将|將|自动|自動)?(?:[过過]期|失效)|以?内に(?:入力|使用)|before (?:it |the code )?expires)/i
-    if(!prefix.test(before)&&!suffix.test(after))continue
-    const unit=/^(?:秒|sec)/i.test(m[2])?1000:/^(?:小[时時]|時間|hour)/i.test(m[2])?60*minute:minute
-    return Number(m[1])*unit
-  }
-}
 function concise(s:string){
   return s.replace(/^(?:(?:hi|hello|hey)(?: [\p{L}'-]{1,30}){0,2}|你好|您好|大家好|各位好|早上好)[！!，,：:]\s*/iu,'').trim() || s
 }
@@ -174,8 +163,22 @@ export function oneClickUrl(headers:{key:string,value:string}[]){
 export function visibleAddresses(entries?:{address?:string}[]){
   return (entries||[]).flatMap(item=>item.address&&item.address.length<=254&&isAddress(item.address)?[item.address]:[]).slice(0,50).join(', ')
 }
-export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,recipients?:string[],keepSource=false,sent=false) {
+const wordsOf=(mail:{subject?:string,text?:string,html?:string})=>(mail.subject||'')+'\n'+(mail.text||fromHtml(mail.html||'').text)
+// A charset the reader picked wins. Otherwise only mail that came out garbled is read again.
+async function readMime(raw:ArrayBuffer|string,charset?:Charset){
+  if(charset)return {mail:await PostalMime.parse(recode(raw,charset),parseLimits)}
   const mail=await PostalMime.parse(raw,parseLimits)
+  if(!garbled(wordsOf(mail)))return {mail}
+  const others=new Map<Charset,typeof mail>()
+  for(const name of ['utf-8','gb18030','big5','shift_jis'] as const)
+    try{others.set(name,await PostalMime.parse(recode(raw,name),parseLimits))}catch{/* not this one */}
+  const better=betterCharset(name=>{const m=others.get(name);return m&&wordsOf(m)})
+  return better?{mail:others.get(better)!}:{mail,lost:true}
+}
+const sealed=/^multipart\/encrypted\b/i,smime=/^application\/(?:x-)?pkcs7-mime\b/i
+export type Again={charset?:Charset,roomy?:boolean}
+export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,recipients?:string[],keepSource=false,sent=false,again:Again={}) {
+  const {mail,lost}=await readMime(raw,again.charset)
   const header=(key:string)=>mail.headers.find(h=>h.key===key)?.value?.trim()
   const html=fromHtml(mail.html || '')
   const first=mail.from || mail.sender
@@ -188,16 +191,21 @@ export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,reci
   }
   const oneClick=oneClickUrl(mail.headers)
   const unsub=header('list-unsubscribe')?.match(/<(https:\/\/[^>]+)>/i)?.[1]||html.unsub
-  const bodyHtml=extractBody(mail)
-  const text=mail.text?.trim()||html.text
+  const how:Reading={roomy:again.roomy},bodyHtml=extractBody(mail,how)
+  const text=mail.text?.trim()||html.text,type=header('content-type')||''
   const letter=analyze({
-    from:first?.name, address:first?.address, replyTo,subject:mail.subject||(!text&&bodyHtml?'(No subject)':undefined), time:Date.parse(mail.date||'') || fallbackTime,
+    from:first?.name, address:first?.address, replyTo,subject:mail.subject||(!text&&(bodyHtml||mail.attachments.length)?'(No subject)':undefined), time:Date.parse(mail.date||'') || fallbackTime,
     text, messageId:mail.messageId, listId:header('list-id')?.match(/<([^>]+)>/)?.[1],
     unsub,
     external:html.external,
-    files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(a.filename || 'Unnamed attachment').slice(0,256)),
+    files:mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>(fileName(a)||'Unnamed attachment').slice(0,256)),
   })
+  const sizes=mail.attachments.filter(a=>!a.related).slice(0,50).map(a=>typeof a.content==='string'?a.content.length:a.content.byteLength)
+  if(sizes.length)letter.fileSizes=sizes
   letter.bodyHtml=bodyHtml??null
+  const trouble=sealed.test(type)||smime.test(type)&&!/smime-type\s*=\s*"?signed-data/i.test(type)||/^-----BEGIN PGP MESSAGE-----/m.test(text)?'locked' as const:
+    lost?'garbled' as const:how.heavy&&text?'heavy' as const:undefined
+  if(trouble)letter.trouble=trouble
   const inline=mail.attachments.filter(a=>!a.related).slice(0,50).flatMap((a,i)=>
     a.mimeType.startsWith('image/')&&(a.disposition==='inline'||!!a.contentId&&a.disposition!=='attachment')?[i]:[])
   if(inline.length)letter.inlineFiles=inline
@@ -207,7 +215,10 @@ export async function parseRaw(raw: ArrayBuffer|string,fallbackTime?:number,reci
   }
   const refs=threadReferences(mail.headers)
   if(refs)letter.threadRefs=refs
-  if(sent)return letter
+  if(sent){
+    if(/iphone|ipad|android|mobile/i.test(header('x-mailer')||header('user-agent')||''))letter.handheld=true
+    return letter
+  }
   const event=invitation(mail.attachments)
   if(event&&!letter.code){
     letter.invitation=event

@@ -1,4 +1,4 @@
-import { inBriefing,sourceKey, type Letter, type Task } from './model.ts'
+import type {Letter} from './model.ts'
 
 // Summaries are derived views. Preserve the unabridged text for the reader,
 // quoted replies, search and exports. No extra network request for a briefing.
@@ -33,29 +33,6 @@ function shorten(value:string,limit:number){
   const part=Array.from(value).slice(0,limit-1).join('')
   const stop=Math.max(...['。','，','、',', ',' · ',' '].map(token=>part.lastIndexOf(token)))
   return (stop>limit*.58?part.slice(0,stop):part).trimEnd()+'…'
-}
-export function cardCopy(l:Letter){
-  const authored=l.plan||l.summary||l.stamp||l.reviewed==='manual'
-  const title=authored?l.action||l.subject:shorten(l.action&&condense(l.action)||l.subject,100)
-  const detail=l.extra&&(authored?l.extra:condense(l.extra))
-  let summary=l.summary
-  if(!summary&&!l.stamp){
-    const text=summaryOf(l)
-    // Older AI cards can have a task and facts but no synopsis. Fill only
-    // missing context, never repeat the question or dates as another row.
-    const context=text.split(/(?<=[。！？!?])\s*|(?<=\.)\s+| · /u)
-      .filter(sentence=>sentence!==title&&sentence!==detail).join(' ').replace(/([。！？]) /g,'$1')
-    if(context&&context!==l.subject&&!title.includes(context)&&!detail?.includes(context))summary=context
-  }
-  return {title,summary:summary!==title?summary:undefined,detail:detail&&detail!==l.subject&&!title.includes(detail)&&!summary?.includes(detail)?detail:undefined}
-}
-// The front has one supporting thought. Keep the full summary, facts and
-// structured pieces for the reader, including for cards saved before lead.
-export function todayCopy(l:Letter){
-  const {title,summary,detail}=cardCopy(l)
-  const due=l.plan?.blocks.find(b=>b.type==='deadline')?.items[0]?.value
-  const text=[l.plan?.lead,summary,due,detail].find(line=>line&&line!==title)
-  return {title,text}
 }
 function facts(l:Letter){
   const input=latestText(l.text.slice(0,18000))
@@ -97,56 +74,4 @@ export function summaryOf(l:Letter){
   const value=prepared&&l.kind!=='otp'?prepared:shorten(text,160)
   cache.set(l,value)
   return value
-}
-
-export function briefings(letters:Letter[]){
-  const groups=new Map<string,Letter[]>()
-  for(const l of letters){
-    if(!inBriefing(l)||l.folder==='trash'||l.folder==='sent')continue
-    const key=sourceKey(l)
-    const messages=groups.get(key)
-    if(messages)messages.push(l)
-    else groups.set(key,[l])
-  }
-  return Array.from(groups,([key,messages])=>{
-    messages.sort((a,b)=>b.time-a.time)
-    const latest=messages[0]
-    const highlights=[...new Set(messages.slice(0,5).map(summaryOf))].slice(0,2)
-    return {key,latest,messages,highlights,unread:messages.filter(l=>!l.read).length}
-  }).sort((a,b)=>b.latest.time-a.latest.time)
-}
-
-const fingerprints=new WeakMap<Letter,string[]>()
-function issueKeys(l:Letter){
-  const stored=fingerprints.get(l)
-  if(stored)return stored
-  const keys=[l.highlight,summaryOf(l),latestText(l.text)].filter((v):v is string=>!!v)
-    .map(v=>v.normalize('NFKC').toLowerCase().replace(/https?:\/\/\S+/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean)
-  fingerprints.set(l,keys)
-  return keys
-}
-// Keep every issue in the archive. Only the changes since the last issue
-// actually read from this list belong in the Today preview.
-export function newBriefing(task:Task|undefined,letters:Letter[]):Task|undefined{
-  if(!task)return
-  const readThrough=new Map<string,number>()
-  const seen=new Map<string,Set<string>>()
-  const remember=(l:Letter)=>{
-    const source=sourceKey(l)
-    const known=seen.get(source)||new Set<string>()
-    const parts=issueKeys(l)
-    const repeated=parts.some(k=>known.has(k))
-    parts.forEach(k=>known.add(k))
-    seen.set(source,known)
-    return repeated
-  }
-  for(const l of letters){
-    if(!l.read||!inBriefing(l)||l.folder==='trash'||l.folder==='sent')continue
-    const key=sourceKey(l)
-    readThrough.set(key,Math.max(readThrough.get(key)??-Infinity,l.time))
-    remember(l)
-  }
-  const sources=task.sources.slice().sort((a,b)=>b.time-a.time).filter(l=>
-    !l.read&&l.highlight!==''&&l.time>(readThrough.get(sourceKey(l))??-Infinity)&&!remember(l))
-  if(sources.length)return {...task,item:sources[0],sources}
 }

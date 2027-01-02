@@ -1,6 +1,6 @@
 import {create} from 'zustand'
 import type {Letter} from './model.ts'
-import {useAI,useData,useView} from './store.ts'
+import {useAI,useData,useStorage} from './store.ts'
 import {automaticTranslationAllowed,translateHistoryLetter} from './translation.ts'
 import {readingPlan,sensitiveLetter} from './translationCore.ts'
 import {translationSensitive} from './translationApi.ts'
@@ -44,7 +44,7 @@ useAI.subscribe(({account,busy},{account:prior})=>{
   if(account.provider!==prior.provider||account.account!==prior.account||account.base!==prior.base)reset()
   else if(busy||account.error)pauseHistoryTranslation()
 })
-useView.subscribe(({saved})=>{if(!saved)pauseHistoryTranslation()})
+useStorage.subscribe(({failed})=>{if(failed)pauseHistoryTranslation()})
 
 // Snapshot only the requested batch. The ordinary reader, new arrivals and
 // replies can take priority between letters. A restart scans for missing work.

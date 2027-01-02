@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {setImmediate} from 'node:timers/promises'
 import {routeMail,readyReply} from '../src/route.ts'
 import {analyze} from '../src/parse.ts'
-import {pendingActions,type Inbox,type Letter} from '../src/model.ts'
+import type {Inbox,Letter} from '../src/model.ts'
+import {tasksOn} from '../src/board.ts'
 import {ASTRA_MODEL,eligible,excerpt,checkCard,viewGoal,type MailExcerpt,type Preparation} from '../src/prepared.ts'
 import {createPreparationQueue} from '../src/prepareQueue.ts'
 import {generate} from '../desktop/ai/generate.ts'
@@ -13,7 +14,9 @@ const message=(text:string,subject='通知')=>({...analyze({text,subject,from:'S
 const box=(letters:Letter[]):Inbox=>({letters,drafts:[]})
 const settle=async()=>{await setImmediate();await setImmediate()}
 const source="const n=Number(state.n??1);return '<label>Quantity<input name=n type=number value='+n+'></label><b>'+n*2+'</b>'"
-const automatic={action:'reply',title:'Confirm order size',summary:'Order whole boxes.',facts:['12 件']}
+const row=(label:string)=>({label,value:'',note:'',at:'',amount:0,state:'',options:[]})
+const automatic={title:'Confirm order size',summary:'Order whole boxes.',card:{kind:'form',due:'',mode:'',part:'',start:'',end:'',place:'',before:'',amount:0,was:0,unit:'',every:'',note:'',ref:'',
+  rows:[row('箱数'),row('收货地址')],answers:[],template:'订货信息：{choice}',wire:'',link:0},doubt:{why:'none',say:'',quotes:[]},marks:[],topic:'',topicLine:'',replaces:0,highlight:'',points:[]}
 const request=message('每箱有 12 件，至少订 4 箱。请回复需要订几箱。','报价')
 const existing:Letter={...request,id:'old',kind:'action',live:{source,state:'{"n":24}'}}
 const manual='改成倒推预算，标出差额。'
@@ -32,7 +35,7 @@ test('Local suggestions render immediately. Receipts and subscriptions still get
     assert.equal(letter.kind,'read')
     assert.equal(eligible(letter,box([letter])),true)
   }
-  assert.deepEqual(pendingActions(quiet,Date.now(),'smart'),[])
+  assert.deepEqual(tasksOn(quiet,Date.now()),[])
   for(const text of ['请确认收到。','收到后请回复。','Please confirm receipt.','Can you confirm receipt of this email?']){
     const l=message(text)
     assert.equal(l.kind,'reply',text)
@@ -84,10 +87,15 @@ test('Mixed receipts and ambiguous requests remain eligible. Only explicit optio
   const native=checkCard({...automatic,ui:source,choices:['A','B'],draft:'{unresolved}'},request)
   assert.ok('card' in native&&native.card)
   assert.equal(native.live,undefined)
-  assert.equal(native.card.detail,'12 件')
-  assert.deepEqual(native.card.blocks.map(b=>b.type),['choices'])
-  assert.deepEqual(native.card.blocks[0].items.map(i=>i.reply),['A','B'])
-  assert.equal(native.card.draft,'')
+  assert.equal(native.card.spec?.kind,'form')
+  assert.deepEqual(native.card.blocks,[])
+  const old=checkCard({action:'reply',title:'Confirm order size',facts:['12 件'],ui:source,choices:['A','B'],draft:'{unresolved}'},request)
+  assert.ok('card' in old&&old.card)
+  assert.equal(old.live,undefined)
+  assert.equal(old.card.detail,'12 件')
+  assert.deepEqual(old.card.blocks.map(b=>b.type),['choices'])
+  assert.deepEqual(old.card.blocks[0].items.map(i=>i.reply),['A','B'])
+  assert.equal(old.card.draft,'')
   const rejected=checkCard({...automatic,ui:'<script>return true</script>'},request)
   assert.ok('card' in rejected&&rejected.card)
   assert.equal(rejected.live,undefined)
@@ -141,7 +149,7 @@ test('The queue revisits provisional replies, prioritizes a direct ask and inter
   assert.deepEqual(await design,custom)
   await settle()
   assert.equal(r.read().letters.find(l=>l.id===request.id)?.live,undefined)
-  assert.equal(r.read().letters.find(l=>l.id===request.id)?.plan?.detail,'12 件')
+  assert.equal(r.read().letters.find(l=>l.id===request.id)?.plan?.spec?.kind,'form')
   assert.deepEqual(r.read().letters.find(l=>l.id===existing.id)?.live,existing.live)
   assert.equal(calls.length,3)
   assert.equal(calls[2].input.text,'请确认收到。')
@@ -306,14 +314,13 @@ test('Astra writes programs exclusively for explicit reader requests, never duri
         assert.equal(schema.additionalProperties,false)
         assert.deepEqual(schema.required,Object.keys(schema.properties))
         if(goal)assert.deepEqual(schema.required,['ui'])
-        else for(const key of ['replyFields','deadline','timeline','comparison','choices','change','reference','checklist'])
-          assert.ok(schema.required.includes(key))
+        else for(const key of ['card','doubt','marks','topic','points'])assert.ok(schema.required.includes(key))
         const text=JSON.stringify(goal?{ui:source}:automatic)
         const payload={type:'response.completed',response:{status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]}}
         return new Response('data: '+JSON.stringify(payload)+'\n\n')
       },new AbortController().signal,'credential',{...excerpt(request)!,goal})
       assert.ok('card' in result)
       if(goal)assert.equal(result.live?.source,source)
-      else {assert.equal(result.live,undefined);assert.equal(result.card?.detail,'12 件')}
+      else {assert.equal(result.live,undefined);assert.deepEqual(result.card?.spec,{kind:'form',rows:[{label:'箱数'},{label:'收货地址'}],template:'订货信息：{choice}'})}
     }
 })

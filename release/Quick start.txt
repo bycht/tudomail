@@ -1,140 +1,96 @@
-Tudo Mail 0.14.4 · Windows
+Tako Mail 0.14.4 · Windows
 
-Open Tudo Mail from Windows or run Tudo Mail.exe in the extracted
-app folder. Keep the files in that folder together.
+Open Tako Mail from Windows or run the program in the extracted app
+folder. Keep the files in that folder together.
 
-Choose Settings > Language for English, 简体中文 or 日本語. The first
-launch shows a demo. Demo actions stay on this device.
+On the first page, choose Add a mailbox, or See the sample first. What
+you do in the sample stays on this device. Choose the language, light or
+dark in Settings > Looks: English, 简体中文 or 日本語.
 
-Connect a mailbox
+Add a mailbox
 
-Choose Add account. Enter the address and check Server settings.
-Use an app password or authorization code as required by your provider.
-Connect account checks incoming and outgoing access without sending mail.
-Use Settings > Mail accounts to add another mailbox or change the default
-sender. You can pause a mailbox or remove its local copies here.
-Click the colored envelope to give a mailbox a label and color.
-Use All mailboxes in Inbox to filter by account.
+Pick your provider, enter the address and its app password or
+authorization code, and choose Connect it. Tako Mail tries receiving and
+sending without sending a message. Add more mailboxes, pause one or take
+it off in Settings > Mailboxes.
 
-For a hosted domain, enter the full address. If discovery cannot find
-your provider, choose its preset or Other (IMAP). Use IMAP 993 and SMTP
-465 for TLS, or 143 and 587 for STARTTLS. Separate usernames and SMTP
-passwords are available in Login and sender.
+For your own domain, enter the full address. The servers are found by
+themselves. Otherwise choose Fill in yourself. Use IMAP 993 and SMTP 465
+for TLS, or 143 and 587 for STARTTLS. Turn on Sending has its own account
+for a separate SMTP login.
 
-If your website address forwards mail, connect the inbox that receives
-it first. In Mail accounts, open that mailbox's menu and select Add
-sending address. Choose an authorized account or Other SMTP server.
+If your address forwards mail, add the mailbox that receives it first.
+Open it in Settings > Mailboxes and choose Add an address to send from.
+
+Today
+
+Every email that needs something from you is a card. Do it on the card, or
+open the card to read the email. Replied, paid and ticked off all mean
+finished: the email goes to Done and comes back by itself when the other
+side writes again. Put back undoes it.
+
+The clock on a card puts it off. On hold lists the answers, parcels and
+refunds you wait for. If a card got it wrong, open the email and choose
+More > Another kind of card.
+
+Without AI, sign-in codes and pickup numbers become cards. They are
+recognized on this device.
 
 Read and reply
 
-Drag the left edge of the floating reading pane to resize it. Tudo Mail
-remembers your choice. Double-click the edge to restore automatic sizing.
+An email keeps its layout and embedded pictures. Show pictures loads
+external ones and may reveal that you opened it. Load them every time in
+Settings > Reading mail. More > Show plain text shows the words only.
 
-Open an email to see its original layout and inline images. Choose
-Show plain text from the message menu to switch views. Show images
-loads external images for this message and may reveal that you opened it.
-You can opt in to automatic image loading in Settings > Mail.
-Translations keep tables, buttons and pictures in their original layout.
-Keep an older synced message open while Tudo Mail retrieves its layout.
-To restore the layout of an old file import, import the same .eml again.
+If a sender only pretends to be a company, the email says so and its
+links are off. Every link shows where it really goes before it opens.
 
-Settings > Two-way translation lets you choose a reading language and
-match the incoming language when replying. Preview the outgoing text or
-change the language beside Send. Show original restores the received
-message. In Sent, View what was sent shows the delivered wording.
-Translation is optional. When enabled with a connected account, Astra
-identifies the language of new, recent and viewed messages, including
-older mail. Those messages and paused reply drafts go to OpenAI.
-Your ChatGPT plan or API billing applies.
+Inbox lists single emails. Topics puts mail about one matter into a row.
+Conversations shows everything with a person or organization. Use the
+menu of a conversation to rename, merge or split contacts.
 
-Translate older mail in Settings processes remaining eligible messages
-on this device across all accounts, including archived and sent mail.
-Close Settings to keep working, or pause and resume the batch there.
-With automatic translation off, open a message and choose Translate to
-translate just that message. Match incoming message works on old mail
-even if you keep the original visible. No batch translation is required.
+Check From before sending, especially if an address forwards mail. Attach
+up to 10 files with 15 MB in total. Ctrl+Enter sends. Sending waits five
+seconds, and Undo brings the message back. If some addresses are
+rejected, only those remain in the new draft. If delivery is uncertain,
+check with your provider before trying again.
 
-Inbox and Today combine your mail. The first download includes the latest
-50 messages per account. Use Load earlier mail for older messages. Mail
-arrives while the app is open. Reading, starring and filing are local.
-Keep originals on the server for attachment downloads.
+Subscriptions collects newsletters. Under Manage you can unsubscribe from
+several at once, or send new issues straight to Done.
 
-Inbox starts in List, with one row per received email. Choose Topics to
-follow a discussion or People for your history with a person or organization.
-Inbox remembers your choice. In an original email, choose View discussion
-or Open chat to look up the exchange. The back arrow returns to the list.
-Click a bubble to see the original. Use its reply arrow to answer that message.
-In People, matching Inbox and Sent copies of mail to yourself share one card.
-Choose Write to myself to start a new email, or use the arrow to reply.
-Click the header to rename a contact, merge contacts or separate an
-address. Under Default, choose the combined picture, follow a sender's
-current picture, or keep their original logo. Click Use picture, then
-Save changes. Check the address before sending. A logo cannot verify identity.
+Codes and reminders
 
-Topics, People and Sent read the provider's Sent folder when available. For .eml
-files, enter your own addresses under Identify my sent mail during import.
+Keep Tako Mail running or minimized. Click the notification of a new code
+to copy it without opening the app. The digits are not shown there.
 
-Open Briefing for newsletter highlights and earlier issues. Marking the
-briefing as read leaves subscriptions intact. Manage subscriptions lets
-you select specific lists for review.
+While writing, click the bell to hear about it after 1, 3 or 7 days
+without an answer. A matching reply ends it. Settings > Reminders has the
+rest. Windows must also allow notifications.
 
-Check From before sending, especially if an address forwards mail. Use
-commas between addresses. Expand Cc / Bcc to send copies. Attach up to
-10 files totaling 15 MB. Ctrl+Enter sends. If some addresses are rejected,
-only those remain in the new draft. If delivery is uncertain, check with
-your provider before retrying.
+Ctrl+K searches, C writes, E finishes, Ctrl+, opens the settings and ?
+shows all shortcuts.
 
-Codes and follow-ups
+AI
 
-Keep Tudo Mail running or minimized. Click a new sign-in code notification
-to copy the digits without opening the app. The notification hides the code.
-Check Settings > Desktop notifications and Windows notification permissions.
+AI is optional. In Settings > AI, connect a ChatGPT plan or an OpenAI API
+key with access to GPT-6.3 Astra. All requests use this one model. The
+app never switches models or billing methods. When the plan or key
+reaches its limit, AI pauses and codes are still recognized.
 
-When composing, choose Remind me if no reply and pick 1, 3 or 7 days.
-The timer starts after sending. A matching reply cancels the reminder.
-Change or cancel it in Sent. Due items appear in Today. If a reply uses
-a different address or lacks thread information, cancel the reminder by hand.
+Once connected, it reads new mail and turns what needs doing into cards,
+and it translates mail in other languages. On the last step, clear Read
+the emails that are already here too to start with new mail only.
 
-Use Ctrl+K to search, Ctrl+N to compose, Ctrl+O for one-time imports and
-Ctrl+, for Settings. The clock on an action opens the snooze calendar.
+The subject and the first 6,000 characters of an email are sent to
+OpenAI, and mail in another language in full to translate it. Attachments,
+codes and pickup numbers never are.
 
-AI actions are optional. In Settings, connect a ChatGPT plan or an OpenAI
-API key with access to GPT-6.3 Astra. All AI requests use this one model.
-Eligible new messages are prepared automatically. Older messages require
-a separate choice during setup. Check what is shared before connecting.
-If the plan or key reaches its limit, AI pauses. The app never switches
-models or billing methods. Detected verification codes and pickup codes
-stay on this device and remain available without an AI connection.
+Choose Make a tool next to an open email to get a small calculator or
+comparison for it. Check its numbers before you rely on them.
 
-Astra can summarize a message, place small tools in the reader or
-create a task in Today. This includes receipts and newsletters.
-Each Today task shows a short title, essential context and a next
-step. Select its title to see the email, checklist and other tools.
-Choose Reply to reveal any suggested answers. Use the menu in the
-corner to snooze a task. Mark as done records your progress.
-A single malformed field does not discard other usable controls.
-Review suggested dates and details before you rely on them.
+Check dates, amounts and suggested replies. Nothing is sent before you
+choose Send.
 
-You can set a reminder or track a pending reply. A matching new
-reply in the same thread can surface the message earlier. Keep the app
-running for desktop reminders. Edit a note or list and save it in
-Starred, export an event to a calendar file, follow a link, or review
-a suggested draft. Mark reviewed only records local progress.
-
-Automatic review never runs a generated program. Older automatic
-programs are hidden without deleting the original data. For a one-off
-calculation, open an eligible message. Choose Design an action
-or Adjust with AI, describe what would help and build a preview. Try
-changing a value. Use this version keeps it. Keep current discards it.
-Your written request goes to the model with the message excerpt.
-A failed preview may retry once. The tool runs on this device. Check
-the calculations and review the draft before sending.
-
-To try examples offline, choose 简体中文 in the demo. Open 今天 and
-choose 体验 AI 操作 at the bottom. Try a reply with multiple fields or
-compare two quotes. Then choose 试用按需工具 to try local calculators
-and rearrange performers. Offline examples make no model requests.
-
-The HTML preview has separate storage. Connected mailboxes and direct
-SMTP sending require the Windows app. OAuth-only mailboxes such as
-Outlook.com are not supported by this version.
+The HTML edition has separate storage. Mailboxes and sending require the
+Windows app. Mailboxes that only allow OAuth, such as Outlook, are not
+supported by this version.

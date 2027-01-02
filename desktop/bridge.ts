@@ -14,7 +14,11 @@ export interface DesktopBridge {
   senderLogo?(domain:string):Promise<string|undefined>
   bodyImages?(urls:string[]):Promise<(string|null)[]>
   saveText?(text:string):Promise<boolean>
-  saveCalendar?(item:import('../src/calendarFile.ts').CalendarItem):Promise<boolean>
+  saveCalendar?(items:import('../src/calendarFile.ts').CalendarItem[]):Promise<boolean>
+  /** Hands the days to the calendar of the system. False when nothing there took them. */
+  openCalendar?(items:import('../src/calendarFile.ts').CalendarItem[]):Promise<boolean>
+  /** Opens a page of the system settings. */
+  system?(page:'clock'):void
   notices?:NoticeBridge
   mail:MailClient
   ai: {
@@ -23,6 +27,7 @@ export interface DesktopBridge {
     clearKey():void
     connect(input:Connection):Promise<AccountState>
     resume():Promise<AccountState>
+    allowEarlier?():Promise<AccountState>
     disconnect():Promise<AccountState>
     cancel():void
     prepare(input:MailExcerpt):Promise<Preparation>
@@ -30,6 +35,10 @@ export interface DesktopBridge {
     cancelTranslation?():void
     cancelReplyTranslation?():void
   }
+  /** The window was asked to close while mail is on its way. */
+  onClose?(callback:()=>void):()=>void
+  /** Close it now, or only put it away until the mail has left. */
+  leave?(later?:boolean):void
   theme(value:'light'|'dark',lang:Language):void
   preview(email:string,code:string):Promise<PreviewResult>
   cancelPreview():void

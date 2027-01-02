@@ -1,0 +1,144 @@
+
+/* ---------- 行动卡片 ---------- */
+.tk-card { container: tk-card / inline-size; position: relative; display: flex; flex-direction: column; padding: 16px; border-radius: var(--tk-r-16); background: var(--tk-card); box-shadow: var(--tk-s-card); transition: box-shadow var(--tk-fast); flex-shrink: 0; }
+@media (hover: hover) { .tk-board .tk-card:hover, .tk-card.is-up { box-shadow: var(--tk-s-lift); } }
+.tk-top { position: relative; display: grid; grid-template: "w t d" 20px "w f f" 18px / auto minmax(0, 1fr) auto; column-gap: 13px; }
+.tk-top > .tk-hitbox { position: absolute; inset: -16px -16px -8px; border-radius: var(--tk-r-16); z-index: 1; }
+.tk-top > .tk-who { grid-area: w; align-self: start; margin-top: 1px; }
+.tk-top > h2 { grid-area: t; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 20px; font-weight: 700; }
+.tk-top > time { grid-area: d; margin-left: -3px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; white-space: nowrap; }
+.tk-top > p { grid-area: f; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+/* 放不下的时候，时间一起挪到第二行 */
+@container tk-card (max-width: 330px) { .tk-top { grid-template: "w t t" 20px "w f d" 18px / auto minmax(0, 1fr) auto; } .tk-top > time { font-size: 12px; line-height: 18px; } }
+.tk-fig { display: flex; flex-direction: column; margin-top: 16px; }
+.tk-foot { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 16px; }
+.tk-foot > .tk-sub { min-width: 0; }
+.tk-tools { display: flex; margin: 0 -8px 0 auto; }
+@media (hover: hover) {
+  .tk-tools > .tk-ib { opacity: 0; transform: translateX(8px); transition: opacity var(--tk-fast), transform var(--tk-move), background-color var(--tk-fast), color var(--tk-fast); }
+  .tk-card:is(:hover, :focus-within, .is-up) .tk-tools > .tk-ib, .tk-tools.is-shown > .tk-ib { opacity: 1; transform: none; }
+  .tk-card:hover .tk-tools > .tk-ib:nth-child(2) { transition-delay: 0.03s; } .tk-card:hover .tk-tools > .tk-ib:nth-child(3) { transition-delay: 0.06s; }
+  .tk-tools > .tk-ib:active { transform: scale(0.9) !important; }
+}
+.tk-write { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.tk-write > .tk-reply { margin: 0 -4px -4px; }
+/* 换下去的那一截留在原地淡掉。按钮上的字已经走到新位置去了，只剩外框 */
+.tk-card { isolation: isolate; } .is-past.is-mute > .tk-btn, .is-past.is-mute > .tk-seg > button { color: transparent; }
+.is-past.tk-reply { background: transparent; box-shadow: none; } .is-past.tk-reply > .tk-heard { background: transparent; } .is-past.tk-reply > :not(textarea, .tk-heard), .is-past.tk-reply > .tk-heard > small { visibility: hidden; }
+.tk-away { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 16px; }
+.tk-away > .tk-i { color: var(--tk-dim); } .tk-away > span:not(.tk-num) { flex: 1; min-width: 0; color: var(--tk-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-sure { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 16px; } .tk-sure > span { flex: 1; min-width: 0; }
+/* 下一件压在这张卡下面，办完就翻上来 */
+.tk-next { position: relative; display: flex; align-items: center; gap: 8px; height: 62px; margin: -16px 12px 0; padding: 16px 14px 0; border-radius: 0 0 16px 16px; background: var(--tk-under-1); box-shadow: var(--tk-s-card); text-align: left; flex-shrink: 0; }
+.tk-next > .tk-sub:first-of-type { margin-left: 5px; }
+.tk-next > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.tk-next > .tk-i { transition: transform var(--tk-move); } .tk-next:hover > .tk-i { transform: translateX(3px); }
+.tk-third { display: block; height: 24px; margin: -16px 26px 0; border-radius: 0 0 16px 16px; background: var(--tk-under-2); box-shadow: var(--tk-s-card); flex-shrink: 0; }
+
+/* ---------- 卡片里的小图：每个只说一件事 ---------- */
+.tk-draw { fill: none; stroke: var(--tk-coin-edge); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tk-draw .pa { fill: var(--tk-raise); } .tk-draw .bk { fill: var(--tk-block); stroke: none; } .tk-draw .no { stroke: none; } .tk-draw .ln { stroke: var(--tk-line); }
+.tk-draw .bl { fill: var(--tk-main); stroke: none; } .tk-draw .bs { stroke: var(--tk-main); } .tk-draw .bt { fill: var(--tk-tint); stroke: none; }
+.tk-draw .rd { fill: var(--tk-red); stroke: none; } .tk-draw .rs { stroke: var(--tk-red-ink); } .tk-draw .on { fill: none; stroke: var(--tk-on-pri); } .tk-draw .dk { fill: var(--tk-dim); stroke: none; } .tk-draw .hole { fill: var(--tk-card); stroke: none; }
+.tk-draw .dots { stroke: var(--tk-off); stroke-width: 2; stroke-dasharray: 0.1 6; } .tk-draw .off { stroke: var(--tk-off); } .tk-draw .sun { fill: var(--tk-sun); stroke: none; } .tk-draw .moon { fill: var(--tk-moon); stroke: none; }
+.tk-side-by { display: flex; align-items: center; gap: 18px; }
+.tk-side-by > :last-child { flex: 1; min-width: 0; }
+.tk-big { font-size: 28px; line-height: 34px; font-weight: 500; letter-spacing: -0.2px; }
+.tk-amt { font-size: 18px; line-height: 28px; font-weight: 500; letter-spacing: 0.2px; white-space: nowrap; }
+.tk-kv { display: grid; grid-template-columns: minmax(40px, max-content) minmax(0, 1fr); column-gap: 8px; grid-auto-rows: minmax(26px, auto); align-items: center; } .tk-kv > div { display: contents; } .tk-kv dt { max-width: 120px; color: var(--tk-dim); } .tk-kv dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-cells { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } .tk-cells > div { display: flex; flex-direction: column; min-width: 0; } .tk-cells dt { color: var(--tk-dim); font-size: 12px; line-height: 18px; } .tk-cells dd { white-space: nowrap; }
+.tk-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; } .tk-facts > span { display: inline-flex; align-items: center; gap: 6px; letter-spacing: 0.2px; } .tk-facts .tk-i { color: var(--tk-dim); } .tk-facts [data-roll] { display: inline-flex; overflow: clip; }
+/* 翻牌：验证码，三位一组 */
+.tk-flaps { display: flex; align-items: center; justify-content: space-between; } .tk-flaps > div { display: flex; flex: 1; gap: 5px; min-width: 0; margin-right: 12px; }
+.tk-flaps > div > span { display: inline-flex; flex: 1; align-items: center; justify-content: center; max-width: 42px; height: 50px; border-radius: 12px; background: radial-gradient(circle at 0 50%, var(--tk-card) 2.5px, transparent 3px), radial-gradient(circle at 100% 50%, var(--tk-card) 2.5px, transparent 3px), linear-gradient(transparent 24.5px, var(--tk-card) 24.5px, var(--tk-card) 25.5px, transparent 25.5px), var(--tk-block); font-size: 28px; line-height: 34px; font-weight: 500; letter-spacing: -0.2px; }
+.tk-flaps > div > span:nth-child(4) { margin-left: 7px; }
+/* 倒数的圆环 */
+.tk-ring-clock { --p: 1; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex-shrink: 0; }
+.tk-ring-clock > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: var(--tk-red-tint); stroke-width: 3; }
+.tk-ring-clock > svg circle + circle { stroke: var(--tk-red); stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--p)); transition: stroke-dashoffset 1s linear; }
+.tk-ring-clock > b { color: var(--tk-red-ink); font-size: 12px; line-height: 18px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-ring-clock.is-main > svg { stroke: var(--tk-tint); } .tk-ring-clock.is-main > svg circle + circle { stroke: var(--tk-main); } .tk-ring-clock.is-main > b { color: var(--tk-ink); }
+/* 座位 */
+.tk-seats { display: flex; flex-direction: column; gap: 7px; }
+.tk-stage { position: relative; height: 35px; margin-left: 20px; } .tk-stage > svg { position: absolute; left: 0; top: 0; width: 100%; height: 38px; } .tk-stage > span { position: absolute; left: 0; right: 0; top: 7px; color: var(--tk-dim); font-size: 12px; line-height: 18px; text-align: center; }
+.tk-seats > div:not(.tk-stage) { display: grid; grid-template-columns: 14px repeat(6, minmax(0, 1fr)); gap: 6px; align-items: center; } .tk-seats > div > small { color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+.tk-seat { height: 33px; padding-bottom: 3px; border-radius: 12px 12px 8px 8px; background: var(--tk-tint); box-shadow: inset 0 -4px 0 var(--tk-lip); color: var(--tk-link); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.2px; text-align: center; transition: transform var(--tk-pop), background-color var(--tk-fast), color var(--tk-fast), box-shadow var(--tk-fast); }
+.tk-seat:disabled { background: var(--tk-soft); box-shadow: inset 0 -4px 0 var(--tk-lip-off); color: var(--tk-faint); font-weight: 400; }
+.tk-seat:hover:not(:disabled) { transform: translateY(-2px); } .tk-seat:active:not(:disabled) { transform: scale(0.94); }
+.tk-seat.is-on { background: var(--tk-main); box-shadow: inset 0 -4px 0 var(--tk-lip-on); color: var(--tk-on-pri); }
+.tk-seat.is-on > .tk-av { margin: 0 auto; background: var(--tk-on-pri); color: var(--tk-pri); }
+/* 时段：太阳走到哪 */
+.tk-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tk-slot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 7px 12px 7px 14px; border-radius: 12px; background: var(--tk-raise); box-shadow: var(--tk-s-out); text-align: left; transition: transform var(--tk-pop), filter var(--tk-fast), box-shadow var(--tk-fast), background-color var(--tk-fast), opacity var(--tk-fast); }
+.tk-slot:hover { filter: var(--tk-press); } .tk-slot:active { transform: scale(0.97); }
+.tk-slot > span { display: flex; flex-direction: column; min-width: 0; } .tk-slot b { font-size: 14px; line-height: 21px; } .tk-slot small { color: var(--tk-dim); font-size: 12px; line-height: 18px; font-weight: 500; letter-spacing: 0.2px; }
+.tk-slot[aria-pressed="true"] { background: var(--tk-slot); box-shadow: 0 0 0 1.5px var(--tk-main); }
+.tk-slots:has([aria-pressed="true"]) > [aria-pressed="false"] { opacity: 0.6; }
+@container tk-card (max-width: 268px) { .tk-slot > .tk-draw { display: none; } }
+/* 选图 */
+.tk-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tk-pic { position: relative; display: block; padding-bottom: 12px; transition: transform var(--tk-pop), opacity var(--tk-fast); }
+.tk-pic > :is(img, svg) { width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--tk-line), 0 8px 14px -10px rgba(3, 8, 10, 0.35); }
+.tk-pic > b { position: absolute; left: 50%; bottom: 0; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: -12px; border-radius: 99px; background: var(--tk-raise); box-shadow: var(--tk-s-out); font-size: 14px; line-height: 20px; transition: background-color var(--tk-fast), color var(--tk-fast); }
+.tk-pic:focus-visible { border-radius: 12px; } .tk-pic:hover { transform: translateY(-4px) rotate(-1.5deg); } .tk-pic:active { transform: scale(0.96); }
+.tk-pic[aria-pressed="true"] > b { background: var(--tk-pri); color: var(--tk-on-pri); } .tk-pic[aria-pressed="true"] > :is(img, svg) { box-shadow: 0 0 0 2px var(--tk-main), 0 8px 14px -10px rgba(3, 8, 10, 0.35); }
+.tk-pics:has([aria-pressed="true"]) > [aria-pressed="false"] { opacity: 0.5; transform: scale(0.95); }
+/* 一天的时间条：占着的那段放上对方的头像，别的安排打斜线 */
+.tk-day { position: relative; height: 34px; border-radius: 12px; background: var(--tk-soft); box-shadow: inset 0 0 0 1px var(--tk-soft); overflow: hidden; touch-action: none; }
+.tk-day > i { position: absolute; top: 10px; width: 1px; height: 14px; background: var(--tk-line); }
+.tk-day > .tk-blk { position: absolute; top: 2px; display: inline-flex; align-items: center; justify-content: center; height: 30px; border-radius: 10px; background: var(--tk-main); touch-action: none; cursor: grab; transition: left var(--tk-move), background-color var(--tk-fast), transform var(--tk-pop); } .tk-day > .tk-blk:active { cursor: grabbing; transform: scale(1.06); transition: background-color var(--tk-fast), transform var(--tk-pop); }
+.tk-day > .tk-blk.is-held { cursor: grabbing; transition: background-color var(--tk-fast), transform var(--tk-pop); } .tk-day > .tk-blk.is-off { background: var(--tk-off); }
+.tk-day > .tk-blk > .tk-av { --s: 20px; background: var(--tk-thumb); color: var(--tk-pri); font-size: 11px; }
+.tk-day > .tk-busy { position: absolute; top: 2px; height: 30px; border-radius: 10px; background: repeating-linear-gradient(135deg, var(--tk-hatch) 0 3px, var(--tk-chip) 3px 6px); font-size: 12px; line-height: 30px; text-align: center; white-space: nowrap; min-width: min-content; max-width: 45%; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; }
+.tk-axis { display: flex; justify-content: space-between; margin-top: 6px; padding: 0 2px; color: var(--tk-faint); font-size: 9px; line-height: 12px; letter-spacing: 0.2px; }
+/* 撕页日历 */
+.tk-leaf { position: relative; display: inline-flex; flex-direction: column; align-items: stretch; width: 46px; height: 50px; border-radius: 12px; background: linear-gradient(var(--tk-block) 11px, transparent 11px), var(--tk-raise); box-shadow: var(--tk-s-out); text-align: center; flex-shrink: 0; }
+.tk-leaf::before, .tk-leaf::after { content: ""; position: absolute; left: 13px; top: -3px; width: 3px; height: 8px; border-radius: 2px; background: var(--tk-coin-edge); box-shadow: 0 0 0 1.5px var(--tk-card); } .tk-leaf::after { left: 30px; }
+.tk-leaf > b { margin-top: 13px; font-size: 16px; line-height: 18px; letter-spacing: 0.2px; } .tk-leaf > small { color: var(--tk-dim); font-size: 12px; line-height: 15px; }
+.tk-leaf.is-old > * { color: var(--tk-faint); } .tk-leaf.is-main { background: linear-gradient(var(--tk-main) 11px, transparent 11px), var(--tk-raise); }
+.tk-dates { display: flex; flex-direction: column; gap: 17px; } .tk-dates > li { display: flex; align-items: center; gap: 12px; } .tk-dates > li > p { flex: 1; min-width: 0; } .tk-dates > li > p > span { display: block; color: var(--tk-dim); font-size: 12px; line-height: 18px; letter-spacing: 0.2px; } .tk-dates > li > .tk-ib { margin-right: -8px; }
+.tk-moved { display: flex; align-items: center; gap: 12px; } .tk-moved > p { display: flex; flex-direction: column; } .tk-moved > p > small { color: var(--tk-dim); font-size: 12px; line-height: 18px; } .tk-moved > p > b { letter-spacing: 0.2px; white-space: nowrap; } .tk-moved > p > del { color: var(--tk-dim); white-space: nowrap; letter-spacing: 0.2px; } .tk-way { position: relative; flex: 1; min-width: 24px; height: 12px; margin-right: 8px; background: radial-gradient(circle at 1px 50%, var(--tk-off) 1px, transparent 1.4px) 0 50% / 6px 2px repeat-x; } .tk-way::after { content: ""; position: absolute; right: -5px; top: 2px; width: 8px; height: 8px; border: solid var(--tk-main); border-width: 1.8px 1.8px 0 0; border-radius: 1.5px; transform: rotate(45deg); }
+/* 两个人签字 */
+.tk-pair { display: flex; align-items: flex-start; gap: 8px; } .tk-pair > svg { flex: 1; min-width: 0; height: 26px; margin-top: -2px; }
+.tk-stepper { display: grid; grid-template-columns: 20px auto; column-gap: 8px; align-items: center; } .tk-stepper > b { font-weight: 400; line-height: 22px; white-space: nowrap; } .tk-stepper > small { grid-column: 2; margin-top: 2px; color: var(--tk-dim); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.tk-num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 99px; background: var(--tk-do-tint); color: var(--tk-do-ink); font-size: 12px; line-height: 18px; font-weight: 500; flex-shrink: 0; } .tk-num.is-ok { background: var(--tk-main); color: var(--tk-on-pri); } .tk-num.is-off { background: var(--tk-chip); color: var(--tk-dim); }
+/* 硬币、价钱 */
+.tk-price { display: flex; align-items: flex-end; gap: 20px; } .tk-price > div { display: flex; align-items: flex-end; gap: 8px; } .tk-price > div:last-child { margin-left: auto; } .tk-price p { display: flex; flex-direction: column; } .tk-price small { color: var(--tk-dim); font-size: 12px; line-height: 18px; white-space: nowrap; } .tk-price > div > svg { margin-bottom: 3px; } .tk-price > div:last-child p { align-items: flex-end; }
+@container tk-card (max-width: 332px) { .tk-price { gap: 12px; } .tk-price:lang(en) > div > svg { display: none; } } @container tk-card (max-width: 290px) { .tk-price > div > svg { display: none; } .tk-stepper { min-width: 0; } .tk-stepper > small { white-space: normal; } }
+.tk-up, .tk-up * { color: var(--tk-red-ink); } .tk-up > .tk-unit { color: var(--tk-dim); }
+/* 进度线：快递、退款 */
+.tk-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .tk-track > li { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 30px; text-align: center; } .tk-track > li > b { font-weight: 400; } .tk-track > li > small { color: var(--tk-dim); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.tk-track > li::before { content: ""; position: absolute; left: 50%; top: 15px; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 99px; background: var(--tk-card); box-shadow: inset 0 0 0 2px var(--tk-off); z-index: 1; }
+.tk-track > li + li::after { content: ""; position: absolute; right: calc(50% + 9px); top: 14px; width: calc(100% - 18px); height: 2px; border-radius: 2px; background: var(--tk-chip); }
+.tk-track > li.is-ok::before { background: var(--tk-main); box-shadow: none; } .tk-track > li.is-ok + li.is-ok::after, .tk-track > li.is-now::after { background: var(--tk-main) !important; }
+.tk-track > li.is-now::before { width: 28px; height: 28px; margin: -14px 0 0 -14px; background: var(--tk-tint); box-shadow: none; } .tk-track > li.is-now > svg { position: absolute; left: 50%; top: 7px; margin-left: -8px; color: var(--tk-link); z-index: 2; } .tk-track > li.is-now > b { font-weight: 500; } .tk-track > li.is-now::after { right: calc(50% + 17px) !important; width: calc(100% - 26px) !important; } .tk-track > li.is-now + li::after { width: calc(100% - 26px); }
+/* 台阶：求职走到哪 */
+.tk-stairs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 6px; } .tk-stairs > li { display: flex; flex-direction: column; } .tk-stairs > li > i { position: relative; display: flex; align-items: center; justify-content: center; height: calc(18px + var(--n) * 13px); margin-bottom: 6px; border-radius: 10px; background: var(--tk-tint); color: var(--tk-link); } .tk-stairs > li.is-now > i { background: var(--tk-main); color: var(--tk-on-pri); } .tk-stairs > li.is-off > i { background: var(--tk-soft); box-shadow: inset 0 0 0 1px var(--tk-line); color: var(--tk-faint); } .tk-stairs b { font-weight: 400; } .tk-stairs .is-now b { font-weight: 500; } .tk-stairs small { color: var(--tk-dim); font-size: 12px; line-height: 18px; white-space: nowrap; }
+/* 小票 */
+.tk-bill { display: flex; flex-direction: column; padding: 10px 14px 20px; border-radius: 12px 12px 0 0; background: var(--tk-block); -webkit-mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% / 12px 100%; mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% / 12px 100%; } .tk-bill > li { display: flex; justify-content: space-between; align-items: center; min-height: 26px; } .tk-bill > li:last-child { margin-top: 6px; padding-top: 6px; border-top: 1.5px dashed var(--tk-off); } .tk-bill > li > span:last-child { font-weight: 500; letter-spacing: 0.2px; }
+/* 一行一个小项 */
+.tk-form { display: flex; flex-direction: column; margin: -6px 0; } .tk-form > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; } .tk-form > div + div { border-top: 1px solid var(--tk-line); }
+.tk-todo { display: flex; flex-direction: column; margin: -4px -8px; } .tk-todo > li > button, .tk-todo > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: 10px; text-align: left; transition: background-color var(--tk-fast); } .tk-todo > li > button:hover, .tk-todo > button:hover { background: var(--tk-chip); } .tk-todo i { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 99px; box-shadow: inset 0 0 0 1.5px var(--tk-off); color: transparent; flex-shrink: 0; transition: background-color var(--tk-fast), box-shadow var(--tk-fast); } .tk-todo i > svg { transform: scale(0.4); transition: transform var(--tk-pop); } .tk-todo [aria-pressed="true"] i { background: var(--tk-main); box-shadow: none; color: var(--tk-thumb); } .tk-todo [aria-pressed="true"] i > svg { transform: none; } .tk-todo [aria-pressed="true"] span { color: var(--tk-dim); } .tk-todo small { margin-left: auto; color: var(--tk-dim); font-size: 12px; line-height: 18px; }
+/* 交材料：空格子点了就填上 */
+.tk-files { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .tk-file { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 96px; border: 1.5px dashed var(--tk-off) !important; border-radius: 12px !important; text-align: center; transition: transform var(--tk-pop), background-color var(--tk-fast), border-color var(--tk-fast); } .tk-file:hover { background: var(--tk-soft); } .tk-file:active { transform: scale(0.96); } .tk-file > .tk-i { margin-bottom: 6px; color: var(--tk-dim); } .tk-file > small { color: var(--tk-dim); font-size: 12px; line-height: 18px; } .tk-file[aria-pressed="true"] { border: 1.5px solid transparent !important; background: var(--tk-tint); } .tk-file[aria-pressed="true"] > .tk-i { color: var(--tk-link); } .tk-file > .tk-num { position: absolute; right: -5px; top: -5px; box-shadow: 0 0 0 2px var(--tk-card); }
+/* 比价 */
+.tk-bars { display: flex; flex-direction: column; gap: 6px; } .tk-bars > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 8px; } .tk-bars > li > span + span { position: relative; display: flex; align-items: center; height: 30px; border-radius: 10px; background: var(--tk-soft); overflow: hidden; } .tk-bars > li > span > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 10px; background: var(--tk-chip); transition: width var(--tk-move), background-color var(--tk-fast); } .tk-bars > li > span > b { position: relative; margin-left: 12px; letter-spacing: 0.2px; } .tk-bars > li.is-best > span > i { background: var(--tk-lip); } .tk-bars > li.is-best > span > b { color: var(--tk-link); } .tk-bars > li.is-best > span > em { position: relative; margin-left: auto; margin-right: 12px; color: var(--tk-use-ink); font-size: 12px; line-height: 18px; font-weight: 500; }
+.tk-scale { display: flex; align-items: center; gap: 12px; } .tk-scale > .tk-range { flex: 1; } .tk-scale > .tk-amt { min-width: 56px; text-align: right; }
+/* 排顺序 */
+.tk-sort { display: flex; flex-direction: column; gap: 6px; } .tk-sort > li { position: relative; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 4px 0 12px; border-radius: 12px; background: var(--tk-raise); box-shadow: var(--tk-s-out); } .tk-sort > li > b { font-weight: 500; } .tk-sort > li > span:not(.tk-num) { flex: 1; min-width: 0; color: var(--tk-dim); font-size: 12px; line-height: 18px; } .tk-sort > li.is-up { box-shadow: var(--tk-s-lift); z-index: 2; } .tk-sort .tk-grip { cursor: grab; touch-action: none; }
+/* 门票 */
+.tk-ticket { --cut: 236px; display: grid; grid-template-columns: var(--cut) minmax(0, 1fr); min-height: 92px; border-radius: 12px; background: var(--tk-block); -webkit-mask: radial-gradient(circle 8px at var(--cut) 0, transparent 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 8px at var(--cut) 100%, transparent 97%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 8px at var(--cut) 0, transparent 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 8px at var(--cut) 100%, transparent 97%, #000) bottom / 100% 51% no-repeat; } .tk-ticket > dl { padding: 12px 8px 12px 14px; } .tk-ticket > span { display: flex; align-items: center; justify-content: center; padding: 14px; border-left: 2px dotted var(--tk-off); } .tk-code { width: 100%; height: 100%; max-height: 64px; } .tk-code path { stroke: none; fill: var(--tk-ink); }
+@container tk-card (max-width: 330px) { .tk-ticket { --cut: 62%; } }
+.tk-scan { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 20px 12px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--tk-line); color: #03080a; } .tk-scan .tk-code { height: 88px; max-height: none; } .tk-scan .tk-code path { fill: #03080a; } .tk-scan > span { letter-spacing: 3px; font-weight: 500; }
+/* 入住：一晚一个月亮 */
+.tk-nights { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; } .tk-nights > li { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 12px; background: var(--tk-block); } .tk-nights > li > svg { width: 20px; height: 20px; } .tk-nights > li > span { letter-spacing: 0.2px; }
+/* 订阅：最近几期，打开过的亮着 */
+.tk-issues { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; } .tk-issues > li { display: flex; align-items: center; justify-content: center; height: 40px; border-radius: 10px; background: var(--tk-block); color: var(--tk-faint); } .tk-issues > li.is-on { background: var(--tk-tint); color: var(--tk-link); }
+.tk-mini { display: inline-flex; gap: 3px; } .tk-mini > i { width: 6px; height: 14px; border-radius: 3px; background: var(--tk-chip); } .tk-mini > i.is-on { background: var(--tk-main); }
+/* 引一句原信 */
+.tk-quote { position: relative; padding: 10px 14px 10px 16px; border-radius: 12px; background: var(--tk-soft); } .tk-quote::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--tk-off); }
+.tk-asked { display: flex; flex-direction: column; gap: 8px; } .tk-asked > p { align-self: flex-end; max-width: 84%; padding: 8px 12px; border-radius: 16px 16px 6px 16px; background: var(--tk-tint); } .tk-asked > div { display: flex; align-items: center; gap: 8px; color: var(--tk-dim); font-size: 12px; line-height: 18px; } .tk-typing { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; border-radius: 16px 16px 16px 6px; background: var(--tk-block); } .tk-typing > i { width: 6px; height: 6px; border-radius: 99px; background: var(--tk-off); animation: tk-typing 1.4s ease-in-out infinite; } .tk-typing > i:nth-child(2) { animation-delay: 0.16s; } .tk-typing > i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes tk-typing { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
+.tk-map { width: 100%; height: 104px; border-radius: 12px; background: var(--tk-block); }
+.tk-map text { fill: var(--tk-dim); stroke: none; font-size: 11px; } .tk-map text.is-on { fill: var(--tk-link); font-weight: 500; }
+.tk-fuel { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; } .tk-fuel > i { height: 12px; border-radius: 3px; background: var(--tk-main); } .tk-fuel > i:first-child { border-radius: 6px 3px 3px 6px; } .tk-fuel > i:last-child { border-radius: 3px 6px 6px 3px; } .tk-fuel > i.is-off { background: var(--tk-chip); }

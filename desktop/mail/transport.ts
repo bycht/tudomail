@@ -1,4 +1,4 @@
-import type { ImapFlowOptions } from 'imapflow'
+import type { ImapFlow, ImapFlowOptions } from 'imapflow'
 import { createHash } from 'node:crypto'
 import { imapClientInfo, type ResolveProxy } from '../../server/imapConnection.ts'
 import { recipients } from '../../src/recipients.ts'
@@ -7,7 +7,7 @@ import type { MailEvent } from '../../src/mailAccounts.ts'
 import {inboxSessions} from './sessions.ts'
 import { createTransport } from 'nodemailer'
 import type { MailTransport } from './service.ts'
-import { fetchBody, fetchFile, fetchPage, fetchSource, fetchThreadInfo, sourceLimit } from './receive.ts'
+import { fetchAgain, fetchBody, fetchFile, fetchPage, fetchSource, fetchThreadInfo, sourceLimit } from './receive.ts'
 import { epoch, MailFailure, requireMail, type StoredAccount } from './settings.ts'
 
 export function imapOptions(a:StoredAccount):ImapFlowOptions{
@@ -37,7 +37,7 @@ function smtpFailure(error:unknown,verify=false){
   if(code==='EDNS'||code==='ETLS'||code==='ECONNECTION'||command==='CONN')return new MailFailure('outgoing')
   return new MailFailure('uncertain')
 }
-type SaveFile=(name:string,bytes:Uint8Array)=>Promise<boolean>
+type SaveFile=(name:string,bytes:Uint8Array,key?:string)=>Promise<boolean>
 const sentSpace=(a:StoredAccount,path:string)=>createHash('sha256').update(JSON.stringify([a.namespace,'sent',path])).digest('hex').slice(0,32)
 export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},notify?:(event:MailEvent)=>void,resolveProxy?:ResolveProxy):MailTransport {
   const {open,release,active}=inboxSessions(notify,resolveProxy)
@@ -49,6 +49,14 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
     finally{smtp.close()}
     signal.throwIfAborted()
   }
+  // The provider knows how full a mailbox is. Asked once an hour, and not worth failing for.
+  const asked=new Map<string,number>()
+  async function noRoom(id:string,client:ImapFlow){
+    if(typeof client.getQuota!=='function'||Date.now()-(asked.get(id)||0)<3600_000)return
+    asked.set(id,Date.now())
+    const {usage,limit}=(await client.getQuota('INBOX').catch(()=>false as const)||{}).storage||{}
+    return usage&&limit?usage/limit>=.99:undefined
+  }
   return {
     async verify(account,signal){
       await open(settings.imapOptions(account),signal,async()=>{})
@@ -58,7 +66,10 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
     async read(a,cursor,older,signal,sent){
       if(sent)return open(settings.imapOptions(a),signal,(client,box,stop)=>
         fetchPage(client,a.id,box,cursor,older,stop,sentSpace(a,box.path),true),undefined,true)
-      const page=await open(settings.imapOptions(a),signal,(client,box,stop)=>fetchPage(client,a.id,box,cursor,older,stop,a.namespace),a.id)
+      const page=await open(settings.imapOptions(a),signal,async(client,box,stop)=>{
+        const mail=await fetchPage(client,a.id,box,cursor,older,stop,a.namespace),full=await noRoom(a.id,client)
+        return full===undefined?mail:{...mail,full}
+      },a.id)
       return {...page,live:active(a.id)}
     },
     async deliver(a,input){
@@ -70,7 +81,7 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
       const header=(list:string[])=>list.map(address=>({name:'',address}))
       try{
         const info=await smtp.sendMail({
-          from:{name:a.name,address:a.email},to:header(addresses.to),cc:header(addresses.cc),subject,text,
+          from:{name:input.name??a.name,address:a.email},to:header(addresses.to),cc:header(addresses.cc),subject,text,
           // Bcc belongs only in the SMTP envelope, never in the serialized headers.
           envelope:{from:a.email,to:all},inReplyTo,references:references||inReplyTo,
           attachments:files?.map(file=>({filename:file.name,content:Buffer.from(file.bytes)})),
@@ -94,6 +105,11 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
       return open(settings.imapOptions(a),signal,(client,box)=>
         fetchBody(client,epoch(box.uidValidity,sent?sentSpace(a,box.path):a.namespace),input),sent?undefined:a.id,sent)
     },
+    async readAgain(a,input,signal){
+      const sent=input.sent===true
+      return open(settings.imapOptions(a),signal,(client,box)=>
+        fetchAgain(client,epoch(box.uidValidity,sent?sentSpace(a,box.path):a.namespace),input),sent?undefined:a.id,sent)
+    },
     async source(a,input,signal){
       return open(settings.imapOptions(a),signal,(client,box)=>fetchSource(client,epoch(box.uidValidity,a.namespace),input),a.id)
     },
@@ -102,7 +118,7 @@ export function mailTransport(save:SaveFile,settings={imapOptions,smtpOptions},n
       const {name,bytes}=await open(settings.imapOptions(a),signal,(client,box)=>
         fetchFile(client,epoch(box.uidValidity,sent?sentSpace(a,box.path):a.namespace),input),undefined,sent)
       signal.throwIfAborted()
-      try{return await save(name,bytes)}catch{throw new MailFailure('file')}
+      try{return await save(name,bytes,typeof input.key==='string'?input.key.slice(0,300):undefined)}catch{throw new MailFailure('file')}
     },
   }
 }

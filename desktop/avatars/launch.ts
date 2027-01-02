@@ -1,5 +1,5 @@
 // Adapted from stablyai/orca@74da4904af1e04cdeaad44a70a9176225fd363ba
-// src/main/avatar-generation/avatar-generation-capability.ts and avatar-image-agent-run.ts. Copyright (c) 2026 Lovecast Inc. MIT, see ../../src/orca/LICENSE.txt.
+// src/main/avatar-generation/avatar-generation-capability.ts and avatar-image-agent-run.ts. Copyright (c) 2026 Lovecast Inc. MIT, see LICENSE.txt.
 import {execFile,spawn} from 'node:child_process'
 import {constants} from 'node:fs'
 import {access,stat} from 'node:fs/promises'

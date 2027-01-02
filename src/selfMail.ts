@@ -1,6 +1,4 @@
 import type {Letter} from './model.ts'
-import type {MailAccount} from './mailAccounts.ts'
-import {ownerOf} from './identities.ts'
 import {addressList,isAddress} from './recipients.ts'
 import {validMessageId} from './threadHeaders.ts'
 
@@ -9,16 +7,8 @@ function onlySelf(l:Letter,recipients:string[]){
   return isAddress(l.address)&&recipients.length===1&&email(recipients[0])===email(l.address)
 }
 
-export function selfSender(l:Letter,accounts:MailAccount[]){
-  const owner=ownerOf(accounts,l.mailboxId||l.accountId)
-  return owner&&[owner,...owner.aliases||[]].find(a=>email(a.email)===email(l.address))
-}
-
-// If only the received copy has arrived, a From header by itself cannot
-// identify the user. Check both the connected identity and actual recipients.
-export function receivedFromSelf(l:Letter,accounts:MailAccount[]){
-  return l.folder!=='sent'&&!!selfSender(l,accounts)&&onlySelf(l,l.remote?.recipients||[...addressList(l.to),...addressList(l.cc)])
-}
+/** A note to oneself: one address wrote to itself and to nobody else. Often only the received copy is here. */
+export const toSelf=(l:Letter)=>onlySelf(l,l.folder!=='sent'&&l.remote?.recipients||[...addressList(l.to),...addressList(l.cc)])
 
 function sameContent(a:Letter,b:Letter){
   if(a.subject!==b.subject||JSON.stringify(a.files||[])!==JSON.stringify(b.files||[]))return false

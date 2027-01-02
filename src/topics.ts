@@ -12,8 +12,6 @@ export type Topic={
   addresses:string[]
   unread:number
 }
-export type Chat=Conversation|Topic
-export const isTopic=(chat:Chat):chat is Topic=>'people' in chat
 
 const prefix=/^(?:(?:re(?:\[\d{1,3}\])?|回复|回覆|答复|返信|aw|sv|rép|res)\s*[:：]\s*)+/i
 export const subjectOf=(subject:string)=>subject.trim().replace(prefix,'').trim()
@@ -64,11 +62,9 @@ function contactIndex(letters:Letter[],book?:ContactBook,trash=false){
   return index
 }
 
-export function groupsForLetter(l:Letter,{letters,contacts}:Pick<Inbox,'letters'|'contacts'>){
-  const people=contactIndex(letters,contacts,l.folder==='trash').contacts.get(l.id)
-  return people?.filter(group=>group.manual||group.members.length>1)??[]
-}
 
+/** The conversation of a letter. For mail in the trash, the one it would go back to. */
+export const contactOf=(l:Letter,{letters,contacts}:Pick<Inbox,'letters'|'contacts'>)=>contactIndex(letters,contacts,l.folder==='trash').contacts.get(l.id)?.[0]
 function buildIndex(letters:Letter[],book?:ContactBook){
   const {self,people,contacts}=contactIndex(letters,book)
   const {sentByTurn,turnId}=self

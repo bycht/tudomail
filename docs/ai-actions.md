@@ -1,92 +1,82 @@
-# AI actions in Tudo Mail
+# AI actions in Tako Mail
 
-## Two-way translation
+[Overview](../README.md) · [Connect](#connect-on-windows) · [Cards](#cards) · [Make a tool](#make-a-tool) · [Translation](#two-way-translation) · [Data sharing](#what-leaves-your-device)
 
-In **Settings → Two-way translation**, choose a reading language independently of the interface. **Match incoming message** uses the email being answered. Choose a language next to Send for a mixed conversation or a changed recipient list. **Preview translation** shows the outgoing body. Editing invalidates the preview and blocks sending until the new translation is ready. **Use my exact wording** sends the text you wrote.
-
-Mail stays in its original language on the server. Translations for the selected language are cached with the local message. In Sent you can read your own wording and inspect the actual sent copy. Undo and failed delivery preserve your draft. Replies keep the original subject. New messages without a parent use the text you write.
-
-Translation starts off. Built-in demo translations stay local. When enabled with a connected AI account, GPT-6.3 Astra identifies the language and translates real messages. New arrivals and the 50 most recent inbox and sent messages are prepared in the background. Older messages are translated as they appear on screen. The message, its display text and your reply draft after a typing pause can be sent to OpenAI. To maintain context, direct replies can include up to 6,000 characters of the original message. Even same-language mail uses the model to identify the language. This is separate from the history choice for AI actions.
-
-Long messages may use more than one request. Your selected ChatGPT plan or OpenAI API billing applies. After connecting or changing providers, allow translation in Settings if prompted. Recognized sign-in and pickup codes stay local. The translator does not receive attachments or recipient headers. Check the original and preview before relying on important details.
-
-### Older mail
-
-**Match incoming message** also works on a direct reply to an old or archived message, including mail from before you connected AI. With **Keep original** selected, Astra can identify the language as you write without translating the received body. There is no need to run a batch first.
-
-With automatic reading off, open an email and choose **Translate to**. The target is your reading language, or the interface language if you chose **Keep original**. When automatic translation has no permission, you can authorize just that message. The reader can reuse its saved translation. Choose **Translate again** from the message menu to request a fresh one.
-
-For a batch, enable two-way translation, select a reading language and choose **Translate older mail**. This sends the remaining local messages from all accounts to OpenAI, including imported, archived and sent messages. It skips Trash, detected sensitive mail, drafts and existing translations in that language. Closing Settings keeps the batch running. Pausing lets the current message finish and leaves automatic reading active. After a restart, start the batch again to pick up the remaining messages.
-
-[Overview](../README.md) · [Connect](#connect-on-windows) · [Today](#what-you-see-in-today) · [Custom tools](#request-a-custom-tool) · [Data sharing](#what-leaves-your-device)
-
-You can use the inbox, conversations, local summaries and code detection without an AI connection. Connect Astra on Windows to get suggested replies, reminders and tools tailored to the message.
+You can use the inbox, conversations, search, codes and pickup numbers without an AI connection. Connect Astra on Windows to get cards, suggested replies, topics, translations and tools for your own mail.
 
 ## Connect on Windows
 
-Tudo Mail uses GPT-6.3 Astra (`gpt-6.3-astra`). This includes automatic review, summaries, custom tools, preview retries and sample tests. The app has no secondary inference model. Detected verification and pickup codes stay on the device, including during an outage.
+Tako Mail uses GPT-6.3 Astra (`gpt-6.3-astra`) for everything, including cards, translations, tools and the sample test. There is no second model. Codes and pickup numbers are recognized on the device, also during an outage.
 
-Open **Settings → AI actions** once. Choose a connection and decide whether to include eligible messages already in your local inbox. Existing mail is excluded by default. Eligible new mail is processed automatically. The app skips messages fetched as older history.
+Choose **Connect AI next** after adding a mailbox, or open **Settings → AI**.
 
 | Connection | Setup | Usage |
 | --- | --- | --- |
-| [Subscription](../release/previews/astra-subscription.png) | Choose **Continue with ChatGPT** and approve plan access in your browser. | Eligible requests use your [ChatGPT plan or credits](https://developers.openai.com/siwc/token-sharing-open-source). You can manage limits in [ChatGPT settings](https://chatgpt.com/settings/usage). |
-| [API key](../release/previews/astra-key.png) | Paste an OpenAI API key, choose **Check key**, confirm Astra access and choose **Connect API key**. | OpenAI bills API usage separately. |
+| [ChatGPT account](../release/previews/connect.png) | Choose **ChatGPT account** and agree in the browser. | Requests use your [ChatGPT plan or credits](https://developers.openai.com/siwc/token-sharing-open-source). You can manage limits in [ChatGPT settings](https://chatgpt.com/settings/usage). |
+| [OpenAI API key](../release/previews/key.png) | Paste a key and choose **Check it**. | OpenAI bills API usage separately. |
 
-**Check key** looks for the exact model in the OpenAI catalog without sending any mail. A visible model does not guarantee available quota. If usage runs out, requests pause until you resume. Cancelling or failing a switch preserves the previous connection and its pause state. Tudo Mail never switches billing methods or models automatically.
+**Check it** looks for the exact model in the OpenAI catalog without sending any mail. A visible model does not guarantee available quota.
 
-On upgrade, a ChatGPT connection with an older model checks the same account's catalog before the next inference. An older metered API connection requires explicit confirmation to change models. Other legacy providers remain paused and can be disconnected or replaced. Existing drafts, saved cards and demo replays are preserved.
+On the last step, **Read the emails that are already here too** is ticked. Clear it to start with new mail only. Messages fetched later as older history are never read by themselves. Connecting also turns on translation, unless **Settings → Reading mail → Translate into** is set to **No translation**.
 
-[中文设置](../release/previews/astra-zh.png) · [用量达到上限](../release/previews/astra-limit.png) · [暂停期间的本机验证码和取件码](../release/previews/astra-codes.png)
+In **Settings → AI** you can pause reading with **Read new mail by itself**, see what was used today, and use **Try one** to send a built-in sample email. The result shows in Settings and uses a small amount of your plan.
 
-After connecting a ChatGPT plan, **Test with a sample email** sends a built-in workshop reminder and shows the resulting action in Settings. This uses a small amount of your plan. The test leaves your inbox and Today unchanged. It is available when the mail queue is idle.
+If [usage runs out](../release/previews/limit.png), requests pause until you choose **Go on** or the limit resets. Cancelling or failing a switch keeps the previous connection. Tako Mail never switches billing methods or models by itself. A connection saved by an older version with another model checks the same account’s catalog before the next request, and an older metered API connection asks before it changes models.
 
 ChatGPT sign-in and generation follow the system network settings through an isolated, in-memory Electron session. If sign-in fails, the app distinguishes an HTTP 403 web page, an access denial and an account that does not list Astra. See [ChatGPT connection checks](./chatgpt-connection.md).
 
-## What you see in Today
+## Cards
 
-Astra chooses whether to create a Today item, provide tools only in the reader, or leave just the summary. A task shows a short title, one line of context and a single next step alongside its completion control. Select the card to read the full email and see the other tools. Choose **Reply** to reveal suggested answers. The corner menu includes **Snooze**. Previously saved cards use the same layout with their existing copy and tools, without a new model request.
+Astra reads each eligible email once and decides whether it asks for something. If it does, it names one of these kinds and fills in the facts. The app owns the picture, the controls and what a click does.
 
-Automatic review sends one request per eligible message to Astra. That includes newsletters and receipts, which can contain a deadline, a personal benefit that expires, or a promise to follow up. Local summaries remain available during preparation. The reader, Inbox and Briefing reuse the saved result. A newsletter can also have a task and stay in Briefing.
-
-When a message replaces an earlier task, Today shows the latest version. Opening an older message gives you a shortcut to the update. The old link and reminder leave Today. The original emails remain searchable. Calendar revisions can also be matched locally by event and occurrence.
-
-In the reader, a task can combine a deadline, timeline, comparison, changed details, checklist, copyable reference, reply fields and choices. Each control is parsed independently. Translated dates and condensed tasks can use different wording from the email. The app checks that the controls can render. It does not verify the accuracy of a summary, label or deadline.
-
-When Astra proposes several reply options, choosing one opens an editable draft. Multiple required documents can form a checklist. A travel change can show both platforms and a copyable booking reference.
-
-Open a card to check the original email. Choose **More actions → Not an action** to remove a mistaken suggestion from Today and keep the message in Inbox. Your draft, checklist progress and completed cards stay on this device.
-
-### Tools in the reader
-
-The model can add context-specific buttons for these actions.
-
-| Tool | What happens after you click |
+| Badge | Kinds |
 | --- | --- |
-| Reminder | Check or change the suggested time. Confirm to bring the message back to Today. |
-| Track | Set a local check-in. A new reply with a matching thread, mailbox and sender can surface it earlier. External status changes are not polled. |
-| Save or organize | Edit a note or checklist, copy it, export a text file, or save and star the message for later search. |
-| Calendar | Review the event and export an .ics file to import in a calendar. |
-| Open | Follow a web link from the current message. Astra identifies its position in the text. |
-| Draft | Open an editable reply to the sender. An existing draft takes precedence. |
+| Blue, waits for your answer | Invitation, choose a time, time changed, approval, form, seats, pick one, documents, quotes, progress, running order, added by you |
+| Green, ready to use | Code, pickup, boarding, ticket, stay, timed download |
+| Orange, to be done somewhere | Payment, signature, sign-in check, price rise, assessment, credits, closing down, subscription |
+| Purple, wait and see | Schedule, delivery, refund, application, new place, waiting for a reply |
 
-A reminder can turn a reader-only message into a task. Cancel it to return that message to its earlier state. **Mark reviewed** records local progress. Reminder notifications require the running Windows app, an active mailbox and enabled desktop notifications.
+- A choice on a card writes the reply. You see what goes out, can change every word, and nothing is sent before you choose **Send**. Replies in another language show both versions.
+- Buttons that lead to a website show where the link really goes first. When you come back, you say whether it is done.
+- The lines a card was made from are marked in yellow in the email. A card that Astra is not sure about says what is missing or does not match, for example a weekday that is not that date, and offers to ask.
+- Amounts that do not add up, weekdays that do not match and days that have passed are checked on the device.
+- An email that takes too long to be read keeps its place on Today with its own words.
+- When a message replaces an earlier one, Today shows the newest. The older one links to it. Calendar revisions are also matched locally by event and occurrence.
+- **More → Another kind of card** corrects a card. Mail from the same sender is read that way from then on.
+- Emails without a task get a key sentence, a topic and, for newsletters, what stands out. Newsletters can also have a card, for example for an offer with a deadline.
 
-## Request a custom tool
+Astra can make mistakes. Check the email before you rely on a summary, an amount or a deadline. A late result never replaces what you did in the meantime, such as finishing an email, correcting a card or starting a draft.
 
-Astra writes a tool for an individual message only when you ask. It can choose the layout and update its calculations, comparisons or draft as you change the inputs. Open an eligible message and choose **Design an action** or **Adjust with AI** to describe a different outcome. Try the preview, then choose **Use this version** or **Keep current**. The existing draft is preserved. Check the result before you use it. The automatic trial can detect failed interactions but cannot verify the reasoning behind a calculation.
+## Make a tool
 
-Automatic review uses built-in controls. Programs created by background review in earlier versions stay saved but no longer run.
+Open an email and choose [**Make a tool**](../release/previews/tool.png) next to it. Say what you want in one sentence, such as “split this between people” or “compare both prices at my quantity”, or take a suggestion. Astra writes a small program for this email. It is tried out before you see it. Choose **Use this one** to keep it with the email, or **Change the tool** to describe what should be different.
 
-In the Chinese demo, choose **体验 AI 操作** at the end of Today for native actions. Then choose **试用按需工具** for local tools. You can reorder performers, deduct stock from an order, compare print costs and select adjacent seats without connecting an account. The mosaic order and running order are offline recordings from a previous release. They make no model requests. The other examples illustrate the intended interactions. Real mail never dispatches to these programs by matching the sample text. See the [design and product research in Chinese](./生成式邮件操作研究.md).
+Changes in the tool are calculated on the device. A tool can copy text, save a text file or open a draft for you to check. It cannot choose recipients, send mail, make network calls or read the mailbox. The trial detects programs that do not run. It cannot verify the reasoning behind a calculation.
 
-[Compare the designs in Chinese](./自动操作取舍.html) · [Download the offline walkthrough](../release/Tudo%20Mail%20-%20预制操作体验.html) · [Build the walkthrough](./development.md#action-walkthrough)
+Asking for a tool on an email from before the connection lets Astra read that one email. Programs that earlier versions created by themselves stay saved but no longer run.
+
+The sample offers a few suggestions that work without a connection. The [design and product research in Chinese](./生成式邮件操作研究.md), the [comparison of designs](./自动操作取舍.html) and the [offline walkthrough](../release/Tudo%20Mail%20-%20预制操作体验.html) show how this started, in the previous interface.
+
+## Two-way translation
+
+**Settings → Reading mail → Translate into** sets the language you read, independently of the interface. Mail in that language is not translated. Everything else shows the translation, and **Show original** switches back with tables, buttons and pictures in place.
+
+Write your reply in your own language. It goes out in the language of the email you answer, and you see what the other side will get before you send. Editing waits for the new translation. Click the language to choose another one for this reply, or **Don’t translate** to send your own words. **Settings → Answering → Translate into their language** turns this off for all replies. In Sent, you can switch between what you wrote and what went out.
+
+When a translation fails, your text stays and nothing is sent. You can try again or send it as written. New messages without an earlier email go out as you write them. **Rewrite → In English** puts them into English.
+
+New mail and the 50 most recent emails are translated in the background, older ones as they appear on screen. **Settings → Reading mail → Translate older mail too** works through the rest, except for the trash, mail that seems to hold a password, and what is translated already. You can stop and go on at any time. Long messages may use more than one request.
+
+To translate a single email without turning this on, choose **More → Translate into**. Translations are saved with the local message. **More → Translate again** requests a fresh one. Mail on the server stays as it is.
 
 ## What leaves your device
 
-- AI is optional and starts disconnected. The sample inbox, web app and offline HTML work locally. The desktop client handles detected codes locally.
-- When connected, Tudo Mail checks eligible local inbox messages individually. Each request contains a subject and up to 6,000 characters of current message text. Automatic review includes message and arrival times when available. It may include up to four earlier excerpts from the same source, each with a date, up to 140 subject characters and 260 text characters. The app removes common quoted history, masks recognized addresses and long identifiers, and numbers links in the current message. These filters can miss sensitive information. Only connect a provider you trust with your mail.
-- Attachments, attachment names, drafts, sender headers and mailbox passwords are excluded from the request. Asking for a custom action also shares your written request. An unsuccessful custom preview can make one additional request with a generic failure category. Your provider’s usage terms apply. Values entered in the generated tool and previous programs stay on this device.
-- Generated logic runs in a dedicated worker with isolated QuickJS runtimes, execution limits and a restricted display parser. The worker receives only a program, its local state and the current edit. Email HTML never runs. The host renders native controls and handles requests to open a draft, copy text or save a text file. A program cannot choose recipients, send mail, make network calls or access the mailbox.
-- Windows protects saved connection credentials with Electron safeStorage. Disconnecting removes local tokens or the key and preserves prepared cards. A saved ChatGPT registration can be reused for that account. If remote sign-out cannot be confirmed, review app access in ChatGPT.
-- Results and no-action decisions are cached with the message. Unusable responses leave the original local classification in place. Three consecutive unusable responses pause the queue. The model may still make mistakes.
+- AI starts disconnected. The sample, the web app and the offline HTML work locally.
+- **For cards**, each request contains a subject and up to 6,000 characters of the current message text, with the times it was sent and received. It may include up to four earlier excerpts from the same source, each with a date, up to 140 subject characters and 260 text characters, and the names of up to 12 topics, so that mail about the same matter ends up together. Common quoted history is removed, recognized addresses and long identifiers are masked, and links are replaced by their number. These filters can miss sensitive information. Only connect a provider you trust with your mail.
+- **For translation**, the subject and the full text of mail in another language are sent, and your reply after a pause in typing. To keep the context, a reply can include up to 6,000 characters of the email it answers.
+- **For a tool**, your request is sent with the same text as for a card. An unsuccessful program can cause one more request with a general failure category. Values you enter in a tool stay on this device.
+- Attachments, attachment names, recognized codes and pickup numbers, sender headers and mailbox passwords are never part of a request. Drafts are only sent to be translated or when you choose **Rewrite**. Mail that seems to hold a password is left out.
+- Tools run in a dedicated worker with isolated QuickJS runtimes, execution limits and a restricted display parser. Email HTML never runs.
+- **Change picture → Let AI draw** uses the Codex you are signed in to on this computer and sends only the line you type.
+- Windows protects saved connection credentials with Electron safeStorage. Disconnecting removes local tokens or the key and keeps your cards. A saved ChatGPT registration can be reused for that account. If remote sign-out cannot be confirmed, review app access in ChatGPT.
+- Results are saved with the message. Three unusable answers in a row pause the queue.

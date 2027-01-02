@@ -18,7 +18,7 @@ update('package-lock.json',source=>{
   return JSON.stringify(lock,null,2)+'\n'
 })
 update('release/Quick start.txt',source=>{
-  assert.match(source,/^Tudo Mail \d+\.\d+\.\d+ · Windows\r?\n/)
+  assert.match(source,/^Tako Mail \d+\.\d+\.\d+ · Windows\r?\n/)
   return source.replace(/^[^\r\n]+/,`${productName} ${version} · Windows`)
 })
 for(const file of ['README.md','README.zh-CN.md','docs/guide.md']){

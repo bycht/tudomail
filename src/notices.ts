@@ -1,8 +1,16 @@
 import {complete,minute,type Inbox,type Letter} from './model.ts'
 
-export type NoticeRequest={kind:'code'|'follow'|'reminder',id:string,label?:string}
-export type NoticeEvent={type:'copied'|'review'|'failed'|'closed',id:string}
+export type NoticeRequest={kind:'code'|'follow'|'reminder'|'task'|'digest',id:string,label?:string,
+  /** The company, when the address proves it. Only for codes. */
+  name?:string
+  title?:string,body?:string
+  /** What the first button says. A second one puts the reminder off for half an hour. */
+  act?:string}
+export type NoticeEvent={type:'copied'|'review'|'failed'|'closed'|'later',id:string}
 export type NoticeBridge={
+  /** Whether the system keeps quiet about this app, and its page for that. */
+  muted?():Promise<boolean>
+  settings?():void
   show(input:NoticeRequest):void
   dismiss(id:string):void
   onEvent(callback:(event:NoticeEvent)=>void):()=>void

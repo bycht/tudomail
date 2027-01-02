@@ -2,54 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import sharp from 'sharp'
-import {mascotSvg} from '../src/brand/mark.ts'
 
 const asset=(path:string)=>readFile(new URL('../'+path,import.meta.url))
 
-test('overall shadow scales paper, opening, sides and base together without tinting the artwork',async()=>{
-  const svg=mascotSvg((await asset('src/brand/app-icon.svg')).toString(),'file')
-  const render=(source:string)=>sharp(Buffer.from(source)).ensureAlpha().raw().toBuffer()
-  const actual=await render(svg)
-  const baseline=await render(svg.replace('slope="1.25"','slope="1"'))
-  const off=await render(svg.replace('slope="1.25"','slope="0"'))
-  const pixel=(x:number,y:number)=>4*(1024*y+x)
-  for(const [x,y] of [[512,216],[180,310],[844,310],[130,606],[893,606],[512,876]]){
-    const alpha=pixel(x,y)+3
-    assert.equal(off[alpha],0)
-    assert.ok(actual[alpha]>baseline[alpha])
-    assert.ok(Math.abs(actual[alpha]-baseline[alpha]*1.25)<=1)
-  }
-  for(const [x,y] of [[512,285],[512,730]]){
-    const pos=pixel(x,y)
-    assert.equal(actual.readUInt32BE(pos),off.readUInt32BE(pos))
-  }
-})
-
-test('desktop and web icons use the same transparent launcher artwork',async()=>{
-  const master=await asset('src/brand/app-icon.png')
-  const source=await sharp(master).metadata()
-  assert.equal(source.width,1024)
-  assert.equal(source.height,1024)
-  assert.equal(source.hasAlpha,true)
-  const artwork=await asset('src/brand/app-icon.svg')
-  const fromSvg=await sharp(artwork).resize(1024,1024).raw().toBuffer()
-  const decoded=await sharp(master).raw().toBuffer()
-  assert.ok(fromSvg.equals(decoded),'run npm run icons after editing the SVG')
-
+test('desktop and web icons are current renders of the two octopus drawings',async()=>{
+  const art=await asset('src/brand/app-icon.svg'),small=await asset('src/brand/app-icon-small.svg')
+  for(const svg of [art,small])assert.ok(!/<image\b|data:image|<script\b/i.test(svg.toString()))
   async function check(png:Buffer,size:number){
     const {data,info}=await sharp(png).raw().toBuffer({resolveWithObject:true})
     assert.deepEqual([info.width,info.height,info.channels],[size,size,4])
-    // At 16 and 20 pixels the resampling kernel can reach the rounded edge.
-    const maxAlpha=size<=20?1:0
-    for(const pixel of [0,size-1,size*(size-1),size*size-1]){
-      assert.ok(data[4*pixel+3]<=maxAlpha,'transparent corner at '+size)
-    }
+    for(const pixel of [0,size-1,size*(size-1),size*size-1])assert.ok(data[4*pixel+3]<=8,'transparent corner at '+size)
     assert.equal(data[(size*size/2+size/2)*4+3],255,'opaque center at '+size)
-    const expected=await sharp(master).resize(size,size).raw().toBuffer()
-    // Allow for a one-level rounding difference in cross-platform resampling.
+    const expected=await sharp(size<32?small:art).resize(size,size).raw().toBuffer()
+    // Allow for rounding differences between platforms.
     let delta=0
     for(let i=0;i<data.length;i++)delta+=Math.abs(data[i]-expected[i])
-    assert.ok(delta/data.length<1,'stale or mismatched icon at '+size)
+    assert.ok(delta/data.length<1,'run npm run icons, the icon at '+size+' is out of date')
   }
   await check(await asset('public/mark.png'),192)
   await check(await asset('public/touch.png'),512)

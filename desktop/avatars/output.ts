@@ -1,5 +1,5 @@
 // Adapted from stablyai/orca@74da4904af1e04cdeaad44a70a9176225fd363ba
-// src/main/avatar-generation/avatar-image-agent-output.ts. Copyright (c) 2026 Lovecast Inc. MIT, see ../../src/orca/LICENSE.txt.
+// src/main/avatar-generation/avatar-image-agent-output.ts. Copyright (c) 2026 Lovecast Inc. MIT, see LICENSE.txt.
 import type { AvatarFailure } from '../../src/avatarApi.ts'
 
 // Only a real UUID may name a Codex output directory.
